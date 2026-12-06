@@ -1,136 +1,57 @@
-name: Release
+name: Prepare draft release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to release (e.g., 1.2.3)'
-        required: true
-        type: string
-      release_type:
-        description: 'Release type'
-        required: true
-        default: 'patch'
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  create-release:
-    name: Create Release
+  validate:
+    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    
+    timeout-minutes: 5
     steps:
-    - uses: actions/checkout@v4
-      with:
-        fetch-depth: 0 # Full history for changelog
-        token: ${{ secrets.GITHUB_TOKEN }}
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '18'
-    
-    - name: Configure Git
-      run: |
-        git config user.name "GitHub Actions"
-        git config user.email "actions@github.com"
-    
-    - name: Update version in metadata
-      run: |
-        VERSION="${{ inputs.version }}"
-        # Update version in src/metadata.json
-        jq ".version = \"${VERSION}\"" src/metadata.json > tmp.json && mv tmp.json src/metadata.json
-        
-        # Update version in package.json
-        npm version ${VERSION} --no-git-tag-version
-    
-    - name: Generate changelog
-      id: changelog
-      run: |
-        # Get the previous tag
-        PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-        
-        if [ -z "$PREV_TAG" ]; then
-          CHANGELOG=$(git log --pretty=format:"- %s" --no-merges)
-        else
-          CHANGELOG=$(git log ${PREV_TAG}..HEAD --pretty=format:"- %s" --no-merges)
-        fi
-        
-        # Group commits by type
-        echo "## What's Changed" > CHANGELOG.md
-        echo "" >> CHANGELOG.md
-        
-        # Features
-        echo "$CHANGELOG" | grep -E "^- feat:|^- feature:" | sed 's/^- feat: /- /' | sed 's/^- feature: /- /' > features.tmp
-        if [ -s features.tmp ]; then
-          echo "### ✨ Features" >> CHANGELOG.md
-          cat features.tmp >> CHANGELOG.md
-          echo "" >> CHANGELOG.md
-        fi
-        
-        # Fixes
-        echo "$CHANGELOG" | grep -E "^- fix:|^- bugfix:" | sed 's/^- fix: /- /' | sed 's/^- bugfix: /- /' > fixes.tmp
-        if [ -s fixes.tmp ]; then
-          echo "### 🐛 Bug Fixes" >> CHANGELOG.md
-          cat fixes.tmp >> CHANGELOG.md
-          echo "" >> CHANGELOG.md
-        fi
-        
-        # Other changes
-        echo "$CHANGELOG" | grep -vE "^- (feat|feature|fix|bugfix):" > other.tmp
-        if [ -s other.tmp ]; then
-          echo "### 📝 Other Changes" >> CHANGELOG.md
-          cat other.tmp >> CHANGELOG.md
-          echo "" >> CHANGELOG.md
-        fi
-        
-        # Store for release notes
-        {
-          echo 'changelog<<EOF'
-          cat CHANGELOG.md
-          echo EOF
-        } >> $GITHUB_OUTPUT
-        
-        rm -f features.tmp fixes.tmp other.tmp
-    
-    - name: Commit version bump
-      run: |
-        git add src/metadata.json package.json package-lock.json
-        git commit -m "chore: bump version to ${{ inputs.version }}"
-        git push
-    
-    - name: Create and push tag
-      run: |
-        git tag -a "v${{ inputs.version }}" -m "Release v${{ inputs.version }}"
-        git push origin "v${{ inputs.version }}"
-    
-    - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
-      with:
-        tag_name: v${{ inputs.version }}
-        name: v${{ inputs.version }}
-        body: |
-          ${{ steps.changelog.outputs.changelog }}
-          
-          ## Installation
-          
-          ### From GNOME Extensions
-          Visit [GNOME Extensions page](https://extensions.gnome.org/extension/648/bitcoin-markets/) and click "Install"
-          
-          ### Manual Installation
-          ```bash
-          wget https://github.com/${{ github.repository }}/releases/download/v${{ inputs.version }}/gnome-shell-bitcoin-markets.zip
-          gnome-extensions install gnome-shell-bitcoin-markets.zip
-          ```
-          
-          ### Arch Linux (AUR)
-          ```bash
-          yay -S gnome-shell-extension-bitcoin-markets
-          ```
-        draft: false
-        prerelease: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify version tag on master
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+          git merge-base --is-ancestor HEAD origin/master
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-build
+      - name: Verify archive checksum
+        run: sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            --verify-tag --draft --generate-notes \
+            --title "$TAG" \
+            gnome-shell-bitcoin-markets.zip gnome-shell-bitcoin-markets.zip.sha256
