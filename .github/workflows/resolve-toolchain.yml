@@ -21,9 +21,10 @@ jobs:
           node-version-file: .nvmrc
       - name: Resolve actual current versions and lockfile
         run: |
-          npm install --save-dev --save-exact --package-lock-only --ignore-scripts esbuild oxlint oxfmt tsx @types/node@22
-          npm install --save-dev --save-exact --package-lock-only --ignore-scripts typescript@5 gettext-extractor @types/string-format
-          npm install --save-exact --package-lock-only --ignore-scripts string-format
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts
+          npm view @girs/gnome-shell version dependencies --json
+          npm view typescript version --json
           node --input-type=module -e 'import fs from "node:fs"; for (const file of ["package.json", "package-lock.json"]) { const s = fs.readFileSync(file, "utf8"); for (let i = 0; i < s.length; i += 3000) console.log("GENERATED " + file + " " + JSON.stringify(s.slice(i, i+3000))); }'
       - name: Candidate dependency audit
         run: npm audit --json

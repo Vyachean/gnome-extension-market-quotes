@@ -39,6 +39,7 @@ for (const [entryPoint, outfile, root] of [
     bundle: true,
     format: 'esm',
     platform: 'neutral',
+    mainFields: ['module', 'main'],
     target: 'es2022',
     plugins: [gjsImports(root)],
     tsconfig: 'tsconfig.json',

@@ -49,6 +49,7 @@ jobs:
       - name: Build and validate extension archive
         run: |
           make clean
+          make res/locale/gnome-shell-bitcoin-markets.pot
           glib-compile-schemas --strict res/schemas/
           make archive
           python3 scripts/tools/check_archive.py gnome-shell-bitcoin-markets.zip

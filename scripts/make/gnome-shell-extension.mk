@@ -101,7 +101,7 @@ res/locale/%.po: res/locale/$(NAME).pot
 	fi
 
 res/locale/$(NAME).pot: FORCE
-	npx tsx scripts/tools/gettext.ts $@
+	find src -name '*.ts' ! -name '*.d.ts' -print | LC_ALL=C sort | xgettext --language=TypeScript --from-code=UTF-8 --keyword=_ --keyword=gettext --files-from=- --output=$@
 
 .PHONY: unfmt
 unfmt: $(PO_FILES_UNFMT)

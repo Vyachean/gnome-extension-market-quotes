@@ -5,7 +5,7 @@
   "scripts": {
     "test": "tsx --test test/*.ts",
     "coverage": "tsx --test --experimental-test-coverage test/*.ts",
-    "lint": "oxlint src test scripts bin --deny correctness",
+    "lint": "oxlint --deny correctness src test scripts bin",
     "format": "oxfmt src test scripts bin",
     "format:check": "oxfmt --check src test scripts bin",
     "check": "tsc --noEmit",
@@ -37,12 +37,16 @@
     "@girs/shell-15": "^15.0.0-3.2.3",
     "@girs/soup-3.0": "^3.4.3-3.2.3",
     "@girs/st-13": "^13.0.0-3.2.3",
-    "typescript": "^5.3.2",
-    "@types/string-format": "^2.0.0",
-    "gettext-extractor": "^3.5.3"
+    "@types/node": "22.20.7",
+    "@types/string-format": "2.0.3",
+    "esbuild": "0.28.2",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
   },
   "dependencies": {
-    "string-format": "^2.0.0"
+    "string-format": "2.0.0"
   },
   "private": true
 }
