@@ -1,21 +1,21 @@
-import Gio from '@girs/gio-2.0';
-import St from '@girs/st-13';
-import Clutter from '@girs/clutter-13';
-import { Extension, ExtensionBase, ExtensionMetadata } from '@gnome-shell/extensions/extension';
-import { registerGObjectClass } from 'gjs';
+import Gio from 'gi://Gio';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+import { Extension, ExtensionBase, ExtensionMetadata } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { registerGObjectClass } from './gjs.js';
 
-import * as Main from '@gnome-shell/ui/main';
-import * as PanelMenu from '@gnome-shell/ui/panelMenu';
-import * as PopupMenu from '@gnome-shell/ui/popupMenu';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import * as ApiService from './ApiService';
-import * as Format from './format/Format';
-import * as HTTP from './HTTP';
+import * as ApiService from './ApiService.js';
+import * as Format from './format/Format.js';
+import * as HTTP from './HTTP.js';
 
-import { Options } from './providers/BaseProvider';
-import { getProvider } from './providers';
-import { removeAllTimeouts } from './timeouts';
-import { Defaults } from './defaults';
+import { Options } from './providers/BaseProvider.js';
+import { getProvider } from './providers/index.js';
+import { removeAllTimeouts } from './timeouts.js';
+import { Defaults } from './defaults.js';
 
 const INDICATORS_KEY = 'indicators';
 const FIRST_RUN_KEY = 'first-run';
@@ -34,7 +34,7 @@ interface IndicatorOptions extends Options {
 
 type ClutterTextLike = {
   set_line_wrap(wrap: boolean): void;
-  set_markup(markup: string): void;
+  set_text(text: string): void;
 };
 
 type StLabelWithClutterText = {
@@ -46,7 +46,14 @@ type PopupMenuItemWithLabel = PopupMenu.PopupMenuItem & {
   label: StLabelWithClutterText;
 };
 
-@registerGObjectClass
+type ActorContainer = {
+  add_child(child: Clutter.Actor): void;
+};
+
+type PreferencesOpener = ExtensionBase & {
+  openPreferences(): void | Promise<void>;
+};
+
 class MarketIndicatorView extends PanelMenu.Button {
   options?: IndicatorOptions;
   providerLabel!: string;
@@ -69,6 +76,7 @@ class MarketIndicatorView extends PanelMenu.Button {
       this.providerLabel = getProvider(options.api).getLabel(options);
     } catch (e) {
       console.error(e);
+      this.options = undefined;
       this.providerLabel = `[${options.api}]`;
       this.onUpdateError(e);
       return;
@@ -78,7 +86,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   destroy(): void {
-    (PanelMenu.Button.prototype as any).destroy.call(this);
+    PanelMenu.Button.prototype.destroy.call(this);
   }
 
   _initLayout() {
@@ -97,7 +105,7 @@ class MarketIndicatorView extends PanelMenu.Button {
     layout.add_child(this._statusView);
     layout.add_child(this._indicatorView);
 
-    (this as any).add_child(layout);
+    (this as unknown as ActorContainer).add_child(layout);
 
     this._popupItemStatus = new PopupMenu.PopupMenuItem('', {
       activate: false,
@@ -114,8 +122,8 @@ class MarketIndicatorView extends PanelMenu.Button {
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemSettings);
     const extRef = this.ext;
     this._popupItemSettings.connect('activate', () => {
-      const ext = extRef as ExtensionBase;
-      Promise.resolve((ext as any).openPreferences()).catch((err: unknown) => {
+      const ext = extRef as PreferencesOpener;
+      Promise.resolve(ext.openPreferences()).catch((err: unknown) => {
         console.error('Failed to open preferences:', err);
       });
     });
@@ -152,7 +160,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   onUpdatePriceData(priceData) {
     const [p, p1] = priceData;
 
-    const change = p1 ? this.getChange(p.value, p1.value) : 'unchanged';
+    const change = p1 ? this.getChange(p1.value, p.value) : 'unchanged';
 
     const _StatusToSymbol = {
       up: _Symbols.up,
@@ -165,7 +173,7 @@ class MarketIndicatorView extends PanelMenu.Button {
       symbol = _StatusToSymbol[change];
       this._displayStatus(symbol);
     } else {
-      this._statusView.width = 0;
+      this._statusView.hide();
     }
 
     this._displayText(Format.format(p.value, this.options!));
@@ -173,6 +181,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   _displayStatus(text) {
+    this._statusView.show();
     this._statusView.text = text;
   }
 
@@ -185,14 +194,22 @@ class MarketIndicatorView extends PanelMenu.Button {
     if (err) {
       text += '\n\n' + (err instanceof HTTP.HTTPError ? err.format('\n\n') : String(err));
     }
-    this._popupItemStatus.label.clutter_text.set_markup(text);
+    this._popupItemStatus.label.clutter_text.set_text(text);
   }
 
 }
 
+const RegisteredMarketIndicatorView = registerGObjectClass(MarketIndicatorView);
+
+function hasOptions(
+  indicator: InstanceType<typeof RegisteredMarketIndicatorView>,
+): indicator is InstanceType<typeof RegisteredMarketIndicatorView> & ApiService.Subscriber {
+  return indicator.options !== undefined;
+}
+
 class IndicatorCollection {
   private settings: Gio.Settings;
-  private _indicators: InstanceType<typeof MarketIndicatorView>[];
+  private _indicators: InstanceType<typeof RegisteredMarketIndicatorView>[];
   private _settingsChangedId: number;
 
   constructor(private ext: ExtensionBase) {
@@ -283,7 +300,7 @@ class IndicatorCollection {
     } else {
       this._removeAll();
       const indicators = arrOptions.map((options) => {
-        return new MarketIndicatorView(this.ext, options);
+        return new RegisteredMarketIndicatorView(this.ext, options);
       });
       indicators.forEach((view, i) => {
         Main.panel.addToStatusArea(`bitcoin-market-indicator-${i}`, view);
@@ -291,7 +308,7 @@ class IndicatorCollection {
       this._indicators = indicators;
     }
 
-    ApiService.setSubscribers(this._indicators.filter((i) => i.options) as ApiService.Subscriber[]);
+    ApiService.setSubscribers(this._indicators.filter(hasOptions));
   }
 
   _removeAll() {
@@ -324,7 +341,8 @@ export default class BitcoinMarketsExtension extends Extension {
   disable(): void {
     this._indicatorCollection?.destroy();
     this._indicatorCollection = null;
+    ApiService.destroy();
     removeAllTimeouts();
-    HTTP.destroySession();
+    HTTP.destroy();
   }
 }

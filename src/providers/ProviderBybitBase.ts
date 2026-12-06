@@ -1,4 +1,4 @@
-import * as BaseProvider from './BaseProvider';
+import * as BaseProvider from './BaseProvider.js';
 
 /**
  * Base class for Bybit spot and perpetual trading implementations

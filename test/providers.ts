@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import * as assert from 'assert';
 
-import { BaseProvider, getProvider, ProviderKey, Providers } from '../src/providers';
-import { throwNoData, throwApiError, formatSymbol } from '../src/providers/BaseProvider';
+import { getProvider, type ProviderKey, Providers } from '../src/providers/index.js';
+import { throwNoData, throwApiError, formatSymbol } from '../src/providers/BaseProvider.js';
 
 // Mock response data for different provider types
 const mockResponses = {

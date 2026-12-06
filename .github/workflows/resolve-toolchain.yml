@@ -23,8 +23,11 @@ jobs:
         run: |
           rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts
-          npm view @girs/gnome-shell version dependencies --json
-          npm view typescript version --json
-          node --input-type=module -e 'import fs from "node:fs"; for (const file of ["package.json", "package-lock.json"]) { const s = fs.readFileSync(file, "utf8"); for (let i = 0; i < s.length; i += 3000) console.log("GENERATED " + file + " " + JSON.stringify(s.slice(i, i+3000))); }'
+          npm ci --ignore-scripts
+          npm run format:write
+          node --input-type=module -e 'import fs from "node:fs"; for (const file of ["package.json", "package-lock.json", ...fs.readdirSync("src", {recursive:true}).filter(x=>x.endsWith(".ts") && !x.endsWith(".d.ts")).map(x=>"src/"+x), ...fs.readdirSync("test").filter(x=>x.endsWith(".ts")).map(x=>"test/"+x), "scripts/tools/provider-health.ts"]) { const s = fs.readFileSync(file, "utf8"); for (let i = 0; i < s.length; i += 3000) console.log("GENERATED " + file + " " + JSON.stringify(s.slice(i, i+3000))); }'
+      - name: Candidate typecheck diagnostics
+        run: npm run typecheck
+        continue-on-error: true
       - name: Candidate dependency audit
         run: npm audit --json

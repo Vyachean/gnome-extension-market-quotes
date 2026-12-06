@@ -1,5 +1,5 @@
-import * as BaseProvider from './BaseProvider';
-import { ProviderIntervals, DefaultTickers } from '../defaults';
+import * as BaseProvider from './BaseProvider.js';
+import { ProviderIntervals, DefaultTickers } from '../defaults.js';
 
 export class Api extends BaseProvider.Api {
   apiName = 'Binance';

@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import * as assert from 'assert';
 
-import { CircuitBreaker, createContextualError, ERROR_MESSAGES } from '../src/ApiServiceUtils';
+import { CircuitBreaker, createContextualError, ERROR_MESSAGES } from '../src/ApiServiceUtils.js';
 
 describe('CircuitBreaker', function () {
   let breaker: CircuitBreaker;

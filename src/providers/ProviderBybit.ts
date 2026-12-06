@@ -1,4 +1,4 @@
-import { BybitApi } from './ProviderBybitBase';
+import { BybitApi } from './ProviderBybitBase.js';
 
 export class Api extends BybitApi {
   apiName = 'Bybit';

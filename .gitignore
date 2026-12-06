@@ -31,3 +31,8 @@ e2e.log
 .DS_Store
 Thumbs.db
 .nyc_output/
+
+/build/
+/dist/
+*.mo
+gschemas.compiled

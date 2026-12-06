@@ -1,5 +1,5 @@
-import * as BaseProvider from './BaseProvider';
-import { Ticker } from './BaseProvider';
+import * as BaseProvider from './BaseProvider.js';
+import { Ticker } from './BaseProvider.js';
 
 export class Api extends BaseProvider.Api {
   apiName = 'Buda';

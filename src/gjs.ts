@@ -1,4 +1,4 @@
-import GObject from '@girs/gobject-2.0';
+import GObject from 'gi://GObject';
 
 // Taken from https://github.com/material-shell/material-shell/blob/main/src/utils/gjs.ts
 /// Decorator function to call `GObject.registerClass` with the given class.
@@ -23,4 +23,16 @@ export function registerGObjectClass<
     // @ts-ignore
     return GObject.registerClass<K, T>(target) as typeof target;
   }
+}
+
+export function registerGObjectClassWithMetaInfo<
+  K,
+  T extends { new (...params: any[]): K },
+  P = Record<string, never>,
+  S = Record<string, never>,
+  I = never,
+>(metaInfo: GObject.MetaInfo<P, S, I>, target: T) {
+  // GIR typings do not model the overload well, so keep the workaround here.
+  // @ts-ignore
+  return GObject.registerClass<K, T>(metaInfo, target) as typeof target;
 }

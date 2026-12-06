@@ -1,5 +1,5 @@
-import * as BaseProvider from './BaseProvider';
-import { ProviderIntervals } from '../defaults';
+import * as BaseProvider from './BaseProvider.js';
+import { ProviderIntervals } from '../defaults.js';
 
 export class Api extends BaseProvider.Api {
   apiName = 'Kraken';

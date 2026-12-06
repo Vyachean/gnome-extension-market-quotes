@@ -1,17 +1,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "module": "commonjs",
-    "baseUrl": ".",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "moduleResolution": "node"
+    "types": [
+      "node"
+    ]
   },
-  "include": ["./src/**/*", "./test/**/*", "./@types/**/*", "@girs/**/*"],
-  "ts-node": {
-    "transpileOnly": true,
-    "compilerOptions": {
-      "module": "commonjs"
-    }
-  }
+  "include": [
+    "test/**/*.ts",
+    "scripts/tools/provider-health.ts"
+  ]
 }

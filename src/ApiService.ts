@@ -1,12 +1,11 @@
-import { timeoutAdd, timeoutRemove } from './timeouts';
-import * as Config from '@gnome-shell/misc/config';
-import Glib from '@girs/glib-2.0';
-import Gio from '@girs/gio-2.0';
+import { idleAdd, timeoutAdd, timeoutRemove } from './timeouts.js';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
+import Gio from 'gi://Gio';
 
-import * as HTTP from './HTTP';
-import { getProvider, BaseProvider, Providers } from './providers';
-import { Extension } from '@gnome-shell/extensions/extension';
-import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from './ApiServiceUtils';
+import * as HTTP from './HTTP.js';
+import { getProvider, BaseProvider, Providers } from './providers/index.js';
+import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from './ApiServiceUtils.js';
 
 interface PriceData {
   date: Date;
@@ -24,7 +23,7 @@ export interface Subscriber {
 }
 
 // Re-export for backwards compatibility
-export { CircuitBreaker, ERROR_MESSAGES, createContextualError } from './ApiServiceUtils';
+export { CircuitBreaker, ERROR_MESSAGES, createContextualError } from './ApiServiceUtils.js';
 
 const permanentErrors: Map<BaseProvider.Api, Error> = new Map();
 const permanentErrorTimeouts: Map<BaseProvider.Api, number> = new Map();
@@ -128,6 +127,10 @@ class PriceDataLog {
 
     return keys.map((k: Date) => ({ date: k, value: values.get(k)! }));
   }
+
+  clear() {
+    this.map.clear();
+  }
 }
 
 const getSubscriberUrl = ({ options }: Subscriber) => getProvider(options.api).getUrl(options);
@@ -143,6 +146,7 @@ class PollLoop {
   private subscribers: any[] = [];
   private urls: string[] = [];
   private _cancellable: Gio.Cancellable | null = null;
+  private retryTimeouts = new Map<number, () => void>();
 
   constructor(provider: BaseProvider.Api) {
     const interval = Number(provider.interval);
@@ -156,9 +160,8 @@ class PollLoop {
   start(): boolean {
     if (this.signal === null) {
       this._cancellable = new Gio.Cancellable();
-      this.signal = Glib.idle_add(Glib.PRIORITY_DEFAULT, () => {
+      this.signal = idleAdd(() => {
         this.run();
-        return Glib.SOURCE_REMOVE;
       });
       return true;
     }
@@ -172,6 +175,32 @@ class PollLoop {
     }
     this._cancellable?.cancel();
     this._cancellable = null;
+    this.retryTimeouts.forEach((resolve, sourceId) => {
+      timeoutRemove(sourceId);
+      resolve();
+    });
+    this.retryTimeouts.clear();
+  }
+
+  destroy() {
+    this.stop();
+    this.cache.clear();
+    this.priceDataLog.clear();
+    this.subscribers = [];
+    this.urls = [];
+  }
+
+  private waitForRetry(delay: number): Promise<void> {
+    return new Promise((resolve) => {
+      const sourceId = timeoutAdd(delay, () => {
+        this.retryTimeouts.delete(sourceId);
+        resolve();
+      });
+      this.retryTimeouts.set(sourceId, () => {
+        this.retryTimeouts.delete(sourceId);
+        resolve();
+      });
+    });
   }
 
   run() {
@@ -179,6 +208,10 @@ class PollLoop {
       this.update();
     } catch (e) {
       console.error(e);
+    }
+
+    if (this._cancellable === null) {
+      return;
     }
 
     this.signal = timeoutAdd(this.interval * 1000, this.run.bind(this));
@@ -202,6 +235,10 @@ class PollLoop {
   }
 
   async updateUrl(url: string, cache?: { date: Date; data: any }) {
+    const cancellable = this._cancellable;
+    if (cancellable === null) {
+      return;
+    }
     const getUrlSubscribers = () => filterSubscribers(this.subscribers, { url });
 
     const tickers: Set<BaseProvider.Ticker> = new Set(getUrlSubscribers().map(getSubscriberTicker));
@@ -254,16 +291,19 @@ class PollLoop {
       try {
         const response = await HTTP.getJSON(url, {
           userAgent: HTTP.getDefaultUserAgent(ext.metadata, Config.PACKAGE_VERSION),
-          cancellable: this._cancellable,
+          cancellable,
         });
+        if (this._cancellable !== cancellable) {
+          return;
+        }
         const date = new Date();
-        this.cache.set(url, { date, response });
+        this.cache.set(url, { date, data: response });
         processResponse(response, date);
         circuitBreaker.recordSuccess(); // Record successful request
         return; // Success, exit retry loop
       } catch (err: any) {
-        if (this._cancellable === null) {
-          return; // Loop was stopped while request was in flight
+        if (this._cancellable !== cancellable) {
+          return; // Loop was stopped or restarted while request was in flight
         }
         const isLastAttempt = attempt === maxRetries - 1;
 
@@ -279,9 +319,9 @@ class PollLoop {
           // Calculate exponential backoff delay
           const delay = baseDelay * Math.pow(2, attempt);
           console.log(`Request failed, retrying in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`);
-          await new Promise((resolve) => timeoutAdd(delay, () => resolve(undefined)));
-          if (this._cancellable === null) {
-            return; // Loop was stopped during retry delay
+          await this.waitForRetry(delay);
+          if (this._cancellable !== cancellable) {
+            return; // Loop was stopped or restarted during retry delay
           }
         } else {
           // Final attempt failed
@@ -324,4 +364,15 @@ export function setSubscribers(subscribers: Subscriber[]) {
   });
 
   _pollLoops.forEach((loop) => loop.setSubscribers(subscribers));
+}
+
+export function destroy() {
+  _pollLoops.forEach((loop) => loop.destroy());
+
+  permanentErrorTimeouts.forEach((sourceId) => {
+    timeoutRemove(sourceId);
+  });
+  permanentErrorTimeouts.clear();
+  permanentErrors.clear();
+  circuitBreakers.clear();
 }

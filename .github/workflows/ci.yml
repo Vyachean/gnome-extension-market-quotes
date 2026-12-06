@@ -17,7 +17,7 @@ concurrency:
 jobs:
   quality:
     name: Required quality checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,36 +30,24 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
-      - name: Lint
-        run: make lint
-
-      - name: Type check
-        run: make check
-
-      - name: Unit tests
-        run: make test
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
 
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gettext libglib2.0-dev zip
+          sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3
 
-      - name: Build and validate extension archive
-        run: |
-          make clean
-          make res/locale/gnome-shell-bitcoin-markets.pot
-          glib-compile-schemas --strict res/schemas/
-          make archive
-          python3 scripts/tools/check_archive.py gnome-shell-bitcoin-markets.zip
-          sha256sum gnome-shell-bitcoin-markets.zip > gnome-shell-bitcoin-markets.zip.sha256
+      - name: Validate and package
+        run: npm run check
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-build
           path: |
-            gnome-shell-bitcoin-markets.zip
-            gnome-shell-bitcoin-markets.zip.sha256
+            dist/gnome-shell-bitcoin-markets.zip
+            dist/gnome-shell-bitcoin-markets.zip.sha256
           if-no-files-found: error
           retention-days: 7

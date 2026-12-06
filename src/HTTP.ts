@@ -1,7 +1,7 @@
-import Soup from '@girs/soup-3.0';
-import Gio from '@girs/gio-2.0';
-import Glib from '@girs/glib-2.0';
-import { ExtensionMetadata } from '@gnome-shell/extensions/extension';
+import Soup from 'gi://Soup';
+import Gio from 'gi://Gio';
+import Glib from 'gi://GLib';
+import { ExtensionMetadata } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 function _promisify(cls: any, function_name: string) {
   Gio._promisify(cls, function_name, undefined as unknown as string);
@@ -88,6 +88,10 @@ class RateLimiter {
     this.requestLog.push({ uri, date: now });
     return false;
   }
+
+  clear(): void {
+    this.requestLog = [];
+  }
 }
 
 const rateLimiter = new RateLimiter(1_000, 8);
@@ -99,6 +103,11 @@ export function destroySession(): void {
     _session.abort();
     _session = null;
   }
+}
+
+export function destroy(): void {
+  destroySession();
+  rateLimiter.clear();
 }
 
 export async function getJSON(

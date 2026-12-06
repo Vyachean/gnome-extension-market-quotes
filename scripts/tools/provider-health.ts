@@ -1,4 +1,4 @@
-import { Providers } from '../../src/providers';
+import { Providers } from '../../src/providers/index.js';
 
 async function main(): Promise<void> {
   let failures = 0;

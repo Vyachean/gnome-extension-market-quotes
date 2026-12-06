@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import { describe, it } from 'node:test';
-import { getMoscowTime, toSegmentStr } from '../src/format/moscowTime';
+import { getMoscowTime, toSegmentStr } from '../src/format/moscowTime.js';
 
 describe('moscowTime', function () {
   it('formats correctly', function () {

@@ -1,17 +1,18 @@
-import StringFormat from 'string-format';
-import { CurrencyData } from './CurrencyData';
-import { getMoscowTime, toSegmentStr } from './moscowTime';
+import { formatTemplate } from './template.js';
+import { CurrencyData } from './CurrencyData.js';
+import { getMoscowTime, toSegmentStr } from './moscowTime.js';
 
 const defaultDigits = 2;
 
-export function format(value: number | undefined, { base, quote, format }): string {
-  const getSymbol = (code) => (code in CurrencyData ? CurrencyData[code].symbol_native : undefined);
+export function format(value: number | undefined, { base, quote, format }: { base: string; quote: string; format: string }): string {
+  const getSymbol = (code: string) => (Object.hasOwn(CurrencyData, code) ? CurrencyData[code as keyof typeof CurrencyData].symbol_native : undefined);
 
-  const info = CurrencyData[quote];
+  const info = Object.hasOwn(CurrencyData, quote) ? CurrencyData[quote as keyof typeof CurrencyData] : undefined;
 
-  const formatData = {
+  const formatData: Record<string, string | number | undefined> = {
     raw: value,
     b: base,
+    q: quote,
     btc: '₿',
     bs: getSymbol(base) || base,
     qs: getSymbol(quote) || quote,
@@ -41,17 +42,13 @@ export function format(value: number | undefined, { base, quote, format }): stri
     }
   });
 
-  return StringFormat.create({
-    segment(str) {
-      return toSegmentStr(str);
-    },
-  })(format, formatData);
+  return formatTemplate(format, formatData, toSegmentStr);
 }
 
 type GettextFunc = (v: string) => string;
 
 export function tooltipText(_: GettextFunc) {
-  const pad = (s, w) =>
+  const pad = (s: string, w: number) =>
     s +
     Array(w - s.length)
       .fill(' ')
