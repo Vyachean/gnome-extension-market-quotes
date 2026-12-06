@@ -1,21 +1,26 @@
 {
   "name": "gnome-shell-bitcoin-markets",
   "version": "1.0.0",
-  "description": "Gnome-Shell Extension to conveniently create, copy, store and upload screenshots",
+  "description": "GNOME Shell extension displaying cryptocurrency and currency market quotes",
   "scripts": {
-    "test": "TS_NODE_PROJECT=./tsconfig.test.json mocha --require ts-node/register test/**/*.ts",
-    "coverage": "tsx ./node_modules/.bin/mocha test/**/*.ts"
+    "test": "tsx --test test/*.ts",
+    "coverage": "tsx --test --experimental-test-coverage test/*.ts",
+    "lint": "oxlint src test scripts bin --deny correctness",
+    "format": "oxfmt src test scripts bin",
+    "format:check": "oxfmt --check src test scripts bin",
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rossigee/gnome-shell-bitcoin-markets.git"
+    "url": "git+https://github.com/Vyachean/gnome-shell-bitcoin-markets.git"
   },
   "author": "Otto Allmendinger <otto.allmendinger@gmail.com>",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/rossigee/gnome-shell-bitcoin-markets/issues"
+    "url": "https://github.com/Vyachean/gnome-shell-bitcoin-markets/issues"
   },
-  "homepage": "https://github.com/rossigee/gnome-shell-bitcoin-markets#readme",
+  "homepage": "https://github.com/Vyachean/gnome-shell-bitcoin-markets#readme",
   "devDependencies": {
     "@girs/adw-1": "^1.4.0-3.2.5",
     "@girs/clutter-13": "^13.0.0-3.2.3",
@@ -32,32 +37,12 @@
     "@girs/shell-15": "^15.0.0-3.2.3",
     "@girs/soup-3.0": "^3.4.3-3.2.3",
     "@girs/st-13": "^13.0.0-3.2.3",
-    "@rollup/plugin-commonjs": "^15.1.0",
-    "@rollup/plugin-node-resolve": "^9.0.0",
-    "@rollup/plugin-typescript": "^11.1.5",
-    "@types/mocha": "^10.0.10",
-    "@typescript-eslint/eslint-plugin": "^6.12.0",
-    "@typescript-eslint/parser": "^6.12.0",
-    "axios": "^0.21.1",
-    "eslint": "^7.11.0",
-    "eslint-config-prettier": "^6.12.0",
-    "eslint-plugin-prettier": "^3.1.4",
-    "mocha": "^8.2.1",
-    "nyc": "^17.1.0",
-    "prettier": "^2.1.2",
-    "rollup": "^2.30.0",
-    "rollup-plugin-copy": "^3.3.0",
-    "rollup-plugin-scss": "^2.6.1",
-    "rollup-plugin-typescript2": "^0.36.0",
-    "tslib": "^2.6.2",
-    "tsx": "^4.21.0",
-    "typescript": "^5.3.2"
+    "typescript": "^5.3.2",
+    "@types/string-format": "^2.0.0",
+    "gettext-extractor": "^3.5.3"
   },
   "dependencies": {
-    "@rollup/plugin-json": "^4.1.0",
-    "@types/string-format": "^2.0.0",
-    "gettext-extractor": "^3.5.3",
-    "string-format": "^2.0.0",
-    "ts-node": "^10.9.1"
-  }
+    "string-format": "^2.0.0"
+  },
+  "private": true
 }

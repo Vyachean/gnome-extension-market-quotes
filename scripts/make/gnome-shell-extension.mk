@@ -4,7 +4,7 @@ GIT_VERSION := $(shell git describe --dirty --always)
 
 SOURCE_JAVASCRIPT=$(wildcard dist/*js)
 
-ROLLUP=NODE_OPTIONS=--max_old_space_size=4096 npx rollup
+BUILD=npm run build
 
 MO_FILES := $(foreach lang,$(LANGUAGES),res/locale/$(lang)/LC_MESSAGES/$(NAME).mo)
 PO_FILES := $(foreach lang,$(LANGUAGES),res/locale/$(lang)/$(lang).po)
@@ -39,12 +39,12 @@ clean_src:
 
 .PHONY: check
 check:
-	npx tsc --outDir build/
+	npm run check
 
-SOURCES = $(wildcard src/*.ts src/**/*.ts) rollup.config.js scripts/rollup/rollup.base.js tsconfig.json
+SOURCES = $(wildcard src/*.ts src/**/*.ts) scripts/build.mjs tsconfig.json
 
 dist/.built: $(SOURCES) package-lock.json | node_modules
-	$(ROLLUP) -c
+	$(BUILD)
 	@touch $@
 
 .PHONY: watch
@@ -59,7 +59,7 @@ schemas: res/schemas/gschemas.compiled
 
 .PHONY: lint
 lint:
-	npx eslint ./src --quiet
+	npm run lint
 
 .PHONY: package
 package:
@@ -101,7 +101,7 @@ res/locale/%.po: res/locale/$(NAME).pot
 	fi
 
 res/locale/$(NAME).pot: FORCE
-	npx ts-node scripts/tools/gettext.ts $@
+	npx tsx scripts/tools/gettext.ts $@
 
 .PHONY: unfmt
 unfmt: $(PO_FILES_UNFMT)

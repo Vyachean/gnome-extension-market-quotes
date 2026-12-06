@@ -1,0 +1,29 @@
+name: Resolve candidate toolchain
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.head_ref == 'chore/modern-toolchain' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Resolve actual current versions and lockfile
+        run: |
+          npm install --save-dev --save-exact --package-lock-only --ignore-scripts esbuild oxlint oxfmt tsx @types/node@22
+          npm install --save-dev --save-exact --package-lock-only --ignore-scripts typescript@5 gettext-extractor @types/string-format
+          npm install --save-exact --package-lock-only --ignore-scripts string-format
+          node --input-type=module -e 'import fs from "node:fs"; for (const file of ["package.json", "package-lock.json"]) { const s = fs.readFileSync(file, "utf8"); for (let i = 0; i < s.length; i += 3000) console.log("GENERATED " + file + " " + JSON.stringify(s.slice(i, i+3000))); }'
+      - name: Candidate dependency audit
+        run: npm audit --json

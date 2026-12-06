@@ -29,4 +29,4 @@ jobs:
       - name: Probe public API endpoints
         run: |
           set -o pipefail
-          TS_NODE_PROJECT=tsconfig.test.json node -r ts-node/register scripts/tools/provider-health.ts | tee -a "$GITHUB_STEP_SUMMARY"
+          npx --no-install tsx scripts/tools/provider-health.ts | tee -a "$GITHUB_STEP_SUMMARY"
