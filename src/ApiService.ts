@@ -1,11 +1,11 @@
-import { idleAdd, timeoutAdd, timeoutRemove } from './timeouts.js';
-import * as Config from 'resource:///org/gnome/shell/misc/config.js';
-import Gio from 'gi://Gio';
+import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
+import * as Config from "resource:///org/gnome/shell/misc/config.js";
+import Gio from "gi://Gio";
 
-import * as HTTP from './HTTP.js';
-import { getProvider, BaseProvider, Providers } from './providers/index.js';
-import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
-import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from './ApiServiceUtils.js';
+import * as HTTP from "./HTTP.js";
+import { getProvider, BaseProvider, Providers } from "./providers/index.js";
+import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
+import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from "./ApiServiceUtils.js";
 
 interface PriceData {
   date: Date;
@@ -23,7 +23,7 @@ export interface Subscriber {
 }
 
 // Re-export for backwards compatibility
-export { CircuitBreaker, ERROR_MESSAGES, createContextualError } from './ApiServiceUtils.js';
+export { CircuitBreaker, ERROR_MESSAGES, createContextualError } from "./ApiServiceUtils.js";
 
 const permanentErrors: Map<BaseProvider.Api, Error> = new Map();
 const permanentErrorTimeouts: Map<BaseProvider.Api, number> = new Map();
@@ -135,7 +135,8 @@ class PriceDataLog {
 
 const getSubscriberUrl = ({ options }: Subscriber) => getProvider(options.api).getUrl(options);
 
-const getSubscriberTicker = ({ options }: Subscriber) => getProvider(options.api).getTicker(options);
+const getSubscriberTicker = ({ options }: Subscriber) =>
+  getProvider(options.api).getTicker(options);
 
 class PollLoop {
   private provider: BaseProvider.Api;
@@ -247,10 +248,18 @@ class PollLoop {
       tickers.forEach((ticker) => {
         const tickerSubscribers = filterSubscribers(getUrlSubscribers(), { ticker });
         try {
-          const priceData = this.priceDataLog.addValue(ticker, date, this.provider.parseData(response, ticker));
+          const priceData = this.priceDataLog.addValue(
+            ticker,
+            date,
+            this.provider.parseData(response, ticker),
+          );
           applySubscribers(tickerSubscribers, (s) => s.onUpdatePriceData(priceData));
         } catch (e: any) {
-          const contextualError = createContextualError(e, { url, ticker, provider: this.provider });
+          const contextualError = createContextualError(e, {
+            url,
+            ticker,
+            provider: this.provider,
+          });
           applySubscribers(tickerSubscribers, (s) => s.onUpdateError(contextualError, { ticker }));
           console.log(contextualError);
         }
@@ -273,14 +282,16 @@ class PollLoop {
     const circuitBreaker = getCircuitBreaker(this.provider);
     if (circuitBreaker.isOpen()) {
       const circuitError = new Error(ERROR_MESSAGES.PROVIDER_DISABLED);
-      (circuitError as any).originalError = new Error(`Circuit breaker is OPEN for provider ${this.provider.apiName}`);
+      (circuitError as any).originalError = new Error(
+        `Circuit breaker is OPEN for provider ${this.provider.apiName}`,
+      );
       applySubscribers(getUrlSubscribers(), (s) => s.onUpdateError(circuitError));
       return;
     }
 
     const ext = Extension.lookupByURL(import.meta.url);
     if (!ext) {
-      throw new Error('Unable to find extension');
+      throw new Error("Unable to find extension");
     }
 
     // Retry logic with exponential backoff
@@ -318,7 +329,9 @@ class PollLoop {
         if (!isLastAttempt) {
           // Calculate exponential backoff delay
           const delay = baseDelay * Math.pow(2, attempt);
-          console.log(`Request failed, retrying in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`);
+          console.log(
+            `Request failed, retrying in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`,
+          );
           await this.waitForRetry(delay);
           if (this._cancellable !== cancellable) {
             return; // Loop was stopped or restarted during retry delay

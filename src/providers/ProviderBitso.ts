@@ -1,11 +1,11 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Bitso';
+  apiName = "Bitso";
 
   apiDocs = [
-    ['API Docs', 'https://bitso.com/api_info#http-api-responses'],
-    ['Books (JSON)', 'https://api.bitso.com/v3/available_books'],
+    ["API Docs", "https://bitso.com/api_info#http-api-responses"],
+    ["Books (JSON)", "https://api.bitso.com/v3/available_books"],
   ];
 
   /* quote https://bitso.com/api_info#rate-limits

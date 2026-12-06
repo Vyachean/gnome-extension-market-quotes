@@ -9,7 +9,7 @@ export function throwNoData(field: string, value: string): never {
 
 // Helper to extract error message from various response formats
 export function throwApiError(errorValue: string | undefined): never {
-  throw new Error(errorValue || 'unknown error');
+  throw new Error(errorValue || "unknown error");
 }
 
 // Helper for case conversion commonly used in symbol formatting
@@ -45,7 +45,8 @@ export abstract class Api {
   }
 
   private getTickerInstance(ticker: Ticker): Ticker {
-    const equalArray = (arr1, arr2) => arr1.length === arr2.length && arr1.every((v, i) => v === arr2[i]);
+    const equalArray = (arr1, arr2) =>
+      arr1.length === arr2.length && arr1.every((v, i) => v === arr2[i]);
 
     const equalObjects = (obj1, obj2) => {
       const keys1 = Object.keys(obj1).sort();
@@ -80,6 +81,6 @@ export abstract class Api {
   }
 
   getDefaultTicker(): Ticker {
-    return { base: 'BTC', quote: 'USD' };
+    return { base: "BTC", quote: "USD" };
   }
 }

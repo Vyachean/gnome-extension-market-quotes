@@ -1,9 +1,9 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Gate.io';
+  apiName = "Gate.io";
 
-  apiDocs = [['API Docs', 'https://www.gate.io/docs/developers/apiv4']];
+  apiDocs = [["API Docs", "https://www.gate.io/docs/developers/apiv4"]];
 
   interval = 60; // unknown, guessing
 
@@ -13,12 +13,12 @@ export class Api extends BaseProvider.Api {
 
   getLast(data) {
     if (!Array.isArray(data) || data.length !== 1) {
-      throw new Error('invalid response');
+      throw new Error("invalid response");
     }
     return data[0].last;
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'USDT' };
+    return { base: "BTC", quote: "USDT" };
   }
 }

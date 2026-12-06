@@ -1,4 +1,4 @@
-import GLib from 'gi://GLib';
+import GLib from "gi://GLib";
 
 const sourceIds = new Set<number>();
 
@@ -25,20 +25,24 @@ export function sourceRemove(sourceId: number): boolean {
  * @param callback
  */
 export function timeoutAdd(intervalMS: number, callback: () => void): number {
-  const sourceId = trackSource(GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervalMS, () => {
-    untrackSource(sourceId);
-    callback();
-    return GLib.SOURCE_REMOVE;
-  }));
+  const sourceId = trackSource(
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervalMS, () => {
+      untrackSource(sourceId);
+      callback();
+      return GLib.SOURCE_REMOVE;
+    }),
+  );
   return sourceId;
 }
 
 export function idleAdd(callback: () => void): number {
-  const sourceId = trackSource(GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-    untrackSource(sourceId);
-    callback();
-    return GLib.SOURCE_REMOVE;
-  }));
+  const sourceId = trackSource(
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      untrackSource(sourceId);
+      callback();
+      return GLib.SOURCE_REMOVE;
+    }),
+  );
 
   return sourceId;
 }

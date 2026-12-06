@@ -1,14 +1,14 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Paymium';
+  apiName = "Paymium";
 
-  apiDocs = [['API Docs', 'https://github.com/Paymium/api-documentation#ticker']];
+  apiDocs = [["API Docs", "https://github.com/Paymium/api-documentation#ticker"]];
 
   interval = 60; // unclear, should be safe
 
   getUrl({ base: _base, quote }) {
-    if (quote === 'BTC') {
+    if (quote === "BTC") {
       // returns some garbage
       throw new Error(`invalid quote ${quote}`);
     }
@@ -16,13 +16,13 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast({ price }, { base }) {
-    if (base !== 'BTC') {
+    if (base !== "BTC") {
       throw new Error(`invalid base ${base}`);
     }
     return price;
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'EUR' };
+    return { base: "BTC", quote: "EUR" };
   }
 }

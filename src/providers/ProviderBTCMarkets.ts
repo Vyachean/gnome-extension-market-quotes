@@ -1,11 +1,11 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'BTCMarkets';
+  apiName = "BTCMarkets";
 
   apiDocs = [
-    ['API Docs', 'https://github.com/BTCMarkets/API/wiki/Market-data-API'],
-    ['Active Markets (JSON)', 'https://api.btcmarkets.net/v2/market/active'],
+    ["API Docs", "https://github.com/BTCMarkets/API/wiki/Market-data-API"],
+    ["Active Markets (JSON)", "https://api.btcmarkets.net/v2/market/active"],
   ];
 
   interval = 10;
@@ -23,6 +23,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'AUD' };
+    return { base: "BTC", quote: "AUD" };
   }
 }

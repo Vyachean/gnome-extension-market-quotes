@@ -1,17 +1,20 @@
-import Adw from 'gi://Adw';
-import Gtk from 'gi://Gtk';
-import { ExtensionBase } from 'resource:///org/gnome/shell/extensions/extension.js';
-import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import { registerGObjectClass } from '../gjs.js';
+import Adw from "gi://Adw";
+import Gtk from "gi://Gtk";
+import { ExtensionBase } from "resource:///org/gnome/shell/extensions/extension.js";
+import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
+import { registerGObjectClass } from "../gjs.js";
 
-import * as Format from '../format/Format.js';
-import { getProvider, Providers } from '../providers/index.js';
+import * as Format from "../format/Format.js";
+import { getProvider, Providers } from "../providers/index.js";
 
-import * as BaseProviderConfigView from './BaseProviderConfigView.js';
+import * as BaseProviderConfigView from "./BaseProviderConfigView.js";
 
 const { RegisteredComboBoxView: ComboBoxView, makeConfigRow } = BaseProviderConfigView;
-import { ConfigModel, RegisteredIndicatorCollectionModel as IndicatorCollectionModel } from './IndicatorCollectionModel.js';
-import { GettextFunc } from './gettext.js';
+import {
+  ConfigModel,
+  RegisteredIndicatorCollectionModel as IndicatorCollectionModel,
+} from "./IndicatorCollectionModel.js";
+import { GettextFunc } from "./gettext.js";
 
 type PreferencesGroupWithWidgetAdd = Adw.PreferencesGroup & {
   add(child: Gtk.Widget): void;
@@ -39,7 +42,10 @@ class IndicatorConfigView {
   private _layoutProviderSettings: Gtk.Box;
   private _apiConfigView?: BaseProviderConfigView.BaseProviderConfigView;
 
-  constructor(private gettext: GettextFunc, indicatorConfig: ConfigModel) {
+  constructor(
+    private gettext: GettextFunc,
+    indicatorConfig: ConfigModel,
+  ) {
     const margin = 8;
 
     this._indicatorConfig = indicatorConfig;
@@ -50,7 +56,7 @@ class IndicatorConfigView {
 
     {
       const frame = new Gtk.Frame({
-        label: this.gettext('Indicator Settings'),
+        label: this.gettext("Indicator Settings"),
         ...getMarginAll(margin),
       });
       this._layoutIndicatorSettings = new Gtk.Box({
@@ -62,7 +68,7 @@ class IndicatorConfigView {
     }
     {
       const frame = new Gtk.Frame({
-        label: this.gettext('Provider Settings'),
+        label: this.gettext("Provider Settings"),
         ...getMarginAll(margin),
       });
       this._layoutProviderSettings = new Gtk.Box({
@@ -75,7 +81,7 @@ class IndicatorConfigView {
 
     this._addIndicatorSettings();
 
-    this._selectApi(indicatorConfig.get('api'));
+    this._selectApi(indicatorConfig.get("api"));
   }
 
   _addIndicatorSettings() {
@@ -95,7 +101,12 @@ class IndicatorConfigView {
     }
 
     try {
-      this._apiConfigView = new BaseProviderConfigView.BaseProviderConfigView(this.gettext, api, widget, config);
+      this._apiConfigView = new BaseProviderConfigView.BaseProviderConfigView(
+        this.gettext,
+        api,
+        widget,
+        config,
+      );
     } catch (e: any) {
       e.message = `Error creating configView for api ${api}: ${e.message}`;
       console.error(e);
@@ -110,22 +121,22 @@ class IndicatorConfigView {
   }
 
   _confFormat(): Gtk.Widget {
-    const format = this._indicatorConfig.get('format');
+    const format = this._indicatorConfig.get("format");
 
     const entry = new Gtk.Entry({
       text: format,
       tooltip_markup: Format.tooltipText(this.gettext),
     });
 
-    entry.connect('changed', () => {
-      this._indicatorConfig.set('format', entry.text);
+    entry.connect("changed", () => {
+      this._indicatorConfig.set("format", entry.text);
     });
 
-    return makeConfigRow(this.gettext('Format'), entry);
+    return makeConfigRow(this.gettext("Format"), entry);
   }
 
   _confProvider(): Gtk.Widget {
-    const preset = this._indicatorConfig.get('api');
+    const preset = this._indicatorConfig.get("api");
 
     const options: ComboBoxOptions[] = Object.keys(Providers).map((name) => ({
       value: name,
@@ -141,33 +152,33 @@ class IndicatorConfigView {
 
     const view = new ComboBoxView(options);
 
-    view.connect('changed', (view, api) => this._selectApi(api));
+    view.connect("changed", (view, api) => this._selectApi(api));
 
-    return makeConfigRow(this.gettext('Provider'), view.widget);
+    return makeConfigRow(this.gettext("Provider"), view.widget);
   }
 
   _confShowChange(): Gtk.Widget {
-    const preset = this._indicatorConfig.get('show_change') !== false;
+    const preset = this._indicatorConfig.get("show_change") !== false;
 
     const switchView = new Gtk.Switch({ active: preset });
 
-    switchView.connect('notify::active', (obj) => {
-      this._indicatorConfig.set('show_change', obj.active);
+    switchView.connect("notify::active", (obj) => {
+      this._indicatorConfig.set("show_change", obj.active);
     });
 
-    return makeConfigRow(this.gettext('Show Change'), switchView);
+    return makeConfigRow(this.gettext("Show Change"), switchView);
   }
 
   _confShowBaseCurrency(): Gtk.Widget {
-    const preset = this._indicatorConfig.get('show_base_currency') === true;
+    const preset = this._indicatorConfig.get("show_base_currency") === true;
 
     const switchView = new Gtk.Switch({ active: preset });
 
-    switchView.connect('notify::active', (obj) => {
-      this._indicatorConfig.set('show_base_currency', obj.active);
+    switchView.connect("notify::active", (obj) => {
+      this._indicatorConfig.set("show_base_currency", obj.active);
     });
 
-    return makeConfigRow(this.gettext('Show Base Currency'), switchView);
+    return makeConfigRow(this.gettext("Show Base Currency"), switchView);
   }
 }
 
@@ -219,7 +230,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
     /* behavior */
 
     this._selection = this._treeView!.get_selection();
-    this._selection.connect('changed', this._onSelectionChanged.bind(this));
+    this._selection.connect("changed", this._onSelectionChanged.bind(this));
   }
 
   _getTreeView(): Gtk.TreeView {
@@ -231,10 +242,10 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
       vexpand: true,
     });
 
-    const label = new Gtk.TreeViewColumn({ title: 'Label' });
+    const label = new Gtk.TreeViewColumn({ title: "Label" });
     const renderer = new Gtk.CellRendererText();
     label.pack_start(renderer, true);
-    label.add_attribute(renderer, 'text', 0);
+    label.add_attribute(renderer, "text", 0);
     this._treeView.insert_column(label, 0);
 
     return this._treeView;
@@ -244,13 +255,13 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
     const toolbar = (this._toolbar = new Gtk.Box({}));
 
     /* new widget button with menu */
-    const newButton = new Gtk.Button({ icon_name: 'list-add-symbolic' });
-    newButton.connect('clicked', this._addClicked.bind(this));
+    const newButton = new Gtk.Button({ icon_name: "list-add-symbolic" });
+    newButton.connect("clicked", this._addClicked.bind(this));
     toolbar.append(newButton);
 
     /* delete button */
-    const delButton = (this._delButton = new Gtk.Button({ icon_name: 'list-remove-symbolic' }));
-    delButton.connect('clicked', this._delClicked.bind(this));
+    const delButton = (this._delButton = new Gtk.Button({ icon_name: "list-remove-symbolic" }));
+    delButton.connect("clicked", this._delClicked.bind(this));
 
     toolbar.append(delButton);
 
@@ -322,9 +333,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
   }
 }
 
-const RegisteredBitcoinMarketsSettingsWidget = registerGObjectClass(
-  BitcoinMarketsSettingsWidget,
-);
+const RegisteredBitcoinMarketsSettingsWidget = registerGObjectClass(BitcoinMarketsSettingsWidget);
 
 export default class BitcoinMarketsSettings extends ExtensionPreferences {
   fillPreferencesWindow(window: Adw.PreferencesWindow): void {
@@ -335,7 +344,7 @@ export default class BitcoinMarketsSettings extends ExtensionPreferences {
     (group as PreferencesGroupWithWidgetAdd).add(gtkWidget);
     page.add(group);
 
-    window.connect('close-request', () => {
+    window.connect("close-request", () => {
       gtkWidget.destroyView();
       return false;
     });

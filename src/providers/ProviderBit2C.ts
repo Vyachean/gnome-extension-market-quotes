@@ -1,9 +1,9 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Bit2C';
+  apiName = "Bit2C";
 
-  apiDocs = [['API Docs', 'https://bit2c.co.il/home/api']];
+  apiDocs = [["API Docs", "https://bit2c.co.il/home/api"]];
 
   interval = 10; // unknown, guessing
 
@@ -20,6 +20,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'NIS' };
+    return { base: "BTC", quote: "NIS" };
   }
 }

@@ -1,10 +1,10 @@
-import * as BaseProvider from './BaseProvider.js';
-import { DefaultTickers } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { DefaultTickers } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Coinbase';
+  apiName = "Coinbase";
 
-  apiDocs = [['API Docs', 'https://developers.coinbase.com/api/v2#exchange-rates']];
+  apiDocs = [["API Docs", "https://developers.coinbase.com/api/v2#exchange-rates"]];
 
   interval = 60; // unclear, should be safe
 
@@ -15,11 +15,11 @@ export class Api extends BaseProvider.Api {
   getLast(data: any, { quote }: BaseProvider.Ticker): number {
     const { rates } = data.data;
     if (!rates) {
-      throw new Error('invalid response');
+      throw new Error("invalid response");
     }
     const upperQuote = quote.toUpperCase();
     if (!(upperQuote in rates)) {
-      BaseProvider.throwNoData('quote', quote);
+      BaseProvider.throwNoData("quote", quote);
     }
     return rates[upperQuote];
   }

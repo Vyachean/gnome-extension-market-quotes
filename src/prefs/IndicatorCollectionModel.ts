@@ -1,17 +1,21 @@
-import Gtk from 'gi://Gtk';
-import GObject from 'gi://GObject';
-import Gio from 'gi://Gio';
-import { registerGObjectClass } from '../gjs.js';
+import Gtk from "gi://Gtk";
+import GObject from "gi://GObject";
+import Gio from "gi://Gio";
+import { registerGObjectClass } from "../gjs.js";
 
-import { getProvider } from '../providers/index.js';
-import { Defaults } from '../defaults.js';
+import { getProvider } from "../providers/index.js";
+import { Defaults } from "../defaults.js";
 
-const INDICATORS_KEY = 'indicators';
+const INDICATORS_KEY = "indicators";
 
 export class ConfigModel {
   private attributes: Record<string, unknown>;
 
-  constructor(private listStore: Gtk.ListStore, private iter: Gtk.TreeIter, private column = 1) {
+  constructor(
+    private listStore: Gtk.ListStore,
+    private iter: Gtk.TreeIter,
+    private column = 1,
+  ) {
     this.attributes = JSON.parse(String(this.listStore.get_value(iter, this.column)));
   }
 
@@ -57,11 +61,11 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
         }
       };
 
-    this.connect('row-changed', mutex(this._onRowChanged.bind(this)));
+    this.connect("row-changed", mutex(this._onRowChanged.bind(this)));
 
-    this.connect('row-inserted', mutex(this._onRowInserted.bind(this)));
+    this.connect("row-inserted", mutex(this._onRowInserted.bind(this)));
 
-    this.connect('row-deleted', mutex(this._onRowDeleted.bind(this)));
+    this.connect("row-deleted", mutex(this._onRowDeleted.bind(this)));
   }
 
   getConfig(iter) {
@@ -87,7 +91,7 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
         const label = this._getLabel(JSON.parse(json));
         this.set(this.append(), [this.Columns.LABEL, this.Columns.CONFIG], [label, json]);
       } catch (e) {
-        console.log('error loading indicator config');
+        console.log("error loading indicator config");
         console.error(e);
       }
     });
@@ -109,19 +113,19 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
   _onRowChanged(self, path, iter) {
     const config = String(this.get_value(iter, this.Columns.CONFIG));
 
-    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], ([
+    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], [
       this._getLabel(JSON.parse(config)),
       config,
-    ] as unknown) as GObject.Value[]);
+    ] as unknown as GObject.Value[]);
 
     this._writeSettings();
   }
 
   _onRowInserted(self, path, iter) {
-    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], ([
+    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], [
       this._getLabel(Defaults),
       JSON.stringify(Defaults),
-    ] as unknown) as GObject.Value[]);
+    ] as unknown as GObject.Value[]);
 
     this._writeSettings();
   }
@@ -131,6 +135,4 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
   }
 }
 
-export const RegisteredIndicatorCollectionModel = registerGObjectClass(
-  IndicatorCollectionModel,
-);
+export const RegisteredIndicatorCollectionModel = registerGObjectClass(IndicatorCollectionModel);

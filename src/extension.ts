@@ -1,31 +1,35 @@
-import Gio from 'gi://Gio';
-import St from 'gi://St';
-import Clutter from 'gi://Clutter';
-import { Extension, ExtensionBase, ExtensionMetadata } from 'resource:///org/gnome/shell/extensions/extension.js';
-import { registerGObjectClass } from './gjs.js';
+import Gio from "gi://Gio";
+import St from "gi://St";
+import Clutter from "gi://Clutter";
+import {
+  Extension,
+  ExtensionBase,
+  ExtensionMetadata,
+} from "resource:///org/gnome/shell/extensions/extension.js";
+import { registerGObjectClass } from "./gjs.js";
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
+import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
-import * as ApiService from './ApiService.js';
-import * as Format from './format/Format.js';
-import * as HTTP from './HTTP.js';
+import * as ApiService from "./ApiService.js";
+import * as Format from "./format/Format.js";
+import * as HTTP from "./HTTP.js";
 
-import { Options } from './providers/BaseProvider.js';
-import { getProvider } from './providers/index.js';
-import { removeAllTimeouts } from './timeouts.js';
-import { Defaults } from './defaults.js';
+import { Options } from "./providers/BaseProvider.js";
+import { getProvider } from "./providers/index.js";
+import { removeAllTimeouts } from "./timeouts.js";
+import { Defaults } from "./defaults.js";
 
-const INDICATORS_KEY = 'indicators';
-const FIRST_RUN_KEY = 'first-run';
+const INDICATORS_KEY = "indicators";
+const FIRST_RUN_KEY = "first-run";
 
 const _Symbols = {
-  error: '\u26A0',
-  refresh: '\u27f3',
-  up: '\u25b2',
-  down: '\u25bc',
-  unchanged: ' ',
+  error: "\u26A0",
+  refresh: "\u27f3",
+  up: "\u25b2",
+  down: "\u25bc",
+  unchanged: " ",
 };
 
 interface IndicatorOptions extends Options {
@@ -64,9 +68,12 @@ class MarketIndicatorView extends PanelMenu.Button {
 
   // actor!: Clutter.Actor;
 
-  constructor(private ext: ExtensionBase, options) {
-    super(1.0, 'Bitcoin Markets Indicator', false);
-    this.providerLabel = '[providerlabel]';
+  constructor(
+    private ext: ExtensionBase,
+    options,
+  ) {
+    super(1.0, "Bitcoin Markets Indicator", false);
+    this.providerLabel = "[providerlabel]";
     this._initLayout();
     this.setOptions(options);
   }
@@ -94,12 +101,12 @@ class MarketIndicatorView extends PanelMenu.Button {
 
     this._indicatorView = new St.Label({
       y_align: Clutter.ActorAlign.CENTER,
-      style_class: 'indicator',
+      style_class: "indicator",
     });
 
     this._statusView = new St.Label({
       y_align: Clutter.ActorAlign.CENTER,
-      style_class: 'status',
+      style_class: "status",
     });
 
     layout.add_child(this._statusView);
@@ -107,38 +114,38 @@ class MarketIndicatorView extends PanelMenu.Button {
 
     (this as unknown as ActorContainer).add_child(layout);
 
-    this._popupItemStatus = new PopupMenu.PopupMenuItem('', {
+    this._popupItemStatus = new PopupMenu.PopupMenuItem("", {
       activate: false,
       hover: false,
       can_focus: false,
     }) as PopupMenuItemWithLabel;
-    this._popupItemStatus.label.set_style('max-width: 12em;');
+    this._popupItemStatus.label.set_style("max-width: 12em;");
     this._popupItemStatus.label.clutter_text.set_line_wrap(true);
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemStatus);
 
     (this.menu as PopupMenu.PopupMenu).addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-    this._popupItemSettings = new PopupMenu.PopupMenuItem('Settings');
+    this._popupItemSettings = new PopupMenu.PopupMenuItem("Settings");
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemSettings);
     const extRef = this.ext;
-    this._popupItemSettings.connect('activate', () => {
+    this._popupItemSettings.connect("activate", () => {
       const ext = extRef as PreferencesOpener;
       Promise.resolve(ext.openPreferences()).catch((err: unknown) => {
-        console.error('Failed to open preferences:', err);
+        console.error("Failed to open preferences:", err);
       });
     });
   }
 
   getChange(lastValue, newValue) {
     if (lastValue === undefined) {
-      return 'unchanged';
+      return "unchanged";
     }
     if (lastValue > newValue) {
-      return 'down';
+      return "down";
     } else if (lastValue < newValue) {
-      return 'up';
+      return "up";
     }
-    return 'unchanged';
+    return "unchanged";
   }
 
   onUpdateStart() {
@@ -146,7 +153,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   onUpdateError(error) {
-    this._displayText('error');
+    this._displayText("error");
     this._displayStatus(_Symbols.error);
     this._updatePopupItemLabel(error);
   }
@@ -160,15 +167,15 @@ class MarketIndicatorView extends PanelMenu.Button {
   onUpdatePriceData(priceData) {
     const [p, p1] = priceData;
 
-    const change = p1 ? this.getChange(p1.value, p.value) : 'unchanged';
+    const change = p1 ? this.getChange(p1.value, p.value) : "unchanged";
 
     const _StatusToSymbol = {
       up: _Symbols.up,
       down: _Symbols.down,
-      unchanged: ' ',
+      unchanged: " ",
     };
 
-    let symbol = ' ';
+    let symbol = " ";
     if (this.options!.show_change) {
       symbol = _StatusToSymbol[change];
       this._displayStatus(symbol);
@@ -192,11 +199,10 @@ class MarketIndicatorView extends PanelMenu.Button {
   _updatePopupItemLabel(err?) {
     let text = this.providerLabel;
     if (err) {
-      text += '\n\n' + (err instanceof HTTP.HTTPError ? err.format('\n\n') : String(err));
+      text += "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err));
     }
     this._popupItemStatus.label.clutter_text.set_text(text);
   }
-
 }
 
 const RegisteredMarketIndicatorView = registerGObjectClass(MarketIndicatorView);
@@ -231,7 +237,10 @@ class IndicatorCollection {
       }
     };
 
-    this._settingsChangedId = this.settings.connect('changed::' + INDICATORS_KEY, tryUpdateIndicators);
+    this._settingsChangedId = this.settings.connect(
+      "changed::" + INDICATORS_KEY,
+      tryUpdateIndicators,
+    );
 
     tryUpdateIndicators();
   }
@@ -246,18 +255,18 @@ class IndicatorCollection {
   _upgradeSettings() {
     function applyDefaults(options) {
       if (options.base === undefined) {
-        options.base = options.coin || 'BTC';
+        options.base = options.coin || "BTC";
       }
 
       if (options.quote === undefined) {
-        options.quote = options.currency || 'USD';
+        options.quote = options.currency || "USD";
       }
 
       if (options.format === undefined) {
         if (options.show_base_currency) {
-          options.format = '{b}/{q} {v}';
+          options.format = "{b}/{q} {v}";
         } else {
-          options.format = '{v} {qs}';
+          options.format = "{v} {qs}";
         }
       }
       delete options.show_base_currency;

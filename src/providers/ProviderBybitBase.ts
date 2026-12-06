@@ -1,4 +1,4 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 /**
  * Base class for Bybit spot and perpetual trading implementations
@@ -6,8 +6,8 @@ import * as BaseProvider from './BaseProvider.js';
  */
 export abstract class BybitApi extends BaseProvider.Api {
   apiDocs = [
-    ['API Docs', 'https://bybit-exchange.github.io/docs/v5/market/tickers'],
-    ['Symbols', 'https://bybit-exchange.github.io/docs/v5/enum#symbol'],
+    ["API Docs", "https://bybit-exchange.github.io/docs/v5/market/tickers"],
+    ["Symbols", "https://bybit-exchange.github.io/docs/v5/enum#symbol"],
   ];
 
   /* quote https://bybit-exchange.github.io/docs/v5/rate-limit
@@ -25,13 +25,13 @@ export abstract class BybitApi extends BaseProvider.Api {
   }
 
   getLast(data: any): number {
-    if (data.retMsg !== 'OK') {
+    if (data.retMsg !== "OK") {
       BaseProvider.throwApiError(data.retMsg);
     }
     return data.result.list[0].lastPrice;
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'USDT' };
+    return { base: "BTC", quote: "USDT" };
   }
 }

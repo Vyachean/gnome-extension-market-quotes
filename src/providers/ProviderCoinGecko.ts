@@ -1,11 +1,11 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'CoinGecko';
+  apiName = "CoinGecko";
 
   apiDocs = [
-    ['API Docs', 'https://www.coingecko.com/api/docs/v3#/coins/get_coins_list'],
-    ['Coins List (JSON)', 'https://api.coingecko.com/api/v3/coins/list'],
+    ["API Docs", "https://www.coingecko.com/api/docs/v3#/coins/get_coins_list"],
+    ["Coins List (JSON)", "https://api.coingecko.com/api/v3/coins/list"],
   ];
 
   // ```
@@ -21,7 +21,7 @@ export class Api extends BaseProvider.Api {
 
   getLast(data, { quote }) {
     if (!data.tickers) {
-      throw new Error('no tickers');
+      throw new Error("no tickers");
     }
     const result = data.tickers.find(({ target }) => target === quote.toUpperCase());
     if (!result) {
@@ -31,6 +31,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'bitcoin', quote: 'usd' };
+    return { base: "bitcoin", quote: "usd" };
   }
 }

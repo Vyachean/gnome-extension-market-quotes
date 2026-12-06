@@ -1,15 +1,15 @@
-import * as BaseProvider from './BaseProvider.js';
-import { Ticker } from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { Ticker } from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Buda';
+  apiName = "Buda";
 
-  apiDocs = [['API Docs', 'https://api.buda.com/#la-api-de-buda-com']];
+  apiDocs = [["API Docs", "https://api.buda.com/#la-api-de-buda-com"]];
 
   interval = 60;
 
   getDefaultTicker(): Ticker {
-    return { base: 'BTC', quote: 'CLP' };
+    return { base: "BTC", quote: "CLP" };
   }
 
   getUrl({ base, quote }) {

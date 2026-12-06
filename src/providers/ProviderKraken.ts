@@ -1,12 +1,12 @@
-import * as BaseProvider from './BaseProvider.js';
-import { ProviderIntervals } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { ProviderIntervals } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Kraken';
+  apiName = "Kraken";
 
   apiDocs = [
-    ['API Docs', 'https://www.kraken.com/help/api#public-market-data'],
-    ['Asset Pairs (JSON)', 'https://api.kraken.com/0/public/AssetPairs'],
+    ["API Docs", "https://www.kraken.com/help/api#public-market-data"],
+    ["Asset Pairs (JSON)", "https://api.kraken.com/0/public/AssetPairs"],
   ];
 
   interval = ProviderIntervals.STANDARD;
@@ -26,10 +26,10 @@ export class Api extends BaseProvider.Api {
       return result[pair].c[0];
     }
 
-    BaseProvider.throwNoData('pair', pair);
+    BaseProvider.throwNoData("pair", pair);
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'XXBT', quote: 'ZUSD' };
+    return { base: "XXBT", quote: "ZUSD" };
   }
 }

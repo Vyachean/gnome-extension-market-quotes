@@ -1,13 +1,13 @@
-import Gtk from 'gi://Gtk';
-import GObject from 'gi://GObject';
-import GLib from 'gi://GLib';
-import { registerGObjectClassWithMetaInfo } from '../gjs.js';
+import Gtk from "gi://Gtk";
+import GObject from "gi://GObject";
+import GLib from "gi://GLib";
+import { registerGObjectClassWithMetaInfo } from "../gjs.js";
 
-import * as BaseProvider from '../providers/BaseProvider.js';
-import { getProvider } from '../providers/index.js';
+import * as BaseProvider from "../providers/BaseProvider.js";
+import { getProvider } from "../providers/index.js";
 
-import { ComboBoxOptions } from './prefs.js';
-import { ConfigModel } from './IndicatorCollectionModel.js'
+import { ComboBoxOptions } from "./prefs.js";
+import { ConfigModel } from "./IndicatorCollectionModel.js";
 
 export function makeConfigRow(description: string, widget: Gtk.Widget): Gtk.Widget {
   const box = new Gtk.Box({
@@ -30,7 +30,10 @@ export function makeConfigRow(description: string, widget: Gtk.Widget): Gtk.Widg
   return box;
 }
 
-function debounce(milliseconds: number, func: () => void): { callback: () => void; cancel: () => void } {
+function debounce(
+  milliseconds: number,
+  func: () => void,
+): { callback: () => void; cancel: () => void } {
   let tag: number | null = null;
   return {
     callback: () => {
@@ -54,7 +57,7 @@ function debounce(milliseconds: number, func: () => void): { callback: () => voi
 
 export class ComboBoxView extends GObject.Object {
   static metaInfo: GObject.MetaInfo<Record<string, never>, Record<string, never>, unknown> = {
-    GTypeName: 'ComboBoxView',
+    GTypeName: "ComboBoxView",
     Signals: {
       changed: {
         param_types: [GObject.TYPE_STRING],
@@ -78,19 +81,19 @@ export class ComboBoxView extends GObject.Object {
     const renderer = new Gtk.CellRendererText();
 
     comboBox.pack_start(renderer, true);
-    comboBox.add_attribute(renderer, 'text', 0);
+    comboBox.add_attribute(renderer, "text", 0);
 
     this.widget = comboBox;
     this.model = model;
     this.setOptions(options);
 
-    comboBox.connect('changed', (_entry) => {
+    comboBox.connect("changed", (_entry) => {
       const i = comboBox.get_active();
       if (!this._options) {
         throw new Error();
       }
       if (i in this._options) {
-        this.emit('changed', this._options[i].value);
+        this.emit("changed", this._options[i].value);
       }
     });
   }
@@ -127,7 +130,12 @@ export class BaseProviderConfigView {
   private _widgets: Gtk.Widget[];
   private _debounceCancels: (() => void)[];
 
-  constructor(gettext: GettextFunc, api: string, configWidget: Gtk.Box, indicatorConfig: ConfigModel) {
+  constructor(
+    gettext: GettextFunc,
+    api: string,
+    configWidget: Gtk.Box,
+    indicatorConfig: ConfigModel,
+  ) {
     this.gettext = gettext;
     this._api = api;
     this._provider = getProvider(api);
@@ -147,12 +155,12 @@ export class BaseProviderConfigView {
   }
 
   _setDefaults(config) {
-    config.set('show_change', config.get('show_change') !== false);
+    config.set("show_change", config.get("show_change") !== false);
   }
 
   _setApiDefaults(config) {
-    if (config.get('api') !== this._api) {
-      config.set('api', this._api);
+    if (config.get("api") !== this._api) {
+      config.set("api", this._api);
     }
   }
 
@@ -168,11 +176,11 @@ export class BaseProviderConfigView {
   }
 
   _addBaseEntry() {
-    return this._addSymbolEntry(this.gettext('Base'), 'base', 'BTC');
+    return this._addSymbolEntry(this.gettext("Base"), "base", "BTC");
   }
 
   _addQuoteEntry() {
-    return this._addSymbolEntry(this.gettext('Quote'), 'quote', 'USD');
+    return this._addSymbolEntry(this.gettext("Quote"), "quote", "USD");
   }
 
   _addSymbolEntry(label, key, defaultValue) {
@@ -188,7 +196,7 @@ export class BaseProviderConfigView {
       }
       this._indicatorConfig.set(key, entry.text.toUpperCase());
     });
-    entry.connect('changed', callback);
+    entry.connect("changed", callback);
     this._debounceCancels.push(cancel);
 
     const rowWidget = this._addRow(label, entry);
@@ -202,10 +210,10 @@ export class BaseProviderConfigView {
       return console.log(new Error(`no apiDocs for ${this._api}`));
     }
 
-    const helpText = apiDocs.map(([label, url]) => `<a href="${url}">${label}</a>`).join(', ');
+    const helpText = apiDocs.map(([label, url]) => `<a href="${url}">${label}</a>`).join(", ");
 
     this._addRow(
-      this.gettext('Help'),
+      this.gettext("Help"),
       new Gtk.Label({
         label: helpText,
         use_markup: true,

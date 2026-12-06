@@ -1,32 +1,35 @@
-import Soup from 'gi://Soup';
-import Gio from 'gi://Gio';
-import Glib from 'gi://GLib';
-import { ExtensionMetadata } from 'resource:///org/gnome/shell/extensions/extension.js';
+import Soup from "gi://Soup";
+import Gio from "gi://Gio";
+import Glib from "gi://GLib";
+import { ExtensionMetadata } from "resource:///org/gnome/shell/extensions/extension.js";
 
 function _promisify(cls: any, function_name: string) {
   Gio._promisify(cls, function_name, undefined as unknown as string);
 }
 
-_promisify(Soup.Session.prototype, 'send_and_read_async');
-_promisify(Gio.OutputStream.prototype, 'write_bytes_async');
-_promisify(Gio.IOStream.prototype, 'close_async');
-_promisify(Gio.Subprocess.prototype, 'wait_check_async');
+_promisify(Soup.Session.prototype, "send_and_read_async");
+_promisify(Gio.OutputStream.prototype, "write_bytes_async");
+_promisify(Gio.IOStream.prototype, "close_async");
+_promisify(Gio.Subprocess.prototype, "wait_check_async");
 
 const STATUS_TOO_MANY_REQUESTS = 429;
 
 export class HTTPError extends Error {
-  constructor(public override message: string, public soupMessage: Soup.Message) {
+  constructor(
+    public override message: string,
+    public soupMessage: Soup.Message,
+  ) {
     super(message);
     this.soupMessage = soupMessage;
   }
 
-  format(sep = ' '): string {
+  format(sep = " "): string {
     return [
-      'message=' + this.message,
-      'status_code=' + this.soupMessage.status_code,
-      'reason_phrase=' + this.soupMessage.reason_phrase,
-      'method=' + this.soupMessage.method,
-      'uri=' + this.soupMessage.uri.to_string(),
+      "message=" + this.message,
+      "status_code=" + this.soupMessage.status_code,
+      "reason_phrase=" + this.soupMessage.reason_phrase,
+      "method=" + this.soupMessage.method,
+      "uri=" + this.soupMessage.uri.to_string(),
     ].join(sep);
   }
 
@@ -44,17 +47,17 @@ export function isErrTooManyRequests(err: HTTPError): boolean {
 }
 
 function getExtensionVersion(metadata: ExtensionMetadata & Record<string, unknown>) {
-  if (metadata['git-version']) {
-    return 'git-' + metadata['git-version'];
-  } else if (metadata['version']) {
-    return 'v' + metadata['version'];
+  if (metadata["git-version"]) {
+    return "git-" + metadata["git-version"];
+  } else if (metadata["version"]) {
+    return "v" + metadata["version"];
   } else {
-    return 'unknown';
+    return "unknown";
   }
 }
 
 export function getDefaultUserAgent(metadata: ExtensionMetadata, gnomeVersion: string): string {
-  const repository = 'http://github.com/rossigee/gnome-shell-bitcoin-markets';
+  const repository = "http://github.com/rossigee/gnome-shell-bitcoin-markets";
   const version = getExtensionVersion(metadata as ExtensionMetadata & Record<string, unknown>);
   return `gnome-shell-bitcoin-markets/${version}/Gnome${gnomeVersion} (${repository})`;
 }
@@ -67,7 +70,10 @@ type Request = {
 class RateLimiter {
   private requestLog: Request[] = [];
 
-  constructor(private periodMillis: number, private maxRequests: number) {}
+  constructor(
+    private periodMillis: number,
+    private maxRequests: number,
+  ) {}
 
   getRequestsInPeriod(now: Date): Request[] {
     const cutoff = new Date(now.getTime() - this.periodMillis);
@@ -79,7 +85,7 @@ class RateLimiter {
     this.requestLog = this.getRequestsInPeriod(now);
     const host = uri.get_host();
     if (!host) {
-      throw new Error('no host in uri ' + uri.to_string());
+      throw new Error("no host in uri " + uri.to_string());
     }
     const hostRequests = this.requestLog.filter((r) => r.uri.get_host() === host);
     if (hostRequests.length >= this.maxRequests) {
@@ -116,7 +122,7 @@ export async function getJSON(
 ): Promise<unknown> {
   const uri = Glib.Uri.parse(url, Glib.UriFlags.NONE);
   if (rateLimiter.rateLimit(uri)) {
-    throw new Error('rate limit exceeded for ' + url);
+    throw new Error("rate limit exceeded for " + url);
   }
 
   if (!_session) {
@@ -126,17 +132,17 @@ export async function getJSON(
     });
   }
 
-  const message = Soup.Message.new('GET', url);
+  const message = Soup.Message.new("GET", url);
 
   const result = await _session.send_and_read_async(message, Glib.PRIORITY_DEFAULT, cancellable);
   const { status_code } = message;
   if (status_code !== Soup.Status.OK) {
-    throw new HTTPError('unexpected status', message);
+    throw new HTTPError("unexpected status", message);
   }
 
   const data = result.get_data();
   if (!data) {
-    throw new HTTPError('no result data', message);
+    throw new HTTPError("no result data", message);
   }
 
   try {
@@ -144,6 +150,6 @@ export async function getJSON(
     const string = new TextDecoder().decode(data);
     return JSON.parse(string);
   } catch (e) {
-    throw new HTTPError('json parse error', message);
+    throw new HTTPError("json parse error", message);
   }
 }

@@ -7,7 +7,10 @@ import { format } from "../src/format/Format.js";
 describe("indicator templates", () => {
   const fields = { b: "BTC", q: "USD", v: "10.00", moscow: "10:00", raw: 10 };
   it("retains named, escaped and indexed placeholders", () => {
-    assert.equal(formatTemplate("{{{b}}} {0.q} {v} {raw} {missing}", fields, toSegmentStr), "{BTC} USD 10.00 10 ");
+    assert.equal(
+      formatTemplate("{{{b}}} {0.q} {v} {raw} {missing}", fields, toSegmentStr),
+      "{BTC} USD 10.00 10 ",
+    );
   });
   it("retains the segment transformer", () => {
     assert.equal(formatTemplate("{moscow!segment}", fields, toSegmentStr), toSegmentStr("10:00"));

@@ -1,9 +1,9 @@
-import { BybitApi } from './ProviderBybitBase.js';
+import { BybitApi } from "./ProviderBybitBase.js";
 
 export class Api extends BybitApi {
-  apiName = 'Bybit';
+  apiName = "Bybit";
 
   getCategory(): string {
-    return 'spot';
+    return "spot";
   }
 }

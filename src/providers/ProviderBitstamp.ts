@@ -1,9 +1,9 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Bitstamp';
+  apiName = "Bitstamp";
 
-  apiDocs = [['API Docs', 'https://www.bitstamp.net/api/']];
+  apiDocs = [["API Docs", "https://www.bitstamp.net/api/"]];
 
   // Quote 2013-08-09  ---  https://www.bitstamp.net/api/
   // `` Do not make more than 600 request per 10 minutes or we will ban your

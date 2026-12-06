@@ -1,10 +1,10 @@
-import * as BaseProvider from './BaseProvider.js';
-import { ProviderIntervals, DefaultTickers } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Binance';
+  apiName = "Binance";
 
-  apiDocs = [['API Docs', 'https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker']];
+  apiDocs = [["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"]];
 
   interval = ProviderIntervals.CAUTIOUS;
 

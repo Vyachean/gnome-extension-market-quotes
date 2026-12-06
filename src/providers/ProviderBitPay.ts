@@ -1,10 +1,10 @@
-import * as BaseProvider from './BaseProvider.js';
-import { DefaultTickers } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { DefaultTickers } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'BitPay';
+  apiName = "BitPay";
 
-  apiDocs = [['API Docs', 'https://bitpay.com/api']];
+  apiDocs = [["API Docs", "https://bitpay.com/api"]];
 
   interval = 60; // unclear, should be safe
 
@@ -15,7 +15,7 @@ export class Api extends BaseProvider.Api {
   getLast(data: any, { quote }: BaseProvider.Ticker): number {
     const result = data.find(({ code }: any) => code === quote);
     if (!result) {
-      BaseProvider.throwNoData('quote', quote);
+      BaseProvider.throwNoData("quote", quote);
     }
     return result.rate;
   }

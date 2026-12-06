@@ -1,14 +1,14 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'HitBTC';
+  apiName = "HitBTC";
 
-  apiDocs = [['API Docs', 'https://api.hitbtc.com/']];
+  apiDocs = [["API Docs", "https://api.hitbtc.com/"]];
 
   interval = 15;
 
   getUrl({ base, quote }) {
-    return 'https://api.hitbtc.com/api/2/public/ticker/' + BaseProvider.formatSymbol(base, quote);
+    return "https://api.hitbtc.com/api/2/public/ticker/" + BaseProvider.formatSymbol(base, quote);
   }
 
   getLast({ last }) {

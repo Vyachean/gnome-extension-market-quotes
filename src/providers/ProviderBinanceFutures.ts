@@ -1,13 +1,13 @@
-import * as BaseProvider from './BaseProvider.js';
-import { ProviderIntervals, DefaultTickers } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Binance Futures';
+  apiName = "Binance Futures";
 
   apiDocs = [
     [
-      'API Docs',
-      'https://binance-docs.github.io/apidocs/futures/en/#24hr-ticker-price-change-statistics-market_data',
+      "API Docs",
+      "https://binance-docs.github.io/apidocs/futures/en/#24hr-ticker-price-change-statistics-market_data",
     ],
   ];
 

@@ -1,17 +1,17 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Poloniex';
+  apiName = "Poloniex";
 
   apiDocs = [
-    ['API Docs', 'https://api-docs.poloniex.com/'],
-    ['Market Data', 'https://api-docs.poloniex.com/spot/api/public/market-data'],
+    ["API Docs", "https://api-docs.poloniex.com/"],
+    ["Market Data", "https://api-docs.poloniex.com/spot/api/public/market-data"],
   ];
 
   interval = 10;
 
   getUrl(_options) {
-    return 'https://api.poloniex.com/markets/ticker24h';
+    return "https://api.poloniex.com/markets/ticker24h";
   }
 
   getLast(data, { base, quote }) {
@@ -27,6 +27,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker() {
-    return { base: 'BTC', quote: 'USDT' };
+    return { base: "BTC", quote: "USDT" };
   }
 }

@@ -1,11 +1,11 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Bitfinex';
+  apiName = "Bitfinex";
 
   apiDocs = [
-    ['API Docs', 'https://docs.bitfinex.com/v1/reference#rest-public-ticker'],
-    ['Symbols (JSON)', 'https://api.bitfinex.com/v1/symbols'],
+    ["API Docs", "https://docs.bitfinex.com/v1/reference#rest-public-ticker"],
+    ["Symbols (JSON)", "https://api.bitfinex.com/v1/symbols"],
   ];
 
   /* quote https://www.bitfinex.com/posts/188
@@ -17,20 +17,20 @@ export class Api extends BaseProvider.Api {
 
   getUrl({ base, quote }) {
     switch (base) {
-      case 'DASH':
-        base = 'DSH';
+      case "DASH":
+        base = "DSH";
         break;
-      case 'IOTA':
-        base = 'IOT';
+      case "IOTA":
+        base = "IOT";
         break;
-      case 'QTUM':
-        base = 'QTM';
+      case "QTUM":
+        base = "QTM";
         break;
-      case 'DATA':
-        base = 'DAT';
+      case "DATA":
+        base = "DAT";
         break;
-      case 'QASH':
-        base = 'QSH';
+      case "QASH":
+        base = "QSH";
         break;
       default:
         break;
@@ -43,6 +43,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'USD' };
+    return { base: "BTC", quote: "USD" };
   }
 }

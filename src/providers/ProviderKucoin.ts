@@ -1,14 +1,17 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'Kucoin';
+  apiName = "Kucoin";
 
-  apiDocs = [['API Docs', 'https://docs.kucoin.com/']];
+  apiDocs = [["API Docs", "https://docs.kucoin.com/"]];
 
   interval = 15;
 
   getUrl({ base, quote }) {
-    return 'https://openapi-v2.kucoin.com/api/v1/market/orderbook/level1?symbol=' + `${base}-${quote}`.toUpperCase();
+    return (
+      "https://openapi-v2.kucoin.com/api/v1/market/orderbook/level1?symbol=" +
+      `${base}-${quote}`.toUpperCase()
+    );
   }
 
   getLast({ code, msg, data }) {
@@ -20,6 +23,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'USDT' };
+    return { base: "BTC", quote: "USDT" };
   }
 }

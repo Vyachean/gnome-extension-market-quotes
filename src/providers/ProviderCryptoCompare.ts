@@ -1,10 +1,10 @@
-import * as BaseProvider from './BaseProvider.js';
-import { ProviderIntervals, DefaultTickers } from '../defaults.js';
+import * as BaseProvider from "./BaseProvider.js";
+import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'CryptoCompare';
+  apiName = "CryptoCompare";
 
-  apiDocs = [['API Docs', 'https://min-api.cryptocompare.com/documentation']];
+  apiDocs = [["API Docs", "https://min-api.cryptocompare.com/documentation"]];
 
   interval = ProviderIntervals.CAUTIOUS;
 
@@ -14,7 +14,7 @@ export class Api extends BaseProvider.Api {
 
   getLast(data: any, { quote }: BaseProvider.Ticker): number {
     if (!(quote in data)) {
-      BaseProvider.throwNoData('quote', quote);
+      BaseProvider.throwNoData("quote", quote);
     }
 
     return data[quote];

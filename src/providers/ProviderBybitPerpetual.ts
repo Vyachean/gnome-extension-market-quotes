@@ -1,9 +1,9 @@
-import { BybitApi } from './ProviderBybitBase.js';
+import { BybitApi } from "./ProviderBybitBase.js";
 
 export class Api extends BybitApi {
-  apiName = 'Bybit Perpetual';
+  apiName = "Bybit Perpetual";
 
   getCategory(): string {
-    return 'linear';
+    return "linear";
   }
 }

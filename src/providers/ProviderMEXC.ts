@@ -1,9 +1,9 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'MEXC';
+  apiName = "MEXC";
 
-  apiDocs = [['API Docs', 'https://mexcdevelop.github.io/apidocs/spot_v3_en']];
+  apiDocs = [["API Docs", "https://mexcdevelop.github.io/apidocs/spot_v3_en"]];
 
   interval = 10; // unknown, guessing
 
@@ -17,6 +17,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'BTC', quote: 'USDT' };
+    return { base: "BTC", quote: "USDT" };
   }
 }

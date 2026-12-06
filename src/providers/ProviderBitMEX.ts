@@ -1,9 +1,9 @@
-import * as BaseProvider from './BaseProvider.js';
+import * as BaseProvider from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
-  apiName = 'BitMEX';
+  apiName = "BitMEX";
 
-  apiDocs = [['API Docs', 'https://www.bitmex.com/app/restAPI']];
+  apiDocs = [["API Docs", "https://www.bitmex.com/app/restAPI"]];
 
   // ```
   //   Requests to our REST API are rate limited to 300 requests per 5
@@ -14,7 +14,7 @@ export class Api extends BaseProvider.Api {
 
   getUrl({ base, quote }) {
     const symbol = BaseProvider.formatSymbol(base, quote);
-    return 'https://www.bitmex.com' + `/api/v1/instrument?symbol=${symbol}&columns=lastPrice`;
+    return "https://www.bitmex.com" + `/api/v1/instrument?symbol=${symbol}&columns=lastPrice`;
   }
 
   getLast(data, { base, quote }) {
@@ -27,6 +27,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getDefaultTicker(): BaseProvider.Ticker {
-    return { base: 'XBT', quote: 'USD' };
+    return { base: "XBT", quote: "USD" };
   }
 }
