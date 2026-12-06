@@ -24,13 +24,14 @@ clean:
 
 build: node_modules dist/.built archive
 
-node_modules:
-	npm install
+node_modules: package-lock.json
+	npm ci
+	@touch node_modules
 
 .PHONY: archive
 archive: $(ZIPFILE)
 
-$(ZIPFILE): dist/.built res/metadata.json schemas
+$(ZIPFILE): dist/.built res/metadata.json schemas translations
 	-rm $(ZIPFILE)
 	cd dist/ && zip ../$(ZIPFILE) *.js
 	cd res && zip ../$(ZIPFILE) \
@@ -49,7 +50,6 @@ check:
 SOURCES = $(wildcard src/*.ts src/**/*.ts) rollup.config.js scripts/rollup/rollup.base.js tsconfig.json
 
 dist/.built: $(SOURCES)
-	git clean -fx src/
 	$(ROLLUP) -c
 	@touch $@
 
