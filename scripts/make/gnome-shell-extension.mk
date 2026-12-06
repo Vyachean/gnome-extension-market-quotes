@@ -19,7 +19,7 @@ all: archive
 clean:
 	rm -rf dist/ $(ZIPFILE)
 
-build: node_modules dist/.built archive
+build: archive
 
 node_modules: package-lock.json
 	npm ci
@@ -31,10 +31,7 @@ archive: $(ZIPFILE)
 $(ZIPFILE): dist/.built res/metadata.json schemas translations
 	-rm $(ZIPFILE)
 	cd dist/ && zip ../$(ZIPFILE) *.js
-	cd res && zip ../$(ZIPFILE) \
-	    * \
-	    schemas/* \
-        $(patsubst res/%,%,$(MO_FILES))
+	cd res && zip ../$(ZIPFILE) metadata.json stylesheet.css schemas/$(SCHEMA) schemas/gschemas.compiled $(patsubst res/%,%,$(MO_FILES))
 
 .PHONY: clean_src
 clean_src:
@@ -46,7 +43,7 @@ check:
 
 SOURCES = $(wildcard src/*.ts src/**/*.ts) rollup.config.js scripts/rollup/rollup.base.js tsconfig.json
 
-dist/.built: $(SOURCES)
+dist/.built: $(SOURCES) package-lock.json | node_modules
 	$(ROLLUP) -c
 	@touch $@
 
@@ -79,20 +76,15 @@ install: archive
 	mkdir -p $(EXTENSION_PATH)
 	unzip $(ZIPFILE) -d $(EXTENSION_PATH)
 
-GSCHEMA_STDERR=/tmp/glib-compile-schemas-stderr.log
 res/schemas/gschemas.compiled: res/schemas/$(SCHEMA)
-	glib-compile-schemas res/schemas/ 2> $(GSCHEMA_STDERR)
-	@if [ -s $(GSCHEMA_STDERR) ]; then \
-  		cat $(GSCHEMA_STDERR); exit 2; \
-  	else \
-		rm $(GSCHEMA_STDERR); \
-	fi
+	glib-compile-schemas --strict res/schemas/
 
 .PHONY: translations
-translations: $(MO_FILES)
-
-res/locale/%/LC_MESSAGES/$(NAME).mo: res/locale/%/*.po $(PO_FILES)
-	@msgfmt $(wildcard $<) --output-file=$@
+translations:
+	@set -e; for lang in $(LANGUAGES); do \
+		mkdir -p res/locale/$lang/LC_MESSAGES; \
+		msgfmt --check res/locale/$lang/$lang.po -o res/locale/$lang/LC_MESSAGES/$(NAME).mo; \
+	done
 
 res/locale/%.po: res/locale/$(NAME).pot
 	@# NOTE sometimes --no-fuzzy-matching is better

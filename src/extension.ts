@@ -32,8 +32,18 @@ interface IndicatorOptions extends Options {
   show_change: boolean;
 }
 
+type ClutterTextLike = {
+  set_line_wrap(wrap: boolean): void;
+  set_markup(markup: string): void;
+};
+
+type StLabelWithClutterText = {
+  set_style(style: string): void;
+  clutter_text: ClutterTextLike;
+};
+
 type PopupMenuItemWithLabel = PopupMenu.PopupMenuItem & {
-  label: St.Label;
+  label: StLabelWithClutterText;
 };
 
 @registerGObjectClass
@@ -95,7 +105,7 @@ class MarketIndicatorView extends PanelMenu.Button {
       can_focus: false,
     }) as PopupMenuItemWithLabel;
     this._popupItemStatus.label.set_style('max-width: 12em;');
-    (this._popupItemStatus.label as any).clutter_text.set_line_wrap(true);
+    this._popupItemStatus.label.clutter_text.set_line_wrap(true);
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemStatus);
 
     (this.menu as PopupMenu.PopupMenu).addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -175,7 +185,7 @@ class MarketIndicatorView extends PanelMenu.Button {
     if (err) {
       text += '\n\n' + (err instanceof HTTP.HTTPError ? err.format('\n\n') : String(err));
     }
-    (this._popupItemStatus.label as any).clutter_text.set_markup(text);
+    this._popupItemStatus.label.clutter_text.set_markup(text);
   }
 
 }
