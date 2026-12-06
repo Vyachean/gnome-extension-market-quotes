@@ -34,7 +34,7 @@ interface IndicatorOptions extends Options {
 
 type ClutterTextLike = {
   set_line_wrap(wrap: boolean): void;
-  set_markup(markup: string): void;
+  set_text(text: string): void;
 };
 
 type StLabelWithClutterText = {
@@ -76,6 +76,7 @@ class MarketIndicatorView extends PanelMenu.Button {
       this.providerLabel = getProvider(options.api).getLabel(options);
     } catch (e) {
       console.error(e);
+      this.options = undefined;
       this.providerLabel = `[${options.api}]`;
       this.onUpdateError(e);
       return;
@@ -159,7 +160,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   onUpdatePriceData(priceData) {
     const [p, p1] = priceData;
 
-    const change = p1 ? this.getChange(p.value, p1.value) : 'unchanged';
+    const change = p1 ? this.getChange(p1.value, p.value) : 'unchanged';
 
     const _StatusToSymbol = {
       up: _Symbols.up,
@@ -172,7 +173,7 @@ class MarketIndicatorView extends PanelMenu.Button {
       symbol = _StatusToSymbol[change];
       this._displayStatus(symbol);
     } else {
-      this._statusView.width = 0;
+      this._statusView.hide();
     }
 
     this._displayText(Format.format(p.value, this.options!));
@@ -180,6 +181,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   _displayStatus(text) {
+    this._statusView.show();
     this._statusView.text = text;
   }
 
@@ -192,7 +194,7 @@ class MarketIndicatorView extends PanelMenu.Button {
     if (err) {
       text += '\n\n' + (err instanceof HTTP.HTTPError ? err.format('\n\n') : String(err));
     }
-    this._popupItemStatus.label.clutter_text.set_markup(text);
+    this._popupItemStatus.label.clutter_text.set_text(text);
   }
 
 }

@@ -235,6 +235,10 @@ class PollLoop {
   }
 
   async updateUrl(url: string, cache?: { date: Date; data: any }) {
+    const cancellable = this._cancellable;
+    if (cancellable === null) {
+      return;
+    }
     const getUrlSubscribers = () => filterSubscribers(this.subscribers, { url });
 
     const tickers: Set<BaseProvider.Ticker> = new Set(getUrlSubscribers().map(getSubscriberTicker));
@@ -287,16 +291,19 @@ class PollLoop {
       try {
         const response = await HTTP.getJSON(url, {
           userAgent: HTTP.getDefaultUserAgent(ext.metadata, Config.PACKAGE_VERSION),
-          cancellable: this._cancellable,
+          cancellable,
         });
+        if (this._cancellable !== cancellable) {
+          return;
+        }
         const date = new Date();
-        this.cache.set(url, { date, response });
+        this.cache.set(url, { date, data: response });
         processResponse(response, date);
         circuitBreaker.recordSuccess(); // Record successful request
         return; // Success, exit retry loop
       } catch (err: any) {
-        if (this._cancellable === null) {
-          return; // Loop was stopped while request was in flight
+        if (this._cancellable !== cancellable) {
+          return; // Loop was stopped or restarted while request was in flight
         }
         const isLastAttempt = attempt === maxRetries - 1;
 
@@ -313,8 +320,8 @@ class PollLoop {
           const delay = baseDelay * Math.pow(2, attempt);
           console.log(`Request failed, retrying in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`);
           await this.waitForRetry(delay);
-          if (this._cancellable === null) {
-            return; // Loop was stopped during retry delay
+          if (this._cancellable !== cancellable) {
+            return; // Loop was stopped or restarted during retry delay
           }
         } else {
           // Final attempt failed
