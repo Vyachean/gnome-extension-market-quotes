@@ -13,30 +13,25 @@ PO_FILES_UNFMT := $(foreach lang,$(LANGUAGES),res/locale/$(lang)/LC_MESSAGES/unf
 EXTENSION_PATH_RELATIVE=.local/share/gnome-shell/extensions/$(UUID)
 EXTENSION_PATH = $(HOME)/$(EXTENSION_PATH_RELATIVE)
 
-VAGRANT_DIR ?= gselib/vagrant
-
-
 all: archive
 
 .PHONY: clean
 clean:
 	rm -rf dist/ $(ZIPFILE)
 
-build: node_modules dist/.built archive
+build: archive
 
-node_modules:
-	npm install
+node_modules: package-lock.json
+	npm ci
+	@touch node_modules
 
 .PHONY: archive
 archive: $(ZIPFILE)
 
-$(ZIPFILE): dist/.built res/metadata.json schemas
+$(ZIPFILE): dist/.built res/metadata.json schemas translations
 	-rm $(ZIPFILE)
 	cd dist/ && zip ../$(ZIPFILE) *.js
-	cd res && zip ../$(ZIPFILE) \
-	    * \
-	    schemas/* \
-        $(patsubst res/%,%,$(MO_FILES))
+	cd res && zip ../$(ZIPFILE) metadata.json stylesheet.css schemas/$(SCHEMA) schemas/gschemas.compiled $(patsubst res/%,%,$(MO_FILES))
 
 .PHONY: clean_src
 clean_src:
@@ -48,8 +43,7 @@ check:
 
 SOURCES = $(wildcard src/*.ts src/**/*.ts) rollup.config.js scripts/rollup/rollup.base.js tsconfig.json
 
-dist/.built: $(SOURCES)
-	git clean -fx src/
+dist/.built: $(SOURCES) package-lock.json | node_modules
 	$(ROLLUP) -c
 	@touch $@
 
@@ -82,20 +76,15 @@ install: archive
 	mkdir -p $(EXTENSION_PATH)
 	unzip $(ZIPFILE) -d $(EXTENSION_PATH)
 
-GSCHEMA_STDERR=/tmp/glib-compile-schemas-stderr.log
 res/schemas/gschemas.compiled: res/schemas/$(SCHEMA)
-	glib-compile-schemas res/schemas/ 2> $(GSCHEMA_STDERR)
-	@if [ -s $(GSCHEMA_STDERR) ]; then \
-  		cat $(GSCHEMA_STDERR); exit 2; \
-  	else \
-		rm $(GSCHEMA_STDERR); \
-	fi
+	glib-compile-schemas --strict res/schemas/
 
 .PHONY: translations
-translations: $(MO_FILES)
-
-res/locale/%/LC_MESSAGES/$(NAME).mo: res/locale/%/*.po $(PO_FILES)
-	@msgfmt $(wildcard $<) --output-file=$@
+translations:
+	@set -e; for lang in $(LANGUAGES); do \
+		mkdir -p res/locale/$$lang/LC_MESSAGES; \
+		msgfmt --check res/locale/$$lang/$$lang.po -o res/locale/$$lang/LC_MESSAGES/$(NAME).mo; \
+	done
 
 res/locale/%.po: res/locale/$(NAME).pot
 	@# NOTE sometimes --no-fuzzy-matching is better
@@ -131,55 +120,5 @@ restart:
 gs_nested:
 	MUTTER_DEBUG_DUMMY_MODE_SPECS=1280x768 dbus-run-session -- gnome-shell --nested --wayland
 
-
-VM_SSHCONFIG_PATH=/tmp/vagrant-ssh-config.$(GSELIB_VM)
-VM_SSH=ssh -F$(VM_SSHCONFIG_PATH) default
-
-$(VM_SSHCONFIG_PATH):
-ifeq ($(GSELIB_VM),)
-	$(error please specify VM name in GSELIB_VM)
-endif
-	cd $(VAGRANT_DIR)/$(GSELIB_VM) && vagrant ssh-config >> $@
-
-.PHONY: vm_ssh
-vm_ssh: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH)
-
-.PHONY: vm_install
-vm_install: $(VM_SSHCONFIG_PATH) $(ZIPFILE)
-	scp -F$(VM_SSHCONFIG_PATH) $(ZIPFILE) default:$(ZIPFILE)
-	ssh -F$(VM_SSHCONFIG_PATH) default '\
-		rm -rf $$HOME/$(EXTENSION_PATH_RELATIVE) && \
-		mkdir -p $$HOME/$(EXTENSION_PATH_RELATIVE) && \
-		unzip $(ZIPFILE) -d $(EXTENSION_PATH_RELATIVE) \
-	'
-
-.PHONY: vm_log_gs
-vm_gs_logs: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'journalctl -f /usr/bin/gnome-shell'
-
-.PHONY: vm_gjs_logs
-vm_gjs_logs: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'journalctl -f /usr/bin/gjs'
-
-.PHONY: vm_gs_logout
-vm_gs_logout:
-	$(VM_SSH) 'gnome-session-quit --force'
-
-.PHONY: vm_gs_restart
-vm_gs_restart: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'DISPLAY=$(VM_DISPLAY) gnome-shell --replace'
-
-.PHONY: vm_gdm_restart
-vm_gdm_restart: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'sudo systemctl restart gdm'
-
-.PHONY: vm_gs_version
-vm_gs_version: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'gnome-shell --version'
-
-.PHONY: vm_ssh_exec
-vm_ssh_exec:
-	$(VM_SSH) $(VM_SSH_COMMAND)
 
 FORCE:

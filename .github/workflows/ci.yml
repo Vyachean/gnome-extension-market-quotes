@@ -1,134 +1,64 @@
-name: CI/CD Pipeline
+name: CI
 
 on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
-  release:
-    types: [created]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test and Lint
+  quality:
+    name: Required quality checks
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '20'
-          cache: 'npm'
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: npm install
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
 
-      - name: Run linter
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Lint
         run: make lint
 
-      - name: Run type checking
+      - name: Type check
         run: make check
-        continue-on-error: true # Type errors in prefs.ts are known
 
-      - name: Run tests
+      - name: Unit tests
         run: make test
-        env:
-          TS_NODE_PROJECT: ./tsconfig.test.json
 
-  build:
-    name: Build Extension
-    needs: test
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Install GNOME dependencies
+      - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gettext glib-2.0-dev
+          sudo apt-get install -y --no-install-recommends gettext libglib2.0-dev zip
 
-      - name: Build extension
-        run: make build
+      - name: Build and validate extension archive
+        run: |
+          make clean
+          glib-compile-schemas --strict res/schemas/
+          make archive
+          python3 scripts/tools/check_archive.py gnome-shell-bitcoin-markets.zip
+          sha256sum gnome-shell-bitcoin-markets.zip > gnome-shell-bitcoin-markets.zip.sha256
 
-      - name: Generate checksum
-        run: sha256sum gnome-shell-bitcoin-markets.zip > gnome-shell-bitcoin-markets.zip.sha256
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-build
           path: |
             gnome-shell-bitcoin-markets.zip
             gnome-shell-bitcoin-markets.zip.sha256
-          retention-days: 30
-
-  release:
-    name: Create Release
-    needs: build
-    runs-on: ubuntu-latest
-    if: github.event_name == 'release'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: extension-build
-
-      - name: Upload Release Assets
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            gnome-shell-bitcoin-markets.zip
-            gnome-shell-bitcoin-markets.zip.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  update-aur:
-    name: Update AUR Package
-    needs: release
-    runs-on: ubuntu-latest
-    if: github.event_name == 'release'
-
-    steps:
-      - name: Checkout AUR repository
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/gnome-shell-bitcoin-markets-aur
-          ssh-key: ${{ secrets.AUR_SSH_KEY }}
-
-      - name: Update PKGBUILD
-        run: |
-          VERSION="${{ github.event.release.tag_name }}"
-          VERSION="${VERSION#v}" # Remove 'v' prefix if present
-          sed -i "s/pkgver=.*/pkgver=${VERSION}/" PKGBUILD
-
-          # Download and update checksum
-          wget "https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/gnome-shell-bitcoin-markets.zip"
-          SHA256=$(sha256sum gnome-shell-bitcoin-markets.zip | cut -d' ' -f1)
-          sed -i "s/sha256sums=.*/sha256sums=('${SHA256}')/" PKGBUILD
-
-          # Update .SRCINFO
-          makepkg --printsrcinfo > .SRCINFO
-
-      - name: Commit and push changes
-        run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git add PKGBUILD .SRCINFO
-          git commit -m "Update to version ${{ github.event.release.tag_name }}"
-          git push
-        continue-on-error: true # Don't fail if AUR repo doesn't exist
+          if-no-files-found: error
+          retention-days: 7
