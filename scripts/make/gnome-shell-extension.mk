@@ -82,8 +82,8 @@ res/schemas/gschemas.compiled: res/schemas/$(SCHEMA)
 .PHONY: translations
 translations:
 	@set -e; for lang in $(LANGUAGES); do \
-		mkdir -p res/locale/$lang/LC_MESSAGES; \
-		msgfmt --check res/locale/$lang/$lang.po -o res/locale/$lang/LC_MESSAGES/$(NAME).mo; \
+		mkdir -p res/locale/$$lang/LC_MESSAGES; \
+		msgfmt --check res/locale/$$lang/$$lang.po -o res/locale/$$lang/LC_MESSAGES/$(NAME).mo; \
 	done
 
 res/locale/%.po: res/locale/$(NAME).pot
