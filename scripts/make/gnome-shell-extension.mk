@@ -13,9 +13,6 @@ PO_FILES_UNFMT := $(foreach lang,$(LANGUAGES),res/locale/$(lang)/LC_MESSAGES/unf
 EXTENSION_PATH_RELATIVE=.local/share/gnome-shell/extensions/$(UUID)
 EXTENSION_PATH = $(HOME)/$(EXTENSION_PATH_RELATIVE)
 
-VAGRANT_DIR ?= gselib/vagrant
-
-
 all: archive
 
 .PHONY: clean
@@ -131,55 +128,5 @@ restart:
 gs_nested:
 	MUTTER_DEBUG_DUMMY_MODE_SPECS=1280x768 dbus-run-session -- gnome-shell --nested --wayland
 
-
-VM_SSHCONFIG_PATH=/tmp/vagrant-ssh-config.$(GSELIB_VM)
-VM_SSH=ssh -F$(VM_SSHCONFIG_PATH) default
-
-$(VM_SSHCONFIG_PATH):
-ifeq ($(GSELIB_VM),)
-	$(error please specify VM name in GSELIB_VM)
-endif
-	cd $(VAGRANT_DIR)/$(GSELIB_VM) && vagrant ssh-config >> $@
-
-.PHONY: vm_ssh
-vm_ssh: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH)
-
-.PHONY: vm_install
-vm_install: $(VM_SSHCONFIG_PATH) $(ZIPFILE)
-	scp -F$(VM_SSHCONFIG_PATH) $(ZIPFILE) default:$(ZIPFILE)
-	ssh -F$(VM_SSHCONFIG_PATH) default '\
-		rm -rf $$HOME/$(EXTENSION_PATH_RELATIVE) && \
-		mkdir -p $$HOME/$(EXTENSION_PATH_RELATIVE) && \
-		unzip $(ZIPFILE) -d $(EXTENSION_PATH_RELATIVE) \
-	'
-
-.PHONY: vm_log_gs
-vm_gs_logs: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'journalctl -f /usr/bin/gnome-shell'
-
-.PHONY: vm_gjs_logs
-vm_gjs_logs: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'journalctl -f /usr/bin/gjs'
-
-.PHONY: vm_gs_logout
-vm_gs_logout:
-	$(VM_SSH) 'gnome-session-quit --force'
-
-.PHONY: vm_gs_restart
-vm_gs_restart: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'DISPLAY=$(VM_DISPLAY) gnome-shell --replace'
-
-.PHONY: vm_gdm_restart
-vm_gdm_restart: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'sudo systemctl restart gdm'
-
-.PHONY: vm_gs_version
-vm_gs_version: $(VM_SSHCONFIG_PATH)
-	$(VM_SSH) 'gnome-shell --version'
-
-.PHONY: vm_ssh_exec
-vm_ssh_exec:
-	$(VM_SSH) $(VM_SSH_COMMAND)
 
 FORCE:
