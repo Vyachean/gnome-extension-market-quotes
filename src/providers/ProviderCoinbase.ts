@@ -12,19 +12,11 @@ export class Api extends BaseProvider.Api {
     return `https://api.coinbase.com/v2/exchange-rates?currency=${base.toUpperCase()}`;
   }
 
-  getLast(data: any, { quote }: BaseProvider.Ticker): number {
-    const { rates } = data.data;
-    if (!rates) {
-      throw new Error("invalid response");
-    }
-    const upperQuote = quote.toUpperCase();
-    if (!(upperQuote in rates)) {
-      BaseProvider.throwNoData("quote", quote);
-    }
-    return rates[upperQuote];
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const rates = BaseProvider.record(BaseProvider.field(BaseProvider.field(data,"data"),"rates")); const quote = ticker.quote.toUpperCase(); if (!Object.hasOwn(rates,quote)) BaseProvider.throwNoData("quote",ticker.quote); return rates[quote];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return DefaultTickers.BTC_USD;
   }
 }

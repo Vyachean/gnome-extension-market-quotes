@@ -8,8 +8,8 @@ export function throwNoData(field: string, value: string): never {
 }
 
 // Helper to extract error message from various response formats
-export function throwApiError(errorValue: string | undefined): never {
-  throw new Error(errorValue || "unknown error");
+export function throwApiError(errorValue: unknown): never {
+  throw new Error(typeof errorValue === "string" && errorValue.length > 0 ? errorValue : "unknown error");
 }
 
 // Helper for case conversion commonly used in symbol formatting
@@ -45,22 +45,7 @@ export abstract class Api {
   }
 
   private getTickerInstance(ticker: Ticker): Ticker {
-    const equalArray = (arr1, arr2) =>
-      arr1.length === arr2.length && arr1.every((v, i) => v === arr2[i]);
-
-    const equalObjects = (obj1, obj2) => {
-      const keys1 = Object.keys(obj1).sort();
-      const keys2 = Object.keys(obj2).sort();
-      return (
-        equalArray(keys1, keys2) &&
-        equalArray(
-          keys1.map((k) => obj1[k]),
-          keys1.map((k) => obj2[k]),
-        )
-      );
-    };
-
-    const match = this.tickers.find((t) => equalObjects(t, ticker));
+    const match = this.tickers.find((t) => t.base === ticker.base && t.quote === ticker.quote);
     if (match) {
       return match;
     }
@@ -70,17 +55,38 @@ export abstract class Api {
 
   abstract getUrl(options: Ticker): string;
 
-  abstract getLast(obj: any, ticker: Ticker): number;
+  abstract getLast(obj: unknown, ticker: Ticker): unknown;
 
   getTicker({ base, quote }: Options): Ticker {
     return this.getTickerInstance({ base, quote });
   }
 
-  parseData(data, ticker: Ticker): number {
-    return Number(this.getLast(data, ticker));
+  parseData(data: unknown, ticker: Ticker): number {
+    const raw = this.getLast(data, ticker);
+    if (typeof raw !== "number" && (typeof raw !== "string" || raw.trim().length === 0)) {
+      throw new Error("invalid price");
+    }
+    const price = Number(raw);
+    if (!Number.isFinite(price) || price <= 0) throw new Error("invalid price");
+    return price;
   }
 
   getDefaultTicker(): Ticker {
     return { base: "BTC", quote: "USD" };
   }
+}
+
+export function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("invalid response object");
+  return value as Record<string, unknown>;
+}
+
+export function field(value: unknown, key: string): unknown {
+  const object = record(value);
+  return Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+export function list(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("invalid response list");
+  return value as unknown[];
 }

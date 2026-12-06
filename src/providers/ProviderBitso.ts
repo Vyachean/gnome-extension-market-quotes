@@ -15,11 +15,11 @@ export class Api extends BaseProvider.Api {
    */
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase();
   }
 
-  getLast({ payload }) {
-    return payload.last;
+  getLast(data: unknown): unknown {
+    return BaseProvider.field(BaseProvider.field(data,"payload"),"last");
   }
 }

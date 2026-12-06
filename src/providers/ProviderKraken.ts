@@ -15,21 +15,11 @@ export class Api extends BaseProvider.Api {
     return `https://api.kraken.com/0/public/Ticker?pair=${BaseProvider.formatSymbol(base, quote)}`;
   }
 
-  getLast(data: any, { base, quote }: BaseProvider.Ticker): number {
-    const { result, error } = data;
-    if (error && error.length) {
-      BaseProvider.throwApiError(error[0]);
-    }
-
-    const pair = BaseProvider.formatSymbol(base, quote);
-    if (pair in result) {
-      return result[pair].c[0];
-    }
-
-    BaseProvider.throwNoData("pair", pair);
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const errors = BaseProvider.field(data,"error"); if (Array.isArray(errors) && errors.length > 0) BaseProvider.throwApiError(errors[0]); const pair = BaseProvider.formatSymbol(ticker.base,ticker.quote); const result = BaseProvider.record(BaseProvider.field(data,"result")); if (!Object.hasOwn(result,pair)) BaseProvider.throwNoData("pair",pair); return BaseProvider.list(BaseProvider.field(result[pair],"c"))[0];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "XXBT", quote: "ZUSD" };
   }
 }

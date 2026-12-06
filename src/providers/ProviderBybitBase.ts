@@ -24,14 +24,11 @@ export abstract class BybitApi extends BaseProvider.Api {
     return `https://api.bybit.com/v5/market/tickers?category=${category}&symbol=${symbol}`;
   }
 
-  getLast(data: any): number {
-    if (data.retMsg !== "OK") {
-      BaseProvider.throwApiError(data.retMsg);
-    }
-    return data.result.list[0].lastPrice;
+  getLast(data: unknown): unknown {
+    const message = BaseProvider.field(data,"retMsg"); if (message !== "OK") BaseProvider.throwApiError(message); return BaseProvider.field(BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"result"),"list"))[0],"lastPrice");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "USDT" };
   }
 }

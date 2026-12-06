@@ -7,7 +7,7 @@ export class Api extends BaseProvider.Api {
 
   interval = 60; // unclear, should be safe
 
-  getUrl({ base: _base, quote }) {
+  getUrl({ base: _base, quote }: BaseProvider.Ticker): string {
     if (quote === "BTC") {
       // returns some garbage
       throw new Error(`invalid quote ${quote}`);
@@ -15,14 +15,11 @@ export class Api extends BaseProvider.Api {
     return `https://paymium.com/api/v1/data/${quote}/ticker`.toLowerCase();
   }
 
-  getLast({ price }, { base }) {
-    if (base !== "BTC") {
-      throw new Error(`invalid base ${base}`);
-    }
-    return price;
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    if (ticker.base !== "BTC") throw new Error(`invalid base ${ticker.base}`); return BaseProvider.field(data,"price");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "EUR" };
   }
 }

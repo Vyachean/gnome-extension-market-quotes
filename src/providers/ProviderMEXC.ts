@@ -7,16 +7,16 @@ export class Api extends BaseProvider.Api {
 
   interval = 10; // unknown, guessing
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
     return `https://api.mexc.com/api/v3/ticker/price?symbol=${base}${quote}`;
   }
 
-  getLast(data) {
-    return data.price;
+  getLast(data: unknown): unknown {
+    return BaseProvider.field(data,"price");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "USDT" };
   }
 }

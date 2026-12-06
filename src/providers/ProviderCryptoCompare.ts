@@ -12,15 +12,11 @@ export class Api extends BaseProvider.Api {
     return `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`;
   }
 
-  getLast(data: any, { quote }: BaseProvider.Ticker): number {
-    if (!(quote in data)) {
-      BaseProvider.throwNoData("quote", quote);
-    }
-
-    return data[quote];
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const record = BaseProvider.record(data); if (!Object.hasOwn(record,ticker.quote)) BaseProvider.throwNoData("quote",ticker.quote); return record[ticker.quote];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return DefaultTickers.BTC_USD;
   }
 }

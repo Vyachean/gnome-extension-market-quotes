@@ -7,19 +7,15 @@ export class Api extends BaseProvider.Api {
 
   interval = 10; // unknown, guessing
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`;
   }
 
-  getLast(data) {
-    if (data.error) {
-      BaseProvider.throwApiError(data.error);
-    }
-
-    return data.ll;
+  getLast(data: unknown): unknown {
+    const error = BaseProvider.field(data, "error"); if (error) BaseProvider.throwApiError(error); return BaseProvider.field(data, "ll");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "NIS" };
   }
 }

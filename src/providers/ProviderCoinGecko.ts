@@ -15,22 +15,15 @@ export class Api extends BaseProvider.Api {
   // ```
   interval = 10;
 
-  getUrl({ base }) {
+  getUrl({ base }: BaseProvider.Ticker): string {
     return `https://api.coingecko.com/api/v3/coins/${base}/tickers`.toLowerCase();
   }
 
-  getLast(data, { quote }) {
-    if (!data.tickers) {
-      throw new Error("no tickers");
-    }
-    const result = data.tickers.find(({ target }) => target === quote.toUpperCase());
-    if (!result) {
-      throw new Error(`no quote currency ${quote.toUpperCase()}`);
-    }
-    return result.last;
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const quote = ticker.quote.toUpperCase(); const row = BaseProvider.list(BaseProvider.field(data,"tickers")).find((item) => BaseProvider.field(item,"target") === quote); if (row === undefined) throw new Error(`no quote currency ${quote}`); return BaseProvider.field(row,"last");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "bitcoin", quote: "usd" };
   }
 }

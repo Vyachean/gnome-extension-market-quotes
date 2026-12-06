@@ -12,15 +12,11 @@ export class Api extends BaseProvider.Api {
     return `https://bitpay.com/api/rates/${base}`;
   }
 
-  getLast(data: any, { quote }: BaseProvider.Ticker): number {
-    const result = data.find(({ code }: any) => code === quote);
-    if (!result) {
-      BaseProvider.throwNoData("quote", quote);
-    }
-    return result.rate;
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const result = BaseProvider.list(data).find((row) => BaseProvider.field(row,"code") === ticker.quote); if (result === undefined) BaseProvider.throwNoData("quote",ticker.quote); return BaseProvider.field(result,"rate");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return DefaultTickers.BTC_USD;
   }
 }

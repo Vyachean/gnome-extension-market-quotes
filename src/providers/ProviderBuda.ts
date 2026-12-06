@@ -1,5 +1,5 @@
 import * as BaseProvider from "./BaseProvider.js";
-import { Ticker } from "./BaseProvider.js";
+import type { Ticker } from "./BaseProvider.js";
 
 export class Api extends BaseProvider.Api {
   apiName = "Buda";
@@ -8,15 +8,15 @@ export class Api extends BaseProvider.Api {
 
   interval = 60;
 
-  getDefaultTicker(): Ticker {
+  override getDefaultTicker(): Ticker {
     return { base: "BTC", quote: "CLP" };
   }
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://www.buda.com/api/v2/markets/${base}-${quote}/ticker`;
   }
 
-  getLast({ ticker }) {
-    return ticker.last_price[0];
+  getLast(data: unknown): unknown {
+    return BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"ticker"),"last_price"))[0];
   }
 }

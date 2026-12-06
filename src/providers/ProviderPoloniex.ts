@@ -10,23 +10,15 @@ export class Api extends BaseProvider.Api {
 
   interval = 10;
 
-  getUrl(_options) {
+  getUrl(_options: BaseProvider.Ticker): string {
     return "https://api.poloniex.com/markets/ticker24h";
   }
 
-  getLast(data, { base, quote }) {
-    // New API returns array of objects with symbol field
-    const pair = `${base}_${quote}`;
-    const ticker = data.find((item) => item.symbol === pair);
-
-    if (!ticker) {
-      throw new Error(`no data for pair ${pair}`);
-    }
-
-    return ticker.close;
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const pair = `${ticker.base}_${ticker.quote}`; const row = BaseProvider.list(data).find((item) => BaseProvider.field(item,"symbol") === pair); if (row === undefined) throw new Error(`no data for pair ${pair}`); return BaseProvider.field(row,"close");
   }
 
-  getDefaultTicker() {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "USDT" };
   }
 }

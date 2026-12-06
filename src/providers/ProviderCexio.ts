@@ -10,14 +10,11 @@ export class Api extends BaseProvider.Api {
 
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://cex.io/api/ticker/${base}/${quote}`;
   }
 
-  getLast({ last, error }) {
-    if (error) {
-      BaseProvider.throwApiError(error);
-    }
-    return last;
+  getLast(data: unknown): unknown {
+    const error = BaseProvider.field(data,"error"); if (error) BaseProvider.throwApiError(error); return BaseProvider.field(data,"last");
   }
 }

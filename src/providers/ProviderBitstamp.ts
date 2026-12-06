@@ -10,11 +10,11 @@ export class Api extends BaseProvider.Api {
   //  IP address. ''
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://www.bitstamp.net/api/v2/ticker/${base}${quote}`.toLowerCase();
   }
 
-  getLast(data) {
-    return data.last;
+  getLast(data: unknown): unknown {
+    return BaseProvider.field(data,"last");
   }
 }

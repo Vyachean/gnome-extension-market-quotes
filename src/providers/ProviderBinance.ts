@@ -12,11 +12,11 @@ export class Api extends BaseProvider.Api {
     return `https://api.binance.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
   }
 
-  getLast(data: any): number {
-    return data.price;
+  getLast(data: unknown): unknown {
+    return BaseProvider.field(data, "price");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return DefaultTickers.BTC_USDT;
   }
 }

@@ -15,7 +15,7 @@ export class Api extends BaseProvider.Api {
    */
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     switch (base) {
       case "DASH":
         base = "DSH";
@@ -38,11 +38,11 @@ export class Api extends BaseProvider.Api {
     return `https://api.bitfinex.com/v2/ticker/t${base}${quote}/`;
   }
 
-  getLast(data) {
-    return data[6];
+  getLast(data: unknown): unknown {
+    return BaseProvider.list(data)[6];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "USD" };
   }
 }

@@ -10,19 +10,17 @@ export class Api extends BaseProvider.Api {
 
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://api.btcmarkets.net/market/${base}/${quote}/tick`;
   }
 
-  getLast(data) {
-    if (data.success !== false) {
-      return data.lastPrice;
-    }
-    const { errorCode, errorMessage } = data;
-    throw new Error(`${errorCode}: ${errorMessage}`);
+  getLast(data: unknown): unknown {
+    const record = BaseProvider.record(data);
+if (record["success"] === false) throw new Error(`${String(record["errorCode"])}: ${String(record["errorMessage"])}`);
+return record["lastPrice"];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "BTC", quote: "AUD" };
   }
 }

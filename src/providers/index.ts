@@ -58,9 +58,7 @@ export const Providers: Record<string, BaseProvider.Api> = {
 export type ProviderKey = keyof typeof Providers;
 
 export function getProvider(name: ProviderKey): BaseProvider.Api {
-  if (name in Providers) {
-    return Providers[name];
-  } else {
-    throw new Error(`unknown api ${name}`);
-  }
+  const provider = Object.hasOwn(Providers, name) ? Providers[name] : undefined;
+  if (provider !== undefined) return provider;
+  throw new Error(`unknown api ${name}`);
 }

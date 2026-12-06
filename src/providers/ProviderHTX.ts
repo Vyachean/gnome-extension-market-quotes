@@ -9,19 +9,15 @@ export class Api extends BaseProvider.Api {
   // so 15 should be safe.
   interval = 15;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     return "https://api.htx.com/market/detail/" + `merged?symbol=${base}${quote}`.toLowerCase();
   }
 
-  getLast(data) {
-    if (data["status"] === "error") {
-      BaseProvider.throwApiError(data["err-msg"]);
-    }
-
-    return data.tick.bid[0];
+  getLast(data: unknown): unknown {
+    if (BaseProvider.field(data,"status") === "error") BaseProvider.throwApiError(BaseProvider.field(data,"err-msg")); return BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"tick"),"bid"))[0];
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "btc", quote: "usdt" };
   }
 }

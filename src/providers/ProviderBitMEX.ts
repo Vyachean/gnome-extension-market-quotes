@@ -12,21 +12,16 @@ export class Api extends BaseProvider.Api {
   // ```
   interval = 10;
 
-  getUrl({ base, quote }) {
+  getUrl({ base, quote }: BaseProvider.Ticker): string {
     const symbol = BaseProvider.formatSymbol(base, quote);
     return "https://www.bitmex.com" + `/api/v1/instrument?symbol=${symbol}&columns=lastPrice`;
   }
 
-  getLast(data, { base, quote }) {
-    data = data[0];
-    const symbol = BaseProvider.formatSymbol(base, quote);
-    if (data.symbol !== symbol) {
-      throw new Error(`expected symbol ${symbol}, get ${data.symbol}`);
-    }
-    return data.lastPrice;
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const row = BaseProvider.list(data)[0]; const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote); if (BaseProvider.field(row,"symbol") !== symbol) throw new Error(`expected symbol ${symbol}, get ${String(BaseProvider.field(row,"symbol"))}`); return BaseProvider.field(row,"lastPrice");
   }
 
-  getDefaultTicker(): BaseProvider.Ticker {
+  override getDefaultTicker(): BaseProvider.Ticker {
     return { base: "XBT", quote: "USD" };
   }
 }
