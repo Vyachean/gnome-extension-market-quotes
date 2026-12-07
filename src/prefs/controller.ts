@@ -146,10 +146,10 @@ export class PreferencesController {
       if (!sameSettings(this.baseline, next) && !this.settings.set_strv(INDICATORS_KEY, next)) {
         throw new Error("Settings are not writable");
       }
-      if (this.settings.get_boolean(FIRST_RUN_KEY)) {
-        this.settings.set_boolean(FIRST_RUN_KEY, false);
-      }
       this.baseline = next;
+      if (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.set_boolean(FIRST_RUN_KEY, false)) {
+        throw new Error("First-run setting is not writable");
+      }
       this.drafts = loadDrafts(next);
       this.dirty = false;
       this.saveButton.sensitive = false;

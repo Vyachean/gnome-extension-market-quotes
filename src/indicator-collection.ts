@@ -27,10 +27,12 @@ export class IndicatorCollection {
     this.indicators = [];
 
     if (this.settings.get_boolean(FIRST_RUN_KEY)) {
-      if (this.settings.get_strv(INDICATORS_KEY).length === 0) {
+      if (this.settings.get_user_value(INDICATORS_KEY) === null) {
         this.initDefaults();
       }
-      this.settings.set_boolean(FIRST_RUN_KEY, false);
+      if (!this.settings.set_boolean(FIRST_RUN_KEY, false)) {
+        this.ext.getLogger().warn("Unable to record first-run completion");
+      }
     }
 
     const tryUpdateIndicators = (): void => {
@@ -47,7 +49,9 @@ export class IndicatorCollection {
   }
 
   private initDefaults(): void {
-    this.settings.set_strv(INDICATORS_KEY, [JSON.stringify(NewIndicatorDefaults)]);
+    if (!this.settings.set_strv(INDICATORS_KEY, [JSON.stringify(NewIndicatorDefaults)])) {
+      throw new Error("Unable to initialize default indicator");
+    }
   }
 
   private updateIndicators(): void {

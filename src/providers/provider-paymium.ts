@@ -14,7 +14,10 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "price");
   },
 
-  getUrl: ({ base: _base, quote }: BaseProvider.Ticker): string => {
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
+    if (base !== "BTC") {
+      throw new Error(`invalid base ${base}`);
+    }
     if (quote === "BTC") {
       // Returns some garbage
       throw new Error(`invalid quote ${quote}`);

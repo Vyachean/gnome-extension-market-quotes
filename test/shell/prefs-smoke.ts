@@ -100,6 +100,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   assert(first !== undefined && second !== undefined && rows(page).length === 2, "Add row failed");
   const originalTitle = first.title;
   const addedTitle = second.title;
+  assert(originalTitle !== addedTitle, "Reorder fixture must use distinct indicators");
   second.expanded = true;
   button(second, "Move up").emit("clicked");
   const [moved, original] = rows(page);
@@ -110,7 +111,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   assert(rows(page).length === 1, "Remove failed");
   button(page, "Apply").emit("clicked");
   assert(settings.get_strv("indicators").length === 1, "Wrong persisted count");
-  assert(firstSaved(settings).includes('"base":"BTC"'), "Reorder/remove failed");
+  assert(parseIndicator(firstSaved(settings)).base === "BTC", "Reorder/remove failed");
 }
 
 async function main(): Promise<void> {

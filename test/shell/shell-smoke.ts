@@ -1,4 +1,5 @@
 import Gio from "gi://Gio";
+import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
@@ -73,6 +74,20 @@ function config(base: string, quote: string): string {
   return JSON.stringify({ api: "coinbase", base, format: "{b}/{q} {v}", quote });
 }
 
+function hasLabel(index: number, prefix: string): boolean {
+  const button = Main.panel.statusArea[`${PREFIX}${index}`];
+  if (button === undefined) {
+    return false;
+  }
+  const layout = button.get_first_child();
+  if (!(layout instanceof St.BoxLayout)) {
+    return false;
+  }
+  return layout.get_children().some(
+    (child) => child instanceof St.Label && child.text.startsWith(prefix),
+  );
+}
+
 async function checkSettings(
   settings: Gio.Settings,
   valid: readonly [string, string],
@@ -80,12 +95,13 @@ async function checkSettings(
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
+  await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
   settings.set_strv("indicators", [second, first]);
-  await count(2);
+  await until(() => hasLabel(0, "ETH/USD") && hasLabel(1, "BTC/GEL"), "reordered labels");
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Unnecessary indicator recreation");
   settings.set_strv("indicators", [first, "invalid JSON", second]);
-  await count(2);
+  await until(() => hasLabel(0, "BTC/GEL") && hasLabel(1, "ETH/USD"), "valid labels after invalid row");
   assert(
     settings.get_strv("indicators")[1] === "invalid JSON",
     "Malformed settings silently overwritten",

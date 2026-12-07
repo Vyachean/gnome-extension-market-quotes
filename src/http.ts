@@ -20,15 +20,7 @@ const MICROSECONDS_PER_MILLISECOND = 1000;
 const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
 let session: Soup.Session | null = null;
 
-export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): string {
-  const version =
-    typeof metadata === "object" && metadata !== null && "version" in metadata
-      ? metadata.version
-      : undefined;
-  const release =
-    typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
-  return `gnome-shell-market-quotes/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-extension-market-quotes)`;
-}
+export { getDefaultUserAgent } from "./user-agent.js";
 
 export function destroy(): void {
   const active = session;

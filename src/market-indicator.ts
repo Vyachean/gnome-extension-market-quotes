@@ -101,6 +101,8 @@ export class MarketIndicator implements Subscriber {
       previous.quote !== options.quote
     ) {
       this.clearValue();
+    } else if (this.lastUpdate === undefined) {
+      this.indicatorView.text = format(undefined, options);
     }
   }
 

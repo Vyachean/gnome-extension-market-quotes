@@ -170,6 +170,9 @@ export class PollLoop {
       }
       this.attempts.set(url, monotonicTime());
       this.startUpdates(url);
+      if (this.cancellable !== cancellable) {
+        return;
+      }
       try {
         const data = await HTTP.getJSON(url, { cancellable, userAgent: this.userAgent });
         if (this.cancellable === cancellable) {

@@ -76,6 +76,13 @@ async function checkResponses(): Promise<void> {
   const data = await read(encoder.encode('{"price":"123.45"}'), cancellable);
   assert(field(data, "price") === "123.45", "Valid JSON was not read");
 
+  const boundary = new Uint8Array(MAX_RESPONSE_BYTES);
+  boundary.fill(32);
+  boundary.set(encoder.encode('{"price":1}'));
+  assert(field(await read(boundary, cancellable), "price") === 1, "Exact size limit rejected");
+  const split = JSON.stringify({ value: "a".repeat(16_373) + "₾" });
+  assert(field(await read(encoder.encode(split), cancellable), "value") === "a".repeat(16_373) + "₾", "UTF-8 spanning chunks corrupted");
+
   const large = new Uint8Array(MAX_RESPONSE_BYTES + 1);
   large.fill(32);
   await assertRejects(() => read(large, cancellable), "Oversized response accepted");

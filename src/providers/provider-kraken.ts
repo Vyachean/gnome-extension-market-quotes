@@ -12,8 +12,8 @@ export const provider = BaseProvider.defineProvider({
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "XXBT", quote: "ZUSD" }),
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
-    const errors = BaseProvider.field(data, "error");
-    if (Array.isArray(errors) && errors.length > 0) {
+    const errors = BaseProvider.list(BaseProvider.field(data, "error"));
+    if (errors.length > 0) {
       BaseProvider.throwApiError(errors[0]);
     }
     const pair = BaseProvider.formatSymbol(ticker.base, ticker.quote);
