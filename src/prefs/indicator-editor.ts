@@ -160,14 +160,23 @@ export function indicatorEditor(
     try {
       const validated = parseIndicator(JSON.stringify(options));
       row.title = getProvider(validated.api).getLabel(validated);
-      row.subtitle = "";
-      row.remove_css_class("error");
+      if (getProvider(validated.api).retired) {
+        row.subtitle = translate("Provider is no longer supported. Select another provider.");
+        row.add_css_class("error");
+      } else {
+        row.subtitle = "";
+        row.remove_css_class("error");
+      }
     } catch {
       row.subtitle = translate("Check the indicator values and format.");
       row.add_css_class("error");
     }
     actions.changed();
   };
+  if (getProvider(options.api).retired) {
+    row.subtitle = translate("Provider is no longer supported. Select another provider.");
+    row.add_css_class("error");
+  }
   addFields(row, options, changed, translate);
   updateLinks();
   row.add_row(help);

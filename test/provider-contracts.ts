@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
-import { getProvider } from "../src/providers/index.js";
+import { getProvider, Providers } from "../src/providers/index.js";
 import { parseIndicator } from "../src/settings.js";
 
 await describe("provider API contracts", async () => {
@@ -110,6 +110,28 @@ await describe("provider endpoint migrations", async () => {
 });
 
 await describe("retired providers", async () => {
+  await it("preserves old provider identifiers and never constructs requests", () => {
+    const keys = ["binanceFutures", "bit2c", "bitmex", "bybit", "bybitPerpetual", "cryptocompare"];
+    for (const api of keys) {
+      const options = parseIndicator(JSON.stringify({ api, base: "BTC", quote: "USD" }));
+      const provider = getProvider(options.api);
+      assert.equal(provider.retired, true);
+      assert.equal(options.api, api);
+      assert.throws(() => provider.getUrl(options), /Select another provider/u);
+      assert.throws(() => provider.parseData({}, options), /Select another provider/u);
+    }
+    const active = new Set(Object.values(Providers).filter((provider) => !provider.retired));
+    assert.equal(active.size, 18);
+  });
+
+  await it("uses Binance official public market data host", () => {
+    const provider = getProvider("binance");
+    assert.equal(
+      provider.getUrl(provider.getDefaultTicker()),
+      "https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT",
+    );
+  });
+
   await it("preserves old CryptoCompare configurations without issuing requests", () => {
     const options = parseIndicator('{"api":"cryptocompare","base":"BTC","quote":"USD"}');
     assert.equal(options.api, "cryptocompare");

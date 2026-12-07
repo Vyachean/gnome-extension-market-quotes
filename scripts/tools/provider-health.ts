@@ -64,7 +64,11 @@ async function main(): Promise<void> {
   console.log(
     "Default pairs plus BTC/ETH/GEL; runner location, credentials and rate limits may affect results.",
   );
-  console.log("- RETIRED: cryptocompare (authentication required)");
+  for (const [key, provider] of Object.entries(Providers)) {
+    if (provider.retired) {
+      console.log(`- UNSUPPORTED: ${key}`);
+    }
+  }
   console.log("- NOTE: HitBTC v3 uses explicit USDT, not legacy USD ticker labels.");
   console.log("");
   for (const { key, provider, ticker } of probes()) {
