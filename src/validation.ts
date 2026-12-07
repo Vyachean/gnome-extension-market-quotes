@@ -1,5 +1,5 @@
 /** Boundary validators for untrusted JSON. No platform or npm dependencies. */
-export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+export const MAX_RESPONSE_BYTES = 2_097_152;
 const MAX_SETTINGS_LENGTH = 8192;
 const MAX_SYMBOL_LENGTH = 64;
 const MAX_FORMAT_LENGTH = 512;
@@ -11,11 +11,15 @@ export function parseJson(text: string): unknown {
   return parsed;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function record(value: unknown): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  if (!isRecord(value)) {
     throw new Error("invalid response object");
   }
-  return value as Record<string, unknown>;
+  return value;
 }
 
 export function field(value: unknown, key: string): unknown {

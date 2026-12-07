@@ -96,7 +96,7 @@ function addFields(
     options.format = text;
     changed();
   });
-  format.set_tooltip_markup(tooltipText(translate));
+  format.set_tooltip_text(tooltipText(translate));
   row.add_row(format);
   const show = new Adw.SwitchRow({
     active: options.show_change,

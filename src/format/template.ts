@@ -1,13 +1,13 @@
-/** Interpolate documented indicator placeholders; never execute object methods. */
-export function formatTemplate(
+/** Interpolate placeholders without invoking any methods on external objects. */
+export function renderTemplate(
   template: string,
-  fields: Readonly<Record<string, string | number | undefined>>,
+  resolve: (key: string) => string,
   segment: (value: string) => string,
 ): string {
   let mode: "implicit" | "explicit" | undefined;
   let index = 0;
   return template.replaceAll(
-    /([{}])\1|[{](.*?)(?:!(.+?))?[}]/g,
+    /(?<literal>[{}])\k<literal>|[{](?<key>.*?)(?:!(?<transform>.+?))?[}]/gu,
     (
       _match: string,
       literal: string | undefined,
@@ -23,9 +23,11 @@ export function formatTemplate(
         throw new Error("Cannot mix implicit and explicit fields");
       }
       mode = next;
-      const field = implicit ? String(index++) : key.replace(/^0\./, "");
-      const value =
-        field === "0" ? String(fields) : Object.hasOwn(fields, field) ? String(fields[field]) : "";
+      const field = implicit ? String(index) : key.replace(/^0\./u, "");
+      if (implicit) {
+        index += 1;
+      }
+      const value = field === "0" ? "[object Object]" : resolve(field);
       if (transform === undefined) {
         return value;
       }
@@ -35,4 +37,12 @@ export function formatTemplate(
       throw new Error(`Unknown format transformer: ${transform}`);
     },
   );
+}
+
+export function formatTemplate(
+  template: string,
+  fields: Readonly<Record<string, string | number | undefined>>,
+  segment: (value: string) => string,
+): string {
+  return renderTemplate(template, (key) => Object.hasOwn(fields, key) ? String(fields[key]) : "", segment);
 }

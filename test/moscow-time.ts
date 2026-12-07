@@ -25,25 +25,23 @@ await describe("moscowTime", async () => {
     assert.strictEqual(getMoscowTime(0.01), "100000000:00");
 
     // Very large values (cheap BTC)
-    assert.strictEqual(getMoscowTime(1e12), ":0");
+    assert.strictEqual(getMoscowTime(1e12), "0:00");
 
     // Fractional values
     assert.strictEqual(getMoscowTime(50_000.5), "20:00");
   });
 
   await it("handles invalid inputs gracefully", () => {
-    // These might throw or return unexpected results, but let's test current behavior
-    // Note: JavaScript division by zero returns Infinity
-    assert.strictEqual(getMoscowTime(0), "Infini:ty");
+    assert.strictEqual(getMoscowTime(0), "--:--");
 
     // Negative values
-    assert.strictEqual(getMoscowTime(-10_000), "-100:00");
+    assert.strictEqual(getMoscowTime(-10_000), "--:--");
 
     // Number.NaN
-    assert.strictEqual(getMoscowTime(Number.NaN), "N:aN");
+    assert.strictEqual(getMoscowTime(Number.NaN), "--:--");
 
     // Infinity
-    assert.strictEqual(getMoscowTime(Infinity), ":0");
+    assert.strictEqual(getMoscowTime(Infinity), "--:--");
   });
 
   await it("toSegmentStr handles various inputs", () => {

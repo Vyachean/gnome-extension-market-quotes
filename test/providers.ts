@@ -19,7 +19,7 @@ coinbase: {
   data: {
     rates: {
       EUR: "47743.72",
-      USD: "56_451.73",
+      USD: "56451.73",
     },
   },
 },
@@ -27,7 +27,7 @@ kraken: {
   error: [],
   result: {
     XXBTZUSD: {
-      c: ["56438.10_000", "0.00001000"],
+      c: ["56438.10000", "0.00001000"],
     },
   },
 },
@@ -59,14 +59,14 @@ await describe("getLast method parsing", async () => {
     const provider = getProvider("coinbase");
     const ticker = { base: "BTC", quote: "USD" };
     const result = provider.getLast(mockResponses.coinbase, ticker);
-    assert.strictEqual(result, "56_451.73");
+    assert.strictEqual(result, "56451.73");
   });
 
   await it("should parse Kraken response correctly", () => {
     const provider = getProvider("kraken");
     const ticker = { base: "XXBT", quote: "ZUSD" };
     const result = provider.getLast(mockResponses.kraken, ticker);
-    assert.strictEqual(result, "56438.10_000");
+    assert.strictEqual(result, "56438.10000");
   });
 
   await it("should parse CoinGecko response correctly", () => {
@@ -90,8 +90,8 @@ await describe("error handling", async () => {
     const provider = getProvider("kraken");
     const ticker = { base: "XXBT", quote: "ZUSD" };
     const errorResponse = {
-      result: {},
       error: ["Some error occurred"],
+      result: {},
     };
     assert.throws(() => {
       provider.getLast(errorResponse, ticker);
