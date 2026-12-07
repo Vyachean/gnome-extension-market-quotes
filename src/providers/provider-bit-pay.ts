@@ -1,18 +1,18 @@
 import * as BaseProvider from "./base-provider.js";
 import { DefaultTickers } from "../defaults.js";
 
-export class Api extends BaseProvider.Api {
-  public readonly apiName = "BitPay";
+export const provider = BaseProvider.defineProvider({
+  apiName: "BitPay",
 
-  public readonly apiDocs = [["API Docs", "https://bitpay.com/api"]];
+  apiDocs: [["API Docs", "https://bitpay.com/api"]],
 
-  public readonly interval = 60; // Unclear, should be safe
+  interval: 60,
 
-  public getUrl({ base }: BaseProvider.Ticker): string {
+  getUrl: ({ base }: BaseProvider.Ticker): string => {
     return `https://bitpay.com/api/rates/${base}`;
-  }
+  },
 
-  public getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+  getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const result = BaseProvider.list(data).find(
       (row) => BaseProvider.field(row, "code") === ticker.quote,
     );
@@ -20,9 +20,9 @@ export class Api extends BaseProvider.Api {
       BaseProvider.throwNoData("quote", ticker.quote);
     }
     return BaseProvider.field(result, "rate");
-  }
+  },
 
-  public override getDefaultTicker(): BaseProvider.Ticker {
+  getDefaultTicker: (): BaseProvider.Ticker => {
     return DefaultTickers.BTC_USD;
-  }
-}
+  },
+});

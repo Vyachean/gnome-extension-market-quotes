@@ -27,34 +27,35 @@ import * as ProviderPoloniex from "./provider-poloniex.js";
 import * as ProviderBybit from "./provider-bybit.js";
 import * as ProviderBybitPerpetual from "./provider-bybit-perpetual.js";
 
-const htx = new ProviderHTX.Api();
+const htx = ProviderHTX.provider;
 
 export const Providers: Record<string, BaseProvider.Api> = {
-  binance: new ProviderBinance.Api(),
-  binanceFutures: new ProviderBinanceFutures.Api(),
-  bit2c: new ProviderBit2C.Api(),
-  bitfinex: new ProviderBitfinex.Api(),
-  bitmex: new ProviderBitMEX.Api(),
-  bitpay: new ProviderBitPay.Api(),
-  bitso: new ProviderBitso.Api(),
-  bitstamp: new ProviderBitstamp.Api(),
-  btcmarkets: new ProviderBTCMarkets.Api(),
-  buda: new ProviderBuda.Api(),
-  bybit: new ProviderBybit.Api(),
-  bybitPerpetual: new ProviderBybitPerpetual.Api(),
-  cexio: new ProviderCexio.Api(),
-  coinbase: new ProviderCoinbase.Api(),
-  coingecko: new ProviderCoinGecko.Api(),
-  cryptocompare: new ProviderCryptoCompare.Api(),
-  gate: new ProviderGate.Api(),
-  hitbtc: new ProviderHitBTC.Api(),
+  binance: ProviderBinance.provider,
+  binanceFutures: ProviderBinanceFutures.provider,
+  bit2c: ProviderBit2C.provider,
+  bitfinex: ProviderBitfinex.provider,
+  bitmex: ProviderBitMEX.provider,
+  bitpay: ProviderBitPay.provider,
+  bitso: ProviderBitso.provider,
+  bitstamp: ProviderBitstamp.provider,
+  btcmarkets: ProviderBTCMarkets.provider,
+  buda: ProviderBuda.provider,
+  bybit: ProviderBybit.provider,
+  bybitPerpetual: ProviderBybitPerpetual.provider,
+  cexio: ProviderCexio.provider,
+  coinbase: ProviderCoinbase.provider,
+  coingecko: ProviderCoinGecko.provider,
+  cryptocompare: ProviderCryptoCompare.provider,
+  gate: ProviderGate.provider,
+  hitbtc: ProviderHitBTC.provider,
   htx,
-  huobi: htx, // Backward compat alias (Huobi rebranded to HTX)
-  kraken: new ProviderKraken.Api(),
-  kucoin: new ProviderKucoin.Api(),
-  mexc: new ProviderMEXC.Api(),
-  paymium: new ProviderPaymium.Api(),
-  poloniex: new ProviderPoloniex.Api(),
+  // Backward compatibility for the old provider key.
+  huobi: htx,
+  kraken: ProviderKraken.provider,
+  kucoin: ProviderKucoin.provider,
+  mexc: ProviderMEXC.provider,
+  paymium: ProviderPaymium.provider,
+  poloniex: ProviderPoloniex.provider,
 };
 
 export type ProviderKey = keyof typeof Providers;

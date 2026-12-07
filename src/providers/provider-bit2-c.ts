@@ -1,25 +1,25 @@
 import * as BaseProvider from "./base-provider.js";
 
-export class Api extends BaseProvider.Api {
-  public readonly apiName = "Bit2C";
+export const provider = BaseProvider.defineProvider({
+  apiName: "Bit2C",
 
-  public readonly apiDocs = [["API Docs", "https://bit2c.co.il/home/api"]];
+  apiDocs: [["API Docs", "https://bit2c.co.il/home/api"]],
 
-  public readonly interval = 10; // Unknown, guessing
+  interval: 10,
 
-  public getUrl({ base, quote }: BaseProvider.Ticker): string {
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
     return `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`;
-  }
+  },
 
-  public getLast(data: unknown): unknown {
+  getLast: (data: unknown): unknown => {
     const error = BaseProvider.field(data, "error");
-    if (error) {
+    if (error !== undefined && error !== null && error !== false && error !== "") {
       BaseProvider.throwApiError(error);
     }
     return BaseProvider.field(data, "ll");
-  }
+  },
 
-  public override getDefaultTicker(): BaseProvider.Ticker {
+  getDefaultTicker: (): BaseProvider.Ticker => {
     return { base: "BTC", quote: "NIS" };
-  }
-}
+  },
+});

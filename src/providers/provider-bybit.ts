@@ -1,9 +1,3 @@
-import { BybitApi } from "./provider-bybit-base.js";
+import { defineBybitProvider } from "./provider-bybit-base.js";
 
-export class Api extends BybitApi {
-  public readonly apiName = "Bybit";
-
-  public getCategory(): string {
-    return "spot";
-  }
-}
+export const provider = defineBybitProvider("Bybit", "spot");

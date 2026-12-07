@@ -196,3 +196,15 @@ void describe("untrusted provider payloads", () => {
     }
   });
 });
+
+void describe("provider trust boundary", () => {
+  void it("validates identifiers before constructing any provider URL", () => {
+    for (const provider of Object.values(Providers)) {
+      assert.throws(() => provider.getUrl({ base: "../BTC", quote: "USD" }), /invalid currency symbol/u);
+      assert.throws(() => provider.getUrl({ base: "BTC", quote: "USD&other=1" }), /invalid currency symbol/u);
+    }
+  });
+  void it("preserves the legacy Huobi alias", () => {
+    assert.strictEqual(getProvider("huobi"), getProvider("htx"));
+  });
+});

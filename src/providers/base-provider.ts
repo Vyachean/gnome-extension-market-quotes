@@ -35,33 +35,37 @@ export interface Options extends Ticker {
   attribute: string;
 }
 
-/**
- * Api definitions
- */
-export abstract class Api {
-  public abstract apiName: string;
-  public abstract apiDocs: string[][];
-  public abstract interval: number;
+/** Stateless provider contract. Only validated values cross the price boundary. */
+interface ProviderDefinition {
+  readonly apiName: string;
+  readonly apiDocs: string[][];
+  readonly interval: number;
+  readonly getUrl: (ticker: Ticker) => string;
+  readonly getLast: (data: unknown, ticker: Ticker) => unknown;
+  readonly getDefaultTicker?: () => Ticker;
+}
 
-  public getLabel({ base, quote }: Ticker): string {
-    return `${this.apiName} ${base}/${quote}`;
-  }
+export interface Api extends Required<ProviderDefinition> {
+  readonly getLabel: (ticker: Ticker) => string;
+  readonly getTicker: (options: Options) => Ticker;
+  readonly parseData: (data: unknown, ticker: Ticker) => number;
+}
 
-  public abstract getUrl(options: Ticker): string;
+function checkedTicker(ticker: Ticker): Ticker {
+  return { base: validateSymbol(ticker.base), quote: validateSymbol(ticker.quote) };
+}
 
-  public abstract getLast(obj: unknown, ticker: Ticker): unknown;
-
-  public getTicker({ base, quote }: Options): Ticker {
-    return { base, quote };
-  }
-
-  public parseData(data: unknown, ticker: Ticker): number {
-    validateSymbol(ticker.base);
-    validateSymbol(ticker.quote);
-    return positivePrice(this.getLast(data, ticker));
-  }
-
-  public getDefaultTicker(): Ticker {
-    return { base: "BTC", quote: "USD" };
-  }
+export function defineProvider(definition: ProviderDefinition): Api {
+  const getDefaultTicker = definition.getDefaultTicker ?? (() => ({ base: "BTC", quote: "USD" }));
+  return Object.freeze({
+    apiDocs: definition.apiDocs,
+    apiName: definition.apiName,
+    getDefaultTicker: (): Ticker => checkedTicker(getDefaultTicker()),
+    getLabel: ({ base, quote }: Ticker): string => `${definition.apiName} ${base}/${quote}`,
+    getLast: (data: unknown, ticker: Ticker): unknown => definition.getLast(data, checkedTicker(ticker)),
+    getTicker: (options: Options): Ticker => checkedTicker(options),
+    getUrl: (ticker: Ticker): string => definition.getUrl(checkedTicker(ticker)),
+    interval: definition.interval,
+    parseData: (data: unknown, ticker: Ticker): number => positivePrice(definition.getLast(data, checkedTicker(ticker))),
+  });
 }
