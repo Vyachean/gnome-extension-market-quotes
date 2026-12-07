@@ -65,7 +65,6 @@ await describe("provider API contracts", async () => {
       /unexpected order book/u,
     );
   });
-
 });
 
 await describe("provider endpoint migrations", async () => {
