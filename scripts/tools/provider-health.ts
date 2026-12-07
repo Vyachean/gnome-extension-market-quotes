@@ -65,6 +65,7 @@ async function main(): Promise<void> {
     "Default pairs plus BTC/ETH/GEL; runner location, credentials and rate limits may affect results.",
   );
   console.log("- RETIRED: cryptocompare (authentication required)");
+  console.log("- NOTE: HitBTC v3 uses explicit USDT, not legacy USD ticker labels.");
   console.log("");
   for (const { key, provider, ticker } of probes()) {
     const label = `${key} (${ticker.base}/${ticker.quote})`;

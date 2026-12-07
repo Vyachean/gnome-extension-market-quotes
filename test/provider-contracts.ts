@@ -82,7 +82,7 @@ await describe("provider API contracts", async () => {
     const kucoin = getProvider("kucoin");
     assert.equal(
       hitbtc.getUrl(hitbtc.getDefaultTicker()),
-      "https://api.hitbtc.com/api/3/public/ticker/BTCUSD",
+      "https://api.hitbtc.com/api/3/public/ticker/BTCUSDT",
     );
     assert.equal(
       kucoin.getUrl(kucoin.getDefaultTicker()),
