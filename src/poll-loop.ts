@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import * as HTTP from "./http.js";
+import { isPairRequestError } from "./http-error.js";
 import {
   CircuitBreaker,
   createContextualError,
@@ -25,7 +26,7 @@ function monotonicTime(): number {
 /** One sequential request at a time per provider, with cancellable scheduling. */
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
-  private readonly breaker = new CircuitBreaker();
+  private readonly breaker = new CircuitBreaker(monotonicTime);
   private readonly history = new QuoteHistory();
   private readonly attempts = new Map<string, number>();
   private targets: Target[] = [];
@@ -140,12 +141,17 @@ export class PollLoop {
   private reportTransportError(url: string, error: unknown): void {
     if (HTTP.isErrTooManyRequests(error)) {
       this.blockedUntil = monotonicTime() + RATE_LIMIT_COOLDOWN_MS;
+    } else if (isPairRequestError(error)) {
+      // A valid HTTP response for a missing market does not imply provider outage.
+      this.breaker.recordSuccess();
     } else {
       this.breaker.recordFailure();
     }
-    const contextual = createContextualError(error, { provider: this.provider });
     for (const target of this.forUrl(url)) {
-      this.history.reportError(target, contextual);
+      this.history.reportError(
+        target,
+        createContextualError(error, { provider: this.provider, ticker: target.ticker }),
+      );
     }
   }
 

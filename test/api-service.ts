@@ -1,6 +1,7 @@
 import { describe, it, beforeEach } from "node:test";
 import * as assert from "node:assert";
 
+import { HTTPError, isPairRequestError } from "../src/http-error.js";
 import { CircuitBreaker, createContextualError, ERROR_MESSAGES } from "../src/api-service-utils.js";
 
 await describe("CircuitBreaker", async () => {
@@ -68,7 +69,7 @@ await describe("Error Context Wrapping", async () => {
   });
 
   await it("wraps rate limit errors", () => {
-    const originalError = new Error("HTTP 429");
+    const originalError = new HTTPError("Too many requests", 429);
     const wrapped = createContextualError(originalError, {});
 
     assert.ok(wrapped.message.includes(ERROR_MESSAGES.RATE_LIMITED));
@@ -89,7 +90,7 @@ await describe("Error Context Wrapping", async () => {
   });
 
   await it("adds provider context", () => {
-    const originalError = new Error("HTTP 429");
+    const originalError = new HTTPError("Too many requests", 429);
     const provider = { apiName: "Binance" };
     const wrapped = createContextualError(originalError, { provider });
 
@@ -97,7 +98,7 @@ await describe("Error Context Wrapping", async () => {
   });
 
   await it("adds ticker context", () => {
-    const originalError = new Error("HTTP 429");
+    const originalError = new HTTPError("Too many requests", 429);
     const ticker = { base: "BTC", quote: "USD" };
     const wrapped = createContextualError(originalError, { ticker });
 
@@ -105,7 +106,7 @@ await describe("Error Context Wrapping", async () => {
   });
 
   await it("adds URL context", () => {
-    const originalError = new Error("HTTP 429");
+    const originalError = new HTTPError("Too many requests", 429);
     const url = "https://api.example.com/price";
     const wrapped = createContextualError(originalError, { url });
 
@@ -113,7 +114,7 @@ await describe("Error Context Wrapping", async () => {
   });
 
   await it("combines multiple context pieces", () => {
-    const originalError = new Error("HTTP 429");
+    const originalError = new HTTPError("Too many requests", 429);
     const context = {
       provider: { apiName: "Kraken" },
       ticker: { base: "ETH", quote: "EUR" },
@@ -132,5 +133,46 @@ await describe("Error Context Wrapping", async () => {
 
     assert.strictEqual(wrapped.originalError, originalError);
     assert.strictEqual(wrapped.originalError.message, "original error message");
+  });
+});
+
+await describe("transport failure policy", async () => {
+  await it("distinguishes pair errors from provider outages", () => {
+    for (const status of [400, 404, 410, 422]) {
+      assert.equal(isPairRequestError(new HTTPError("Invalid market", status)), true);
+    }
+    for (const status of [401, 403, 429, 451, 500, 503]) {
+      assert.equal(isPairRequestError(new HTTPError("Unavailable", status)), false);
+    }
+    assert.equal(isPairRequestError(new Error("HTTP 404")), false);
+  });
+
+  await it("preserves actual HTTP status in contextual diagnostics", () => {
+    const wrapped = createContextualError(new HTTPError("Unavailable", 451));
+    assert.match(wrapped.message, /HTTP 451/u);
+  });
+
+  await it("does not classify arbitrary error text as rate limiting", () => {
+    const wrapped = createContextualError(new Error("Invalid symbol 429"));
+    assert.ok(!wrapped.message.includes(ERROR_MESSAGES.RATE_LIMITED));
+  });
+
+  await it("recovers using an injected monotonic clock", () => {
+    let now = 100;
+    const breaker = new CircuitBreaker(() => now);
+    for (let i = 0; i < 5; i += 1) {
+      breaker.recordFailure();
+    }
+    now += 59_999;
+    assert.equal(breaker.isOpen(), true);
+    now += 1;
+    assert.equal(breaker.isOpen(), false);
+    assert.equal(breaker.getState(), "HALF_OPEN");
+    breaker.recordFailure();
+    assert.equal(breaker.isOpen(), true);
+    now += 60_000;
+    assert.equal(breaker.isOpen(), false);
+    breaker.recordSuccess();
+    assert.equal(breaker.getState(), "CLOSED");
   });
 });

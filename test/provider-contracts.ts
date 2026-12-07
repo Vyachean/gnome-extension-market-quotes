@@ -66,6 +66,9 @@ await describe("provider API contracts", async () => {
     );
   });
 
+});
+
+await describe("provider endpoint migrations", async () => {
   await it("uses the BTC Markets v3 endpoint and validates marketId", () => {
     const provider = getProvider("btcmarkets");
     const ticker = provider.getDefaultTicker();

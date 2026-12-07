@@ -1,20 +1,7 @@
-import { STATUS_TOO_MANY_REQUESTS } from "./http-error.js";
+import { HTTPError, isErrTooManyRequests } from "./http-error.js";
 
 const FAILURE_THRESHOLD = 5;
 const RECOVERY_TIMEOUT_MS = 60_000;
-
-// Support structured HTTP errors and legacy error messages.
-function isErrorTooManyRequests(err: Error): boolean {
-  return (
-    ("statusCode" in err && err.statusCode === STATUS_TOO_MANY_REQUESTS) ||
-    ("soupMessage" in err &&
-      typeof err.soupMessage === "object" &&
-      err.soupMessage !== null &&
-      "status_code" in err.soupMessage &&
-      err.soupMessage.status_code === STATUS_TOO_MANY_REQUESTS) ||
-    err.message.includes("429")
-  );
-}
 
 export const ERROR_MESSAGES = {
   INVALID_RESPONSE: "Exchange returned invalid data. This may be temporary.",
@@ -45,16 +32,18 @@ export function createContextualError(
 
   // Determine error type and message
   // Check for rate limit (429) - supports both HTTPError (soupMessage.status_code) and test/generic errors
-  const isRateLimit = isErrorTooManyRequests(originalError);
+  const isRateLimit = isErrTooManyRequests(originalError);
 
   if (isRateLimit) {
     error.message = ERROR_MESSAGES.RATE_LIMITED;
+  } else if (originalError instanceof HTTPError) {
+    error.message = originalError.format();
   } else if (originalError.message.includes("fetch") || originalError.message.includes("Network")) {
     error.message = ERROR_MESSAGES.NETWORK_ERROR;
   } else if (originalError.message.includes("JSON") || originalError.message.includes("parse")) {
     error.message = ERROR_MESSAGES.INVALID_RESPONSE;
   } else {
-    error.message = ERROR_MESSAGES.UNKNOWN_ERROR;
+    error.message = `${ERROR_MESSAGES.UNKNOWN_ERROR} ${originalError.message.slice(0, 200)}`;
   }
 
   // Add context information
@@ -81,11 +70,16 @@ export class CircuitBreaker {
   private failures = 0;
   private lastFailureTime = 0;
   private state: "CLOSED" | "OPEN" | "HALF_OPEN" = "CLOSED";
+  private readonly now: () => number;
+
+  public constructor(now: () => number = Date.now) {
+    this.now = now;
+  }
 
   public isOpen(): boolean {
     if (this.state === "OPEN") {
       // Check if we should transition to HALF_OPEN
-      if (Date.now() - this.lastFailureTime > RECOVERY_TIMEOUT_MS) {
+      if (this.now() - this.lastFailureTime >= RECOVERY_TIMEOUT_MS) {
         this.state = "HALF_OPEN";
         return false;
       }
@@ -96,12 +90,13 @@ export class CircuitBreaker {
 
   public recordSuccess(): void {
     this.failures = 0;
+    this.lastFailureTime = 0;
     this.state = "CLOSED";
   }
 
   public recordFailure(): void {
     this.failures += 1;
-    this.lastFailureTime = Date.now();
+    this.lastFailureTime = this.now();
 
     if (this.failures >= FAILURE_THRESHOLD) {
       this.state = "OPEN";
