@@ -8,7 +8,7 @@ await describe("HTTP metadata validation", async () => {
   });
 
   await it("rejects malformed versions and header injection", () => {
-    for (const version of ["1\r\nInjected: true", "a".repeat(65), Infinity, NaN, {}, -1]) {
+    for (const version of ["1\r\nInjected: true", "a".repeat(65), Infinity, Number.NaN, {}, -1]) {
       assert.match(
         getDefaultUserAgent({ version }, "51\nInvalid"),
         /market-quotes\/unknown\/Gnomeunknown/u,

@@ -75,8 +75,8 @@ function config(base: string, quote: string): string {
 }
 
 function hasLabel(index: number, prefix: string): boolean {
-  const button = Main.panel.statusArea[`${PREFIX}${index}`];
-  if (button === undefined) {
+  const button: unknown = Main.panel.statusArea[`${PREFIX}${index}`];
+  if (!(button instanceof St.Widget)) {
     return false;
   }
   const layout = button.get_first_child();
