@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   probe:
-    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets'
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,8 +25,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Probe public API endpoints
         run: |
           set -o pipefail
-          TS_NODE_PROJECT=tsconfig.test.json node -r ts-node/register scripts/tools/provider-health.ts | tee -a "$GITHUB_STEP_SUMMARY"
+          npx --no-install tsc -p scripts/tools/tsconfig.json
+          node build/scripts/tools/provider-health.js | tee -a "$GITHUB_STEP_SUMMARY"

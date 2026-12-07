@@ -1,0 +1,186 @@
+# Russian translations for Market Quotes.
+# Distributed under the same MIT license as Market Quotes.
+# Existing translations: original project contributors; updated with AI assistance.
+msgid ""
+msgstr ""
+"Project-Id-Version: gnome-shell-market-quotes\n"
+"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-extension-market-quotes/issues\n"
+"PO-Revision-Date: 2026-12-07 00:00+0000\n"
+"Last-Translator: Market Quotes contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "API Docs"
+msgstr "Документация API"
+
+msgid "Active Markets (JSON)"
+msgstr "Активные рынки (JSON)"
+
+msgid "Add indicator"
+msgstr "Добавить индикатор"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Apply your changes before closing, or discard them."
+msgstr "Примените изменения перед закрытием или отмените их."
+
+msgid "Asset Pairs (JSON)"
+msgstr "Валютные пары (JSON)"
+
+msgid "Base"
+msgstr "Базовая валюта"
+
+msgid "Base currency code"
+msgstr "Код базовой валюты"
+
+msgid "Base currency symbol"
+msgstr "Символ базовой валюты"
+
+msgid "Market Quotes Indicator"
+msgstr "Индикатор рыночных котировок"
+
+msgid "Bitcoin symbol (₿)"
+msgstr "Символ биткоина (₿)"
+
+msgid "Books (JSON)"
+msgstr "Книги заявок (JSON)"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Cannot apply changes. Check the indicator values and format."
+msgstr "Не удалось применить изменения. Проверьте значения и формат индикатора."
+
+msgid "Changes applied"
+msgstr "Изменения применены"
+
+msgid "Changes are saved only when you apply them."
+msgstr "Изменения сохраняются только после применения."
+
+msgid "Check the indicator values and format."
+msgstr "Проверьте значения и формат индикатора."
+
+msgid "Coins List (JSON)"
+msgstr "Список монет (JSON)"
+
+msgid "Configuration"
+msgstr "Конфигурация"
+
+msgid "Configuration reloaded"
+msgstr "Конфигурация перезагружена"
+
+msgid "Discard"
+msgstr "Отменить изменения"
+
+msgid "Discard and reload"
+msgstr "Отменить и перезагрузить"
+
+msgid "Format"
+msgstr "Формат"
+
+msgid "Help"
+msgstr "Справка"
+
+msgid "Indicator order"
+msgstr "Порядок индикаторов"
+
+msgid "Indicators"
+msgstr "Индикаторы"
+
+msgid "Invalid indicator configuration"
+msgstr "Некорректная конфигурация индикатора"
+
+msgid "Last received quote"
+msgstr "Последняя полученная котировка"
+
+msgid "Market Data"
+msgstr "Рыночные данные"
+
+msgid "Move down"
+msgstr "Переместить вниз"
+
+msgid "Move up"
+msgstr "Переместить вверх"
+
+msgid "Pairs (JSON)"
+msgstr "Пары (JSON)"
+
+msgid "Provider"
+msgstr "Поставщик"
+
+msgid "Provider is no longer supported. Select another provider."
+msgstr "Поставщик больше не поддерживается. Выберите другого поставщика."
+
+msgid "Quote"
+msgstr "Валюта котировки"
+
+msgid "Quote currency code"
+msgstr "Код валюты котировки"
+
+msgid "Quote currency symbol"
+msgstr "Символ валюты котировки"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Reset invalid configuration"
+msgstr "Сбросить некорректную конфигурацию"
+
+msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr "Сохранённые данные не изменяются, пока вы не сбросите или не удалите их."
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Settings changed elsewhere. Reload before applying changes."
+msgstr "Настройки изменены в другом месте. Перезагрузите их перед применением изменений."
+
+msgid "Show Change"
+msgstr "Показывать изменение курса"
+
+msgid "Symbols (JSON)"
+msgstr "Символы (JSON)"
+
+msgid "Unknown error"
+msgstr "Неизвестная ошибка"
+
+msgid "Unsaved changes"
+msgstr "Несохранённые изменения"
+
+msgid "formatted in moscow time"
+msgstr "значение в формате Moscow Time"
+
+msgid "formatted in moscow time as segment characters"
+msgstr "Moscow Time сегментными цифрами"
+
+msgid "formatted value with 0 decimals"
+msgstr "значение с 0 знаков после запятой"
+
+msgid "formatted value with 1 decimal"
+msgstr "значение с 1 знаком после запятой"
+
+msgid "formatted value with 2 decimals"
+msgstr "значение с 2 знаками после запятой"
+
+msgid "formatted value with 8 decimals"
+msgstr "значение с 8 знаками после запятой"
+
+msgid "formatted value with defaults"
+msgstr "значение с настройками по умолчанию"
+
+msgid "formatted value with defaults, divided by "
+msgstr "значение по умолчанию, делённое на "
+
+msgid "formatted value with defaults, multiplied by "
+msgstr "значение по умолчанию, умноженное на "
+
+msgid "raw value without additional formatting"
+msgstr "исходное значение без форматирования"

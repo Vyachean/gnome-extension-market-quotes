@@ -1,54 +1,51 @@
-# gnome-shell-bitcoin-markets
+# Market Quotes
 
-![Screenshot](https://github.com/rossigee/gnome-shell-bitcoin-markets/blob/master/data/screenshot.png?raw=true)
+Display compact, configurable market quotes directly in the GNOME Shell panel. Track fiat exchange rates and cryptocurrency prices; available instruments depend on the provider.
 
-Displays Bitcoin and Altcoin market information in the Gnome Shell.
+## Compatibility and providers
 
-Available APIs:
+GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
 
-- BTCMarkets
-- Binance
-- Binance Futures
-- Bit2C
-- BitMEX
-- BitPay
-- Bitfinex
-- Bitso
-- Bitstamp
-- Buda
-- Bybit
-- Bybit Perpetual
-- CEX.IO
-- CoinGecko
-- Coinbase
-- CryptoCompare
-- Gate.io
-- HitBTC
-- Huobi
-- Kraken
-- Kucoin
-- MEXC
-- Paymium
+## Installation and updates
 
-## Installation
+Market Quotes is an independently maintained successor to the original Bitcoin Markets extension. Its UUID is `market-quotes@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
 
-### Via extensions.gnome.org
+[Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
 
-The latest reviewed version can be found at
-https://extensions.gnome.org/extension/648/bitcoin-markets/
+```sh
+extstream add https://github.com/Vyachean/gnome-extension-market-quotes 51
+extstream install market-quotes@vyachean.github.io --dry-run
+extstream check
+```
 
-### Via github.com
+Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Do not assume registration or installation works before the stable release and actual verification.
 
-The latest development version can be installed manually with these commands
+Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases):
 
-        git clone https://github.com/rossigee/gnome-shell-bitcoin-markets.git
-        cd gnome-shell-bitcoin-markets
-        npm install
-        make
-        make install
+```sh
+sha256sum -c market-quotes.shell-extension.zip.sha256
+gnome-extensions install --force market-quotes.shell-extension.zip
+```
 
-Then go to https://extensions.gnome.org/local/ to turn on the extension or use
-gnome-tweak-tool.
+Log out and back in to load the extension, and enable it if necessary. The checksum detects corruption, not publisher authenticity.
+
+### Migrating from the original extension
+
+The fork has a separate settings path. There is no automatic migration or overwrite of existing settings. If you want to transfer the original configuration, disable the original extension, back up both settings paths and explicitly load the old configuration into the new path before enabling the fork. Run these commands as your desktop user, with the new extension disabled:
+
+```sh
+gnome-extensions disable bitcoin-markets@ottoallmendinger.github.com
+dconf dump /org/gnome/shell/extensions/bitcoin-markets/ > bitcoin-markets-original.ini
+dconf dump /org/gnome/shell/extensions/market-quotes/ > market-quotes-backup.ini
+```
+
+Inspect both backups. If the original file contains the desired settings and you intend to replace matching settings in the fork, run:
+
+```sh
+dconf load /org/gnome/shell/extensions/market-quotes/ < bitcoin-markets-original.ini
+```
+
+This copies saved indicator data without modifying the original path. Unsupported providers and malformed indicators remain available for explicit repair in preferences. The original extension can remain installed but should be disabled to avoid duplicate panel indicators.
 
 ## Format options
 
@@ -96,7 +93,7 @@ gnome-tweak-tool.
 
 ## Development
 
-With `make restart` the gnome-shell can be restarted during development iterations.
+Use Node.js 24+, GJS, gettext, GLib schema tools and Python 3. Run `npm ci --ignore-scripts` and `npm run check`. Build archives with `npm run build && npm run package`. GNOME Shell 51 integration tests run in CI.
 
 On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log output from this (and other) extensions.
 
@@ -121,6 +118,3 @@ On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log outp
 - https://github.com/sha-265 - Bit2C support
 - https://github.com/proro485 - Gate.io, MEXC support
 
-## Tips
-
-Bitcoin 3MuUGXgSyZXdqdgn6V4VxGBR3dtA92w1C1

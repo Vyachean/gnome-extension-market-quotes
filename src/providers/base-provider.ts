@@ -1,0 +1,75 @@
+import { positivePrice, validateSymbol } from "../validation.js";
+export { record, field, list } from "../validation.js";
+
+/**
+ * Common provider utility functions to reduce code duplication
+ */
+
+// Helper to throw "no data for X" errors
+export function throwNoData(field: string, value: string): never {
+  throw new Error(`no data for ${field} ${value}`);
+}
+
+// Helper to extract error message from various response formats
+export function throwApiError(errorValue?: unknown): never {
+  throw new Error(
+    typeof errorValue === "string" && errorValue.length > 0 ? errorValue : "unknown error",
+  );
+}
+
+// Helper for case conversion commonly used in symbol formatting
+export function formatSymbol(base: string, quote: string): string {
+  return `${base}${quote}`.toUpperCase();
+}
+
+export interface Ticker {
+  base: string;
+  quote: string;
+}
+
+export interface Options extends Ticker {
+  api: string;
+  base: string;
+  quote: string;
+  format: string;
+  attribute: string;
+}
+
+/** Stateless provider contract. Only validated values cross the price boundary. */
+interface ProviderDefinition {
+  readonly apiName: string;
+  readonly apiDocs: string[][];
+  readonly interval: number;
+  readonly getUrl: (ticker: Ticker) => string;
+  readonly getLast: (data: unknown, ticker: Ticker) => unknown;
+  readonly getDefaultTicker?: () => Ticker;
+  readonly retired?: boolean;
+}
+
+export interface Api extends Required<ProviderDefinition> {
+  readonly getLabel: (ticker: Ticker) => string;
+  readonly getTicker: (options: Options) => Ticker;
+  readonly parseData: (data: unknown, ticker: Ticker) => number;
+}
+
+function checkedTicker(ticker: Ticker): Ticker {
+  return { base: validateSymbol(ticker.base), quote: validateSymbol(ticker.quote) };
+}
+
+export function defineProvider(definition: ProviderDefinition): Api {
+  const getDefaultTicker = definition.getDefaultTicker ?? (() => ({ base: "BTC", quote: "USD" }));
+  return Object.freeze({
+    apiDocs: definition.apiDocs,
+    apiName: definition.apiName,
+    getDefaultTicker: (): Ticker => checkedTicker(getDefaultTicker()),
+    getLabel: ({ base, quote }: Ticker): string => `${definition.apiName} ${base}/${quote}`,
+    getLast: (data: unknown, ticker: Ticker): unknown =>
+      definition.getLast(data, checkedTicker(ticker)),
+    getTicker: (options: Options): Ticker => checkedTicker(options),
+    getUrl: (ticker: Ticker): string => definition.getUrl(checkedTicker(ticker)),
+    interval: definition.interval,
+    parseData: (data: unknown, ticker: Ticker): number =>
+      positivePrice(definition.getLast(data, checkedTicker(ticker))),
+    retired: definition.retired ?? false,
+  });
+}

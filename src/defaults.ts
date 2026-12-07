@@ -1,21 +1,32 @@
 export const Defaults = {
-  api: 'bitstamp',
-  base: 'BTC',
-  quote: 'USD',
-  attribute: 'last',
+  api: "bitstamp",
+  attribute: "last",
+  base: "BTC",
+  format: "{v} {qs}",
+  quote: "USD",
   show_change: true,
-  format: '{v} {qs}',
+};
+
+// Keep the original fallback values for legacy partial configurations.
+// New indicators demonstrate the general-purpose fiat exchange-rate use case.
+export const NewIndicatorDefaults: typeof Defaults = {
+  api: "coinbase",
+  attribute: "last",
+  base: "USD",
+  format: "{b}/{q} {v}",
+  quote: "EUR",
+  show_change: true,
 };
 
 // Common update intervals for providers (in seconds)
 export const ProviderIntervals = {
-  STANDARD: 10, // Most providers use 10 seconds
-  CAUTIOUS: 15, // Some providers use 15 seconds for rate limiting
+  CAUTIOUS: 15,
+  STANDARD: 10,
 } as const;
 
 // Common default trading pairs
 export const DefaultTickers = {
-  BTC_USD: { base: 'BTC', quote: 'USD' },
-  BTC_USDT: { base: 'BTC', quote: 'USDT' },
-  BTC_EUR: { base: 'BTC', quote: 'EUR' },
+  BTC_EUR: { base: "BTC", quote: "EUR" },
+  BTC_USD: { base: "BTC", quote: "USD" },
+  BTC_USDT: { base: "BTC", quote: "USDT" },
 } as const;

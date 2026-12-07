@@ -1,66 +1,65 @@
-import * as BaseProvider from './BaseProvider';
+import type * as BaseProvider from "./base-provider.js";
 
-export * as BaseProvider from './BaseProvider';
+export * as BaseProvider from "./base-provider.js";
 
-import * as ProviderBinance from './ProviderBinance';
-import * as ProviderBinanceFutures from './ProviderBinanceFutures';
-import * as ProviderBit2C from './ProviderBit2C';
-import * as ProviderBitfinex from './ProviderBitfinex';
-import * as ProviderBitMEX from './ProviderBitMEX';
-import * as ProviderBitPay from './ProviderBitPay';
-import * as ProviderBitso from './ProviderBitso';
-import * as ProviderBitstamp from './ProviderBitstamp';
-import * as ProviderBuda from './ProviderBuda';
-import * as ProviderBTCMarkets from './ProviderBTCMarkets';
-import * as ProviderCexio from './ProviderCexio';
-import * as ProviderCoinbase from './ProviderCoinbase';
-import * as ProviderCoinGecko from './ProviderCoinGecko';
-import * as ProviderCryptoCompare from './ProviderCryptoCompare';
-import * as ProviderGate from './ProviderGate';
-import * as ProviderHitBTC from './ProviderHitBTC';
-import * as ProviderHTX from './ProviderHTX';
-import * as ProviderKraken from './ProviderKraken';
-import * as ProviderKucoin from './ProviderKucoin';
-import * as ProviderMEXC from './ProviderMEXC';
-import * as ProviderPaymium from './ProviderPaymium';
-import * as ProviderPoloniex from './ProviderPoloniex';
-import * as ProviderBybit from './ProviderBybit';
-import * as ProviderBybitPerpetual from './ProviderBybitPerpetual';
+import * as ProviderBinance from "./provider-binance.js";
+import * as ProviderBitfinex from "./provider-bitfinex.js";
+import * as ProviderBitPay from "./provider-bit-pay.js";
+import * as ProviderBitso from "./provider-bitso.js";
+import * as ProviderBitstamp from "./provider-bitstamp.js";
+import * as ProviderBuda from "./provider-buda.js";
+import * as ProviderBTCMarkets from "./provider-btc-markets.js";
+import * as ProviderCexio from "./provider-cexio.js";
+import * as ProviderCoinbase from "./provider-coinbase.js";
+import * as ProviderCoinGecko from "./provider-coin-gecko.js";
+import * as ProviderGate from "./provider-gate.js";
+import * as ProviderHitBTC from "./provider-hit-btc.js";
+import * as ProviderHTX from "./provider-htx.js";
+import * as ProviderKraken from "./provider-kraken.js";
+import * as ProviderKucoin from "./provider-kucoin.js";
+import * as ProviderMEXC from "./provider-mexc.js";
+import * as ProviderPaymium from "./provider-paymium.js";
+import * as ProviderPoloniex from "./provider-poloniex.js";
+
+import { RetiredProviders } from "./retired-providers.js";
+
+const htx = ProviderHTX.provider;
 
 export const Providers: Record<string, BaseProvider.Api> = {
-  binance: new ProviderBinance.Api(),
-  binanceFutures: new ProviderBinanceFutures.Api(),
-  bit2c: new ProviderBit2C.Api(),
-  bitfinex: new ProviderBitfinex.Api(),
-  bitmex: new ProviderBitMEX.Api(),
-  bitpay: new ProviderBitPay.Api(),
-  bitso: new ProviderBitso.Api(),
-  bitstamp: new ProviderBitstamp.Api(),
-  btcmarkets: new ProviderBTCMarkets.Api(),
-  buda: new ProviderBuda.Api(),
-  bybit: new ProviderBybit.Api(),
-  bybitPerpetual: new ProviderBybitPerpetual.Api(),
-  cexio: new ProviderCexio.Api(),
-  coinbase: new ProviderCoinbase.Api(),
-  coingecko: new ProviderCoinGecko.Api(),
-  cryptocompare: new ProviderCryptoCompare.Api(),
-  gate: new ProviderGate.Api(),
-  hitbtc: new ProviderHitBTC.Api(),
-  htx: new ProviderHTX.Api(),
-  huobi: new ProviderHTX.Api(), // backward compat alias (Huobi rebranded to HTX)
-  kraken: new ProviderKraken.Api(),
-  kucoin: new ProviderKucoin.Api(),
-  mexc: new ProviderMEXC.Api(),
-  paymium: new ProviderPaymium.Api(),
-  poloniex: new ProviderPoloniex.Api(),
+  binance: ProviderBinance.provider,
+  binanceFutures: RetiredProviders.binanceFutures,
+  bit2c: RetiredProviders.bit2c,
+  bitfinex: ProviderBitfinex.provider,
+  bitmex: RetiredProviders.bitmex,
+  bitpay: ProviderBitPay.provider,
+  bitso: ProviderBitso.provider,
+  bitstamp: ProviderBitstamp.provider,
+  btcmarkets: ProviderBTCMarkets.provider,
+  buda: ProviderBuda.provider,
+  bybit: RetiredProviders.bybit,
+  bybitPerpetual: RetiredProviders.bybitPerpetual,
+  cexio: ProviderCexio.provider,
+  coinbase: ProviderCoinbase.provider,
+  coingecko: ProviderCoinGecko.provider,
+  cryptocompare: RetiredProviders.cryptocompare,
+  gate: ProviderGate.provider,
+  hitbtc: ProviderHitBTC.provider,
+  htx,
+  // Backward compatibility for the old provider key.
+  huobi: htx,
+  kraken: ProviderKraken.provider,
+  kucoin: ProviderKucoin.provider,
+  mexc: ProviderMEXC.provider,
+  paymium: ProviderPaymium.provider,
+  poloniex: ProviderPoloniex.provider,
 };
 
 export type ProviderKey = keyof typeof Providers;
 
 export function getProvider(name: ProviderKey): BaseProvider.Api {
-  if (name in Providers) {
-    return Providers[name];
-  } else {
-    throw new Error(`unknown api ${name}`);
+  const provider = Object.hasOwn(Providers, name) ? Providers[name] : undefined;
+  if (provider !== undefined) {
+    return provider;
   }
+  throw new Error(`unknown api ${name}`);
 }

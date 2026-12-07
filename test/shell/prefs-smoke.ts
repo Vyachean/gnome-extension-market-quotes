@@ -1,0 +1,148 @@
+import Adw from "gi://Adw";
+import Gtk from "gi://Gtk";
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+import { PreferencesController } from "../../src/prefs/controller.js";
+import { parseIndicator } from "../../src/settings.js";
+import { assert } from "./assert.js";
+
+function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
+  yield widget;
+  for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
+    yield* descendants(child);
+  }
+}
+
+function find<T extends Gtk.Widget>(
+  root: Gtk.Widget,
+  predicate: (widget: Gtk.Widget) => widget is T,
+  description: string,
+): T {
+  const widget = [...descendants(root)].find((candidate) => predicate(candidate));
+  assert(widget !== undefined, `Missing widget: ${description}`);
+  return widget;
+}
+
+function button(root: Gtk.Widget, label: string): Gtk.Button {
+  return find(
+    root,
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === label,
+    label,
+  );
+}
+
+function settle(): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
+function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
+  return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
+}
+
+function quote(page: Adw.PreferencesPage): Adw.EntryRow {
+  const [first] = rows(page);
+  assert(first !== undefined, "No indicator editor");
+  first.expanded = true;
+  return find(
+    first,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+}
+
+function firstSaved(settings: Gio.Settings): string {
+  const [raw] = settings.get_strv("indicators");
+  assert(raw !== undefined, "Saved indicator missing");
+  return raw;
+}
+
+async function checkEditing(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  assert(rows(page).length === 2, "Malformed saved row not preserved");
+  const editor = quote(page);
+  editor.text = "GEL";
+  assert(firstSaved(settings) === initial, "Draft persisted before Apply");
+  button(page, "Apply").emit("clicked");
+  await settle();
+  assert(parseIndicator(firstSaved(settings)).quote === "GEL", "Valid edit not saved");
+  assert(quote(page) === editor, "Apply recreated the editor");
+  assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
+
+  quote(page).text = "USD&bad=1";
+  const saved = JSON.stringify(settings.get_strv("indicators"));
+  button(page, "Apply").emit("clicked");
+  assert(JSON.stringify(settings.get_strv("indicators")) === saved, "Invalid edit saved");
+  button(page, "Discard and reload").emit("clicked");
+  assert(quote(page).text === "GEL", "Reload failed");
+
+  quote(page).text = "EUR";
+  settings.set_strv("indicators", [initial]);
+  button(page, "Apply").emit("clicked");
+  assert(firstSaved(settings) === initial, "External settings overwritten");
+  button(page, "Discard and reload").emit("clicked");
+}
+
+function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
+  const add = find(
+    page,
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button && widget.icon_name === "list-add-symbolic",
+    "Add",
+  );
+  add.emit("clicked");
+  const [first, second] = rows(page);
+  assert(first !== undefined && second !== undefined && rows(page).length === 2, "Add row failed");
+  assert(second.expanded, "New indicator editor did not open");
+  const originalTitle = first.title;
+  const addedTitle = second.title;
+  assert(originalTitle !== addedTitle, "Reorder fixture must use distinct indicators");
+  second.expanded = true;
+  button(second, "Move up").emit("clicked");
+  const [moved, original] = rows(page);
+  assert(moved !== undefined && original !== undefined, "Reordered rows missing");
+  assert(moved.title === addedTitle && original.title === originalTitle, "Reorder failed");
+  assert(moved.expanded, "Reordering collapsed the active editor");
+  moved.expanded = true;
+  button(moved, "Remove").emit("clicked");
+  assert(rows(page).length === 1, "Remove failed");
+  button(page, "Apply").emit("clicked");
+  assert(settings.get_strv("indicators").length === 1, "Wrong persisted count");
+  assert(parseIndicator(firstSaved(settings)).base === "BTC", "Reorder/remove failed");
+}
+
+async function main(): Promise<void> {
+  Adw.init();
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
+  const initial = JSON.stringify({ api: "coinbase", base: "BTC", format: "{q} {v}", quote: "USD" });
+  settings.set_boolean("first-run", false);
+  settings.set_strv("indicators", [initial, "invalid JSON"]);
+
+  // GNOME 51 provides a native preferences window.
+  // oxlint-disable-next-line typescript/no-deprecated
+  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 600 });
+  const page = new Adw.PreferencesPage({ title: "Indicators" });
+  const controller = new PreferencesController(settings, (text) => text, page);
+  // oxlint-disable-next-line typescript/no-deprecated
+  window.add(page);
+  window.connect("close-request", () => controller.close(window));
+  window.present();
+  try {
+    await settle();
+    assert(window.get_mapped(), "Preferences not mapped");
+    await checkEditing(page, settings, initial);
+    checkReorder(page, settings);
+    print("MARKET_QUOTES_PREFS_SMOKE_OK");
+  } finally {
+    window.destroy();
+  }
+}
+
+await main();

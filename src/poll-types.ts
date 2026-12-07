@@ -1,0 +1,20 @@
+import type { BaseProvider } from "./providers/index.js";
+
+export interface PriceData {
+  readonly date: Date;
+  readonly value: number;
+}
+
+export interface Subscriber {
+  readonly options: BaseProvider.Options;
+  readonly onUpdateStart: () => void;
+  readonly onUpdateError: (error: Error, opts?: { ticker: BaseProvider.Ticker }) => void;
+  readonly onUpdatePriceData: (priceData: PriceData[]) => void;
+}
+
+export interface Target {
+  readonly key: string;
+  readonly ticker: BaseProvider.Ticker;
+  readonly url: string;
+  readonly subscribers: Subscriber[];
+}

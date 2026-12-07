@@ -1,0 +1,25 @@
+import * as BaseProvider from "./base-provider.js";
+
+export const provider = BaseProvider.defineProvider({
+  apiDocs: [
+    ["API Docs", "https://api-docs.poloniex.com/"],
+    ["Market Data", "https://api-docs.poloniex.com/spot/api/public/market-data"],
+  ],
+
+  apiName: "Poloniex",
+
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
+
+  getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
+    const pair = `${ticker.base}_${ticker.quote}`;
+    const row = BaseProvider.list(data).find((item) => BaseProvider.field(item, "symbol") === pair);
+    if (row === undefined) {
+      throw new Error(`no data for pair ${pair}`);
+    }
+    return BaseProvider.field(row, "close");
+  },
+
+  getUrl: (_options: BaseProvider.Ticker): string => "https://api.poloniex.com/markets/ticker24h",
+
+  interval: 10,
+});

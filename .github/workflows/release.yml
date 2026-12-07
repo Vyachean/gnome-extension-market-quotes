@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,7 +24,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
           git merge-base --is-ancestor HEAD origin/master
 
   build:
@@ -44,14 +44,18 @@ jobs:
         with:
           name: extension-build
       - name: Verify archive checksum
-        run: sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
+        run: sha256sum -c market-quotes.shell-extension.zip.sha256
       - name: Create draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" \
+          release_flags=()
+          if [[ "$TAG" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$TAG" "${release_flags[@]}" \
             --verify-tag --draft --generate-notes \
             --title "$TAG" \
-            gnome-shell-bitcoin-markets.zip gnome-shell-bitcoin-markets.zip.sha256
+            market-quotes.shell-extension.zip market-quotes.shell-extension.zip.sha256

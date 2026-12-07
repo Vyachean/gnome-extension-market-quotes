@@ -17,7 +17,7 @@ concurrency:
 jobs:
   quality:
     name: Required quality checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,35 +30,120 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
-      - name: Lint
-        run: make lint
-
-      - name: Type check
-        run: make check
-
-      - name: Unit tests
-        run: make test
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
 
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gettext libglib2.0-dev zip
+          sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3 gjs gir1.2-soup-3.0
 
-      - name: Build and validate extension archive
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+        if: ${{ !cancelled() }}
+
+      - name: Check formatting
+        run: npm run format:check
+        if: ${{ !cancelled() }}
+
+      - name: Build and test
+        id: build_test
+        run: npm run build && npm test
+        if: ${{ !cancelled() }}
+
+      - name: GJS networking smoke tests
+        run: npm run test:gjs
+        if: ${{ !cancelled() && steps.build_test.outcome == 'success' }}
+
+      - name: Package and verify
+        id: package
+        run: npm run package
+        if: ${{ !cancelled() && steps.build_test.outcome == 'success' }}
+
+      - name: Verify reproducibility
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
-          make clean
-          glib-compile-schemas --strict res/schemas/
-          make archive
-          python3 scripts/tools/check_archive.py gnome-shell-bitcoin-markets.zip
-          sha256sum gnome-shell-bitcoin-markets.zip > gnome-shell-bitcoin-markets.zip.sha256
+          cp dist/market-quotes.shell-extension.zip.sha256 "$RUNNER_TEMP/extension.sha256"
+          npm run package
+          (cd dist && sha256sum -c "$RUNNER_TEMP/extension.sha256")
+
+      - name: Verify package with Extstream 1.0.0
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 \
+            https://github.com/Vyachean/extstream/releases/download/v1.0.0/extstream-1.0.0-linux-x86_64.tar.gz \
+            -o "$work/extstream.tar.gz"
+          printf '%s  %s\n' 2b135958737f66864564eaa368639743cdb27fc01a324b71680b693689c27e5c "$work/extstream.tar.gz" | sha256sum -c -
+          tar -xOzf "$work/extstream.tar.gz" extstream > "$work/extstream"
+          chmod 0755 "$work/extstream"
+          test "$("$work/extstream" --version)" = "extstream 1.0.0"
+          asset=dist/market-quotes.shell-extension.zip
+          digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+          "$work/extstream" verify-package "$asset" "$digest" market-quotes@vyachean.github.io 51
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-build
           path: |
-            gnome-shell-bitcoin-markets.zip
-            gnome-shell-bitcoin-markets.zip.sha256
+            dist/market-quotes.shell-extension.zip
+            dist/market-quotes.shell-extension.zip.sha256
           if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-test-scripts
+          path: build/test/shell/*.js
+          if-no-files-found: error
+          retention-days: 7
+
+  shell-integration:
+    name: GNOME Shell 51 integration
+    needs: quality
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: extension-build
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: shell-test-scripts
+          path: test/shell/compiled
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build GNOME Shell 51 test environment
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: test/shell
+          tags: market-quotes-shell-test:latest
+          load: true
+          cache-from: type=gha,scope=gnome51
+          cache-to: type=gha,scope=gnome51,mode=max
+      - name: Test packaged extension offline
+        run: |
+          (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
+          mkdir -p test-results
+          set -o pipefail
+          docker run --rm --network none -v "$PWD/dist:/input:ro" market-quotes-shell-test 2>&1 | tee test-results/shell.log
+          grep -Fx "MARKET_QUOTES_PREFS_SMOKE_OK" test-results/shell.log
+          test "$(grep -Fxc MARKET_QUOTES_LOCALE_SMOKE_OK test-results/shell.log)" -eq 4
+          grep -Fx "MARKET_QUOTES_SHELL_SMOKE_OK" test-results/shell.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: shell-integration-logs
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
