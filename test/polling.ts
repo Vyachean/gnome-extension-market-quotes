@@ -48,11 +48,21 @@ await describe("poll targets", async () => {
     assert.ok(target);
     const history = new QuoteHistory();
     assert.equal(
-      history.receive(provider, target, { data: { currency: "BTC", rates: { GEL: "100" } } }, new Date(0)),
+      history.receive(
+        provider,
+        target,
+        { data: { currency: "BTC", rates: { GEL: "100" } } },
+        new Date(0),
+      ),
       true,
     );
     assert.equal(
-      history.receive(provider, target, { data: { currency: "BTC", rates: { GEL: "NaN" } } }, new Date(1)),
+      history.receive(
+        provider,
+        target,
+        { data: { currency: "BTC", rates: { GEL: "NaN" } } },
+        new Date(1),
+      ),
       false,
     );
     assert.deepEqual(values, [100]);

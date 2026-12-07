@@ -1,7 +1,9 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiDocs: [["API Docs", "https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker"]],
+  apiDocs: [
+    ["API Docs", "https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker"],
+  ],
 
   apiName: "HTX",
 

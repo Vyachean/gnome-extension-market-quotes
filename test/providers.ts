@@ -13,7 +13,9 @@ const mockResponses = {
     { code: "USD", rate: 56_451.73 },
   ],
   coinGecko: {
-    tickers: [{ coin_id: "bitcoin", is_anomaly: false, is_stale: false, last: 56_438.1, target: "USD" }],
+    tickers: [
+      { coin_id: "bitcoin", is_anomaly: false, is_stale: false, last: 56_438.1, target: "USD" },
+    ],
   },
   coinbase: {
     data: {
