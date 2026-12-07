@@ -14,7 +14,8 @@ await describe("retry policy", async () => {
     for (const value of [null, "", "-1", "1.5", "tomorrow", "1e3"]) {
       assert.equal(parseRetryAfter(value, 0), undefined);
     }
-    assert.ok(Number.isFinite(parseRetryAfter("9".repeat(400), 0)));
+    const excessive = "9".repeat(400);
+    assert.ok(Number.isFinite(parseRetryAfter(excessive, 0)));
   });
 
   await it("respects explicit delays and caps exponential fallback", () => {

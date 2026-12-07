@@ -19,6 +19,7 @@ const MINIMUM_INTERVAL_SECONDS = 5;
 const MILLISECONDS_PER_SECOND = 1000;
 const MICROSECONDS_PER_MILLISECOND = 1000;
 const REQUEST_TIME_BUDGET_MS = 30_000;
+const CIRCUIT_RECOVERY_MS = 60_000;
 const MAX_TIMER_DELAY_MS = 3_600_000;
 const MAX_AGE_CHECK_MS = 30_000;
 
@@ -202,7 +203,7 @@ export class PollLoop {
         error instanceof HTTPError ? error.retryAfterMs : undefined,
         Math.random(),
       );
-      this.blockedUntil = this.now() + Math.max(delay, open ? 60_000 : this.interval);
+      this.blockedUntil = this.now() + Math.max(delay, open ? CIRCUIT_RECOVERY_MS : this.interval);
       if (rateLimited || open) {
         this.blockedError = new Error(
           rateLimited ? ERROR_MESSAGES.RATE_LIMITED : ERROR_MESSAGES.PROVIDER_DISABLED,

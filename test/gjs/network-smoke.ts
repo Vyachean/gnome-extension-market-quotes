@@ -137,13 +137,17 @@ async function checkProviderCooldown(): Promise<void> {
   });
   const provider = getProvider("coinbase");
   let now = 0;
-  const loop = new PollLoop(provider, (url) => {
-    requests.push(url);
-    if (requests.length === 1) {
-      return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "100" } } });
-    }
-    return Promise.reject(new HTTPError("Too many requests", 429));
-  }, () => now);
+  const loop = new PollLoop(
+    provider,
+    (url) => {
+      requests.push(url);
+      if (requests.length === 1) {
+        return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "100" } } });
+      }
+      return Promise.reject(new HTTPError("Too many requests", 429));
+    },
+    () => now,
+  );
   const btc = makeSubscriber("BTC");
   const eth = makeSubscriber("ETH");
   const usd = makeSubscriber("USD");
@@ -197,17 +201,21 @@ async function checkPollCancellation(): Promise<void> {
     options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote: "GEL" },
   };
   let now = 0;
-  const loop = new PollLoop(getProvider("coinbase"), (_url, { cancellable }) => {
-    requests += 1;
-    if (requests === 1) {
-      oldCancellable = cancellable;
-      return new Promise<unknown>((resolve) => {
-        finishOld = resolve;
-        started?.();
-      });
-    }
-    return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "200" } } });
-  }, () => now);
+  const loop = new PollLoop(
+    getProvider("coinbase"),
+    (_url, { cancellable }) => {
+      requests += 1;
+      if (requests === 1) {
+        oldCancellable = cancellable;
+        return new Promise<unknown>((resolve) => {
+          finishOld = resolve;
+          started?.();
+        });
+      }
+      return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "200" } } });
+    },
+    () => now,
+  );
   try {
     await new Promise<void>((resolve) => {
       started = resolve;
