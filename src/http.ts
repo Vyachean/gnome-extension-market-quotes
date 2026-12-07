@@ -122,11 +122,11 @@ export async function getJSON(
   }
   message.set_flags(message.get_flags() | Soup.MessageFlags.NO_REDIRECT);
   message.get_request_headers().append("Accept", "application/json");
-  const session = session;
+  const activeSession = session;
   const stream = await new Promise<Gio.InputStream>((resolve, reject) => {
-    session.send_async(message, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+    activeSession.send_async(message, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
       try {
-        resolve(session.send_finish(result));
+        resolve(activeSession.send_finish(result));
       } catch (error: unknown) {
         reject(error);
       }
