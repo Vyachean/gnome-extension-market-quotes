@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
-"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-shell-bitcoin-markets/issues\n"
+"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-extension-market-quotes/issues\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"

@@ -2,7 +2,7 @@
   "shell-version": ["51"],
   "uuid": "market-quotes@vyachean.github.io",
   "name": "Market Quotes",
-  "url": "https://github.com/Vyachean/gnome-shell-bitcoin-markets",
+  "url": "https://github.com/Vyachean/gnome-extension-market-quotes",
   "description": "Display live currency and market quotes in the GNOME Shell panel.",
   "settings-schema": "org.gnome.shell.extensions.market-quotes",
   "gettext-domain": "gnome-shell-market-quotes"

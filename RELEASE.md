@@ -6,7 +6,7 @@
 4. Dispatch the release workflow against that tag:
 
    ```sh
-   gh workflow run release.yml --ref v1.2.3 --repo Vyachean/gnome-shell-bitcoin-markets
+   gh workflow run release.yml --ref v1.2.3 --repo Vyachean/gnome-extension-market-quotes
    ```
 
 5. The workflow validates the tag, runs the shared quality/build workflow and creates a **draft** GitHub release with ZIP and SHA256 checksum. Review the archive and release notes. Mark as prerelease if appropriate and publish manually only when runtime validation is recorded.

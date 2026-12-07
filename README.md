@@ -13,14 +13,14 @@ Market Quotes is an independently maintained successor to the original Bitcoin M
 [Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
 
 ```sh
-extstream add https://github.com/Vyachean/gnome-shell-bitcoin-markets 51
+extstream add https://github.com/Vyachean/gnome-extension-market-quotes 51
 extstream install market-quotes@vyachean.github.io --dry-run
 extstream check
 ```
 
 Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Do not assume registration or installation works before the stable release and actual verification.
 
-Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases):
+Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases):
 
 ```sh
 sha256sum -c market-quotes.shell-extension.zip.sha256
