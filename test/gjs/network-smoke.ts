@@ -169,10 +169,67 @@ async function checkProviderCooldown(): Promise<void> {
   }
 }
 
+async function checkPollCancellation(): Promise<void> {
+  let started: (() => void) | undefined;
+  let freshQuote: (() => void) | undefined;
+  let finishOld: ((value: unknown) => void) | undefined;
+  let oldCancellable: Gio.Cancellable | null | undefined;
+  const values: number[] = [];
+  const errors: Error[] = [];
+  let requests = 0;
+  const subscriber: Subscriber = {
+    onUpdateError: (error) => {
+      errors.push(error);
+    },
+    onUpdatePriceData: (prices) => {
+      const [price] = prices;
+      if (price !== undefined) {
+        values.push(price.value);
+        freshQuote?.();
+      }
+    },
+    onUpdateStart: () => {
+      // No UI is needed in this fixture.
+    },
+    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote: "GEL" },
+  };
+  const loop = new PollLoop(getProvider("coinbase"), (_url, { cancellable }) => {
+    requests += 1;
+    if (requests === 1) {
+      oldCancellable = cancellable;
+      return new Promise<unknown>((resolve) => {
+        finishOld = resolve;
+        started?.();
+      });
+    }
+    return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "200" } } });
+  });
+  try {
+    await new Promise<void>((resolve) => {
+      started = resolve;
+      loop.setSubscribers([subscriber], "test");
+    });
+    loop.destroy();
+    assert(oldCancellable?.is_cancelled() === true, "Disabled loop did not cancel its request");
+    await new Promise<void>((resolve) => {
+      freshQuote = resolve;
+      loop.setSubscribers([subscriber], "test");
+    });
+    finishOld?.({ data: { currency: "BTC", rates: { GEL: "100" } } });
+    await wait(10);
+    assert(values.length === 1 && values[0] === 200, "Cancelled response replaced the new quote");
+    assert(errors.length === 0, "Cancelled request reported an error after restart");
+    assert(requests === 2, "Duplicate poll requests started");
+  } finally {
+    loop.destroy();
+  }
+}
+
 try {
   await checkDeadlines();
   await checkResponses();
   await checkProviderCooldown();
+  await checkPollCancellation();
   console.log("GJS_NETWORK_SMOKE_OK");
 } finally {
   removeAllTimeouts();
