@@ -66,10 +66,7 @@ async function toggle(enabled: boolean): Promise<void> {
     ? Main.extensionManager.enableExtension(UUID)
     : Main.extensionManager.disableExtension(UUID);
   assert(accepted, "Extension manager rejected state change");
-  await until(
-    () => state() === (enabled ? states.active : states.inactive),
-    "extension state",
-  );
+  await until(() => state() === (enabled ? states.active : states.inactive), "extension state");
 }
 
 function config(base: string, quote: string): string {
