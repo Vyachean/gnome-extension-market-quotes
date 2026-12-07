@@ -46,7 +46,7 @@ const currencies = new Map<string, CurrencyInfo>([
   ["ETB", { decimal_digits: 2, symbol_native: "ብር" }],
   ["EUR", { decimal_digits: 2, symbol_native: "€" }],
   ["GBP", { decimal_digits: 2, symbol_native: "£" }],
-  ["GEL", { decimal_digits: 2, symbol_native: "GEL" }],
+  ["GEL", { decimal_digits: 2, symbol_native: "₾" }],
   ["GHS", { decimal_digits: 2, symbol_native: "GHS" }],
   ["GNF", { decimal_digits: 0, symbol_native: "FG" }],
   ["GTQ", { decimal_digits: 2, symbol_native: "Q" }],
@@ -135,5 +135,5 @@ const currencies = new Map<string, CurrencyInfo>([
 ]);
 
 export function getCurrencyInfo(code: string): CurrencyInfo | undefined {
-  return currencies.get(code);
+  return currencies.get(code.toUpperCase());
 }
