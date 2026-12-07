@@ -1,9 +1,9 @@
 {
   "shell-version": ["51"],
-  "uuid": "bitcoin-markets@ottoallmendinger.github.com",
+  "uuid": "bitcoin-markets@vyachean.github.io",
   "name": "Bitcoin Markets",
   "url": "https://github.com/Vyachean/gnome-shell-bitcoin-markets",
-  "description": "Display info on various crypto-currency exchanges.",
-  "settings-schema": "org.gnome.shell.extensions.bitcoin-markets",
-  "gettext-domain": "gnome-shell-bitcoin-markets"
+  "description": "Independent Bitcoin Markets fork for cryptocurrency and fiat currency quotes.",
+  "settings-schema": "org.gnome.shell.extensions.bitcoin-markets-vyachean",
+  "gettext-domain": "gnome-shell-bitcoin-markets-vyachean"
 }

@@ -78,7 +78,7 @@ export class IndicatorCollection {
         let view: MarketIndicator | undefined;
         try {
           view = new MarketIndicator(this.ext, options);
-          Main.panel.addToStatusArea(`bitcoin-market-indicator-${index}`, view.button);
+          Main.panel.addToStatusArea(`vyachean-bitcoin-markets-indicator-${index}`, view.button);
           this.indicators.push(view);
         } catch (error: unknown) {
           view?.destroy();

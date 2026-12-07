@@ -10,18 +10,44 @@ GNOME Shell 51. The following 18 public adapters passed live API probes: Binance
 
 ## Installation and updates
 
-Releases are distributed as ordinary GNOME extension ZIP archives with SHA-256 checksums through [GitHub Releases](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases). No project-specific installer or updater is provided.
+This project is an independently maintained fork of the original Bitcoin Markets extension. Its UUID is `bitcoin-markets@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
 
-[Extstream](https://github.com/Vyachean/extstream) is the recommended external updater for independently distributed extensions. **Current compatibility limitation:** Bitcoin Markets retains the upstream UUID `bitcoin-markets@ottoallmendinger.github.com`, which is listed in the [official GNOME extension catalog](https://extensions.gnome.org/extension/648/bitcoin-markets/). Extstream explicitly refuses catalog-listed UUIDs. Do not bypass this check or assume that Extstream can install this fork. Support requires a separately reviewed resolution of this identity conflict.
+[Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
 
-Until then, download the intended release ZIP and checksum, and install manually as the desktop user:
+```sh
+extstream add https://github.com/Vyachean/gnome-shell-bitcoin-markets 51
+extstream install bitcoin-markets@vyachean.github.io --dry-run
+extstream check
+```
+
+Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Do not assume registration or installation works before the stable release and actual verification.
+
+Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases):
 
 ```sh
 sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
 gnome-extensions install --force gnome-shell-bitcoin-markets.zip
 ```
 
-Log out and back in to load the extension, and enable it if necessary. Use the same procedure with a previous compatible release to roll back. Back up your settings before upgrading. The checksum detects corruption, not publisher authenticity.
+Log out and back in to load the extension, and enable it if necessary. The checksum detects corruption, not publisher authenticity.
+
+### Migrating from the original extension
+
+The fork has a separate settings path. There is no automatic migration or overwrite of existing settings. If you want to transfer the original configuration, disable the original extension, back up both settings paths and explicitly load the old configuration into the new path before enabling the fork. Run these commands as your desktop user, with the new extension disabled:
+
+```sh
+gnome-extensions disable bitcoin-markets@ottoallmendinger.github.com
+dconf dump /org/gnome/shell/extensions/bitcoin-markets/ > bitcoin-markets-original.ini
+dconf dump /org/gnome/shell/extensions/bitcoin-markets-vyachean/ > bitcoin-markets-fork-backup.ini
+```
+
+Inspect both backups. If the original file contains the desired settings and you intend to replace matching settings in the fork, run:
+
+```sh
+dconf load /org/gnome/shell/extensions/bitcoin-markets-vyachean/ < bitcoin-markets-original.ini
+```
+
+This copies saved indicator data without modifying the original path. Unsupported providers and malformed indicators remain available for explicit repair in preferences. The original extension can remain installed but should be disabled to avoid duplicate panel indicators.
 
 ## Format options
 

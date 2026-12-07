@@ -115,7 +115,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
 
 async function main(): Promise<void> {
   Adw.init();
-  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets" });
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets-vyachean" });
   const initial = JSON.stringify({ api: "coinbase", base: "BTC", format: "{q} {v}", quote: "USD" });
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);

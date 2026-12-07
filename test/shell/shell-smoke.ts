@@ -4,8 +4,8 @@ import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 
-const UUID = "bitcoin-markets@ottoallmendinger.github.com";
-const PREFIX = "bitcoin-market-indicator-";
+const UUID = "bitcoin-markets@vyachean.github.io";
+const PREFIX = "vyachean-bitcoin-markets-indicator-";
 export const METRICS = {};
 
 // GNOME 51 renamed these states; the GIR package still exposes the old enum names.
@@ -111,7 +111,7 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
 
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
-  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets" });
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets-vyachean" });
   const original = settings.get_strv("indicators");
   const firstRun = settings.get_boolean("first-run");
   const valid: [string, string] = [config("BTC", "GEL"), config("ETH", "USD")];

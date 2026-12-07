@@ -13,7 +13,7 @@ for po in res/locale/*/*.po; do
   lang=$(basename "$(dirname "$po")")
   dir="$stage/locale/$lang/LC_MESSAGES"
   mkdir -p "$dir"
-  msgfmt --check "$po" -o "$dir/gnome-shell-bitcoin-markets.mo"
+  msgfmt --check "$po" -o "$dir/gnome-shell-bitcoin-markets-vyachean.mo"
 done
 python3 scripts/tools/package.py "$stage" dist/gnome-shell-bitcoin-markets.zip
 python3 scripts/tools/check_archive.py dist/gnome-shell-bitcoin-markets.zip

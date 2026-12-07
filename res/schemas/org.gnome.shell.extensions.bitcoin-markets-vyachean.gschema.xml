@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="gnome-shell-extensions">
+<schemalist gettext-domain="gnome-shell-bitcoin-markets-vyachean">
 	<schema
-		id="org.gnome.shell.extensions.bitcoin-markets"
-		path="/org/gnome/shell/extensions/bitcoin-markets/">
+		id="org.gnome.shell.extensions.bitcoin-markets-vyachean"
+		path="/org/gnome/shell/extensions/bitcoin-markets-vyachean/">
 
 		<key name="indicators" type="as">
 			<default>[]</default>

@@ -1,7 +1,7 @@
 # Release process
 
 1. Merge reviewed changes to master only after required CI checks pass. Confirm both required checks, including the real headless GNOME Shell 51 integration test and GTK preferences localization. Review scheduled live API results separately.
-2. Update version metadata if needed in a reviewed PR. Keep the existing extension UUID and settings schema; GNOME metadata `version`, if present, is an integer.
+2. Update version metadata if needed in a reviewed PR. Keep the independent fork UUID `bitcoin-markets@vyachean.github.io` and settings schema `org.gnome.shell.extensions.bitcoin-markets-vyachean`; GNOME metadata `version`, if present, is an integer.
 3. Create a new SemVer tag on the verified master commit, e.g. `v1.2.3`.
 4. Dispatch the release workflow against that tag:
 
@@ -15,4 +15,4 @@ There is no automatic AUR or GNOME Extensions publication and no workflow direct
 
 ## Installation and rollback
 
-Publish a standard extension ZIP with a stable asset filename and GitHub asset SHA-256 digest, following [Extstream's publishing guide](https://github.com/Vyachean/extstream/blob/main/docs/extension-publishing.md). No separate installer is maintained. Extstream cannot manage the current upstream catalog-listed UUID; retain it until a separate identity decision is reviewed. Until that conflict is resolved, users can install a verified release ZIP with `gnome-extensions install --force` and roll back using an earlier compatible archive. Log out and back in after changing the installation.
+Publish a standard extension ZIP with a stable asset filename and GitHub asset SHA-256 digest, following [Extstream's publishing guide](https://github.com/Vyachean/extstream/blob/main/docs/extension-publishing.md). No separate installer is maintained. Use consistent numeric stable tags and verify the published asset digest, archive eligibility, and registration with Extstream. The independent fork has its own UUID and GSettings path; refer to the README for explicit migration from the upstream extension. Manual verified ZIP installation remains available.

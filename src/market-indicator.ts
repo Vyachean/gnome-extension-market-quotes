@@ -50,11 +50,11 @@ export class MarketIndicator implements Subscriber {
     try {
       const layout = new St.BoxLayout();
       this.indicatorView = new St.Label({
-        style_class: "indicator",
+        style_class: "vyachean-bitcoin-markets-indicator",
         y_align: Clutter.ActorAlign.CENTER,
       });
       this.statusView = new St.Label({
-        style_class: "status",
+        style_class: "vyachean-bitcoin-markets-status",
         y_align: Clutter.ActorAlign.CENTER,
       });
       layout.add_child(this.statusView);
