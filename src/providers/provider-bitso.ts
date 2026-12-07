@@ -8,9 +8,11 @@ export const provider = BaseProvider.defineProvider({
 
   apiName: "Bitso",
 
-  getLast: (data: unknown): unknown => BaseProvider.field(BaseProvider.field(data, "payload"), "last"),
+  getLast: (data: unknown): unknown =>
+    BaseProvider.field(BaseProvider.field(data, "payload"), "last"),
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase(),
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase(),
 
   /* Quote https://bitso.com/api_info#rate-limits
    *

@@ -16,7 +16,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "price");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.binance.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.binance.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: ProviderIntervals.CAUTIOUS,
 });

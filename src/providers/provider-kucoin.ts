@@ -17,7 +17,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(BaseProvider.field(data, "data"), "price");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://openapi-v2.kucoin.com/api/v1/market/orderbook/level1?symbol=${`${base}-${quote}`.toUpperCase()}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://openapi-v2.kucoin.com/api/v1/market/orderbook/level1?symbol=${`${base}-${quote}`.toUpperCase()}`,
 
   interval: 15,
 });

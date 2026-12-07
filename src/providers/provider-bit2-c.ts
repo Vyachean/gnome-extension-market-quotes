@@ -15,7 +15,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "ll");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`,
 
   interval: 10,
 });

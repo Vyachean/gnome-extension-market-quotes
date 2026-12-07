@@ -19,7 +19,8 @@ export const provider = BaseProvider.defineProvider({
     return rates[quote];
   },
 
-  getUrl: ({ base }: BaseProvider.Ticker): string => `https://api.coinbase.com/v2/exchange-rates?currency=${base.toUpperCase()}`,
+  getUrl: ({ base }: BaseProvider.Ticker): string =>
+    `https://api.coinbase.com/v2/exchange-rates?currency=${base.toUpperCase()}`,
 
   interval: 60,
 });

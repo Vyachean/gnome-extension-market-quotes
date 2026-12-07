@@ -18,7 +18,8 @@ export const provider = BaseProvider.defineProvider({
     return record["lastPrice"];
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.btcmarkets.net/market/${base}/${quote}/tick`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.btcmarkets.net/market/${base}/${quote}/tick`,
 
   interval: 10,
 });

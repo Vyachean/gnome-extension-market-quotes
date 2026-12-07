@@ -16,7 +16,8 @@ export const provider = BaseProvider.defineProvider({
     return record[ticker.quote];
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`,
 
   interval: ProviderIntervals.CAUTIOUS,
 });

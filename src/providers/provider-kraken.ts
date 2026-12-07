@@ -24,7 +24,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.list(BaseProvider.field(result[pair], "c"))[0];
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.kraken.com/0/public/Ticker?pair=${BaseProvider.formatSymbol(base, quote)}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.kraken.com/0/public/Ticker?pair=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: ProviderIntervals.STANDARD,
 });

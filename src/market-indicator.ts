@@ -159,7 +159,12 @@ export class MarketIndicator implements Subscriber {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
     if (error !== undefined) {
-      const message = error instanceof HTTPError ? error.format("\n\n") : error instanceof Error ? error.message : this.extension.gettext("Unknown error");
+      const message =
+        error instanceof HTTPError
+          ? error.format("\n\n")
+          : error instanceof Error
+            ? error.message
+            : this.extension.gettext("Unknown error");
       text += `\n\n${message.slice(0, MAX_ERROR_LENGTH)}`;
     }
     this.popupStatus.label.clutter_text.set_text(text);

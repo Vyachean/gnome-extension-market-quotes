@@ -16,7 +16,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "last");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://cex.io/api/ticker/${base}/${quote}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://cex.io/api/ticker/${base}/${quote}`,
 
   interval: 10,
 });

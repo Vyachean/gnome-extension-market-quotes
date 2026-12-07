@@ -14,7 +14,8 @@ export const provider = BaseProvider.defineProvider({
     )[0];
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://www.buda.com/api/v2/markets/${base}-${quote}/ticker`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://www.buda.com/api/v2/markets/${base}-${quote}/ticker`,
 
   interval: 60,
 });

@@ -15,7 +15,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(rows[0], "last");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${base}_${quote}`,
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${base}_${quote}`,
 
   interval: 60,
 });

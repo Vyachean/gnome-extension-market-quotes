@@ -21,7 +21,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(row, "last");
   },
 
-  getUrl: ({ base }: BaseProvider.Ticker): string => `https://api.coingecko.com/api/v3/coins/${base}/tickers`.toLowerCase(),
+  getUrl: ({ base }: BaseProvider.Ticker): string =>
+    `https://api.coingecko.com/api/v3/coins/${base}/tickers`.toLowerCase(),
 
   // ```
   //   7 Dec 2018= Due to the overwhelming requests we are receiving, we are
