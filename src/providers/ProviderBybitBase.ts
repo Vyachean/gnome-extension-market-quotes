@@ -24,8 +24,19 @@ export abstract class BybitApi extends BaseProvider.Api {
     return `https://api.bybit.com/v5/market/tickers?category=${category}&symbol=${symbol}`;
   }
 
-  getLast(data: unknown): unknown {
-    const message = BaseProvider.field(data,"retMsg"); if (message !== "OK") BaseProvider.throwApiError(message); return BaseProvider.field(BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"result"),"list"))[0],"lastPrice");
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    if (BaseProvider.field(data, "retCode") !== 0) {
+      BaseProvider.throwApiError(BaseProvider.field(data, "retMsg"));
+    }
+    const result = BaseProvider.field(data, "result");
+    if (BaseProvider.field(result, "category") !== this.getCategory()) {
+      throw new Error("unexpected ticker category");
+    }
+    const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
+    const rows = BaseProvider.list(BaseProvider.field(result, "list"));
+    const matching = rows.filter((row) => BaseProvider.field(row, "symbol") === symbol);
+    if (matching.length !== 1) throw new Error("unexpected ticker symbol");
+    return BaseProvider.field(matching[0], "lastPrice");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

@@ -1,4 +1,5 @@
 import { Defaults } from "./defaults.js";
+import { formatTemplate } from "./format/template.js";
 import { getProvider } from "./providers/index.js";
 import { field, parseSettingsJson, validateFormat, validateSymbol } from "./validation.js";
 
@@ -28,5 +29,6 @@ export function parseIndicator(raw: string): IndicatorOptions {
   const legacyShowBase = read("show_base_currency", false);
   if (typeof legacyShowBase !== "boolean") throw new Error("invalid legacy base display setting");
   const format = validateFormat(read("format", legacyShowBase ? "{b}/{q} {v}" : Defaults.format));
+  formatTemplate(format, {}, (value) => value);
   return { api, base, quote, show_change: showChange, attribute, format };
 }

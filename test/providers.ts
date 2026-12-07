@@ -180,7 +180,7 @@ describe("untrusted provider payloads", () => {
     const provider = getProvider("binance");
     const ticker = { base: "BTC", quote: "USDT" };
     for (const price of [null, undefined, false, "", " ", "NaN", Infinity, 0, -1, {}, []]) {
-      assert.throws(() => provider.parseData({ price }, ticker), /invalid price/);
+      assert.throws(() => provider.parseData({ symbol: "BTCUSDT", price }, ticker), /invalid price/);
     }
   });
   it("rejects inherited provider names", () => {

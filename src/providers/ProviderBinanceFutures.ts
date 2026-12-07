@@ -17,7 +17,11 @@ export class Api extends BaseProvider.Api {
     return `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
   }
 
-  getLast(data: unknown): unknown {
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
+    if (BaseProvider.field(data, "symbol") !== symbol) {
+      throw new Error("unexpected ticker symbol");
+    }
     return BaseProvider.field(data, "price");
   }
 

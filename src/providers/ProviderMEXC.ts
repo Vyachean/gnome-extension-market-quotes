@@ -9,11 +9,15 @@ export class Api extends BaseProvider.Api {
 
   getUrl({ base, quote }: BaseProvider.Ticker): string {
     // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
-    return `https://api.mexc.com/api/v3/ticker/price?symbol=${base}${quote}`;
+    return `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
   }
 
-  getLast(data: unknown): unknown {
-    return BaseProvider.field(data,"price");
+  getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
+    const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
+    if (BaseProvider.field(data, "symbol") !== symbol) {
+      throw new Error("unexpected ticker symbol");
+    }
+    return BaseProvider.field(data, "price");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {
