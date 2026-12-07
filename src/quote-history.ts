@@ -35,7 +35,7 @@ export class QuoteHistory {
     for (const subscriber of target.subscribers) {
       if (prices.length > 0) {
         notify(subscriber, () => {
-          subscriber.onUpdatePriceData(prices.slice());
+          subscriber.onUpdatePriceData([...prices]);
         });
       }
       if (error !== undefined) {

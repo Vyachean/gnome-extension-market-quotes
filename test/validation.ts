@@ -50,7 +50,10 @@ await describe("external data boundaries", async () => {
     };
     assert.equal(bybit.parseData(response, ticker), 12.5);
     assert.throws(() =>
-      bybit.parseData({ result: { category: "linear", list: response.result.list }, retCode: response.retCode }, ticker),
+      bybit.parseData(
+        { result: { category: "linear", list: response.result.list }, retCode: response.retCode },
+        ticker,
+      ),
     );
     assert.throws(() => bybit.parseData({ result: response.result, retCode: 10_001 }, ticker));
   });

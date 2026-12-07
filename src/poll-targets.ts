@@ -15,7 +15,10 @@ export function notify(subscriber: Subscriber, callback: () => void): void {
   }
 }
 
-export function collectTargets(provider: BaseProvider.Api, subscribers: readonly Subscriber[]): Target[] {
+export function collectTargets(
+  provider: BaseProvider.Api,
+  subscribers: readonly Subscriber[],
+): Target[] {
   const targets = new Map<string, Target>();
   for (const subscriber of subscribers) {
     const { options } = subscriber;
@@ -49,7 +52,10 @@ export function sameTargets(left: readonly Target[], right: readonly Target[]): 
   return left.every((target) => keys.has(JSON.stringify([target.key, target.url])));
 }
 
-export function nextUrl(targets: readonly Target[], attempts: ReadonlyMap<string, number>): string | undefined {
+export function nextUrl(
+  targets: readonly Target[],
+  attempts: ReadonlyMap<string, number>,
+): string | undefined {
   let selected: string | undefined;
   let oldest = Number.POSITIVE_INFINITY;
   for (const { url } of targets) {

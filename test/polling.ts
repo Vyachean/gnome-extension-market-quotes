@@ -7,14 +7,18 @@ import type { PriceData, Subscriber } from "../src/poll-types.js";
 
 function subscriber(quote: string, values: number[], errors: Error[]): Subscriber {
   return {
-    onUpdateError: (error) => { errors.push(error); },
+    onUpdateError: (error) => {
+      errors.push(error);
+    },
     onUpdatePriceData: (prices: PriceData[]) => {
       const [price] = prices;
       if (price !== undefined) {
         values.push(price.value);
       }
     },
-    onUpdateStart: () => {},
+    onUpdateStart: () => {
+      // No UI in this fixture.
+    },
     options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote },
   };
 }
@@ -43,8 +47,14 @@ await describe("poll targets", async () => {
     const [target] = collectTargets(provider, [subscriber("GEL", values, errors)]);
     assert.ok(target);
     const history = new QuoteHistory();
-    assert.equal(history.receive(provider, target, { data: { rates: { GEL: "100" } } }, new Date(0)), true);
-    assert.equal(history.receive(provider, target, { data: { rates: { GEL: "NaN" } } }, new Date(1)), false);
+    assert.equal(
+      history.receive(provider, target, { data: { rates: { GEL: "100" } } }, new Date(0)),
+      true,
+    );
+    assert.equal(
+      history.receive(provider, target, { data: { rates: { GEL: "NaN" } } }, new Date(1)),
+      false,
+    );
     assert.deepEqual(values, [100]);
     assert.equal(errors.length, 1);
     history.replay(target);

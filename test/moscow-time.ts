@@ -17,7 +17,7 @@ await describe("moscowTime", async () => {
   });
 
   await it("handles undefined value", () => {
-    assert.strictEqual(getMoscowTime(undefined), "--:--");
+    assert.strictEqual(getMoscowTime(), "--:--");
   });
 
   await it("handles edge cases", () => {

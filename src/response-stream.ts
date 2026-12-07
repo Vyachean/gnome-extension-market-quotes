@@ -18,7 +18,10 @@ function readChunk(stream: Gio.InputStream, cancellable: Gio.Cancellable): Promi
 }
 
 /** Read sequentially: a Gio.InputStream permits only one pending read. */
-export async function readJson(stream: Gio.InputStream, cancellable: Gio.Cancellable): Promise<unknown> {
+export async function readJson(
+  stream: Gio.InputStream,
+  cancellable: Gio.Cancellable,
+): Promise<unknown> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {

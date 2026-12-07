@@ -6,31 +6,31 @@ import { throwNoData, throwApiError, formatSymbol } from "../src/providers/base-
 
 // Mock response data for different provider types
 const mockResponses = {
-binance: { price: "56379.30000000", symbol: "BTCUSDT" },
-bitfinex: [null, null, null, null, null, null, 56_438.1],
-bitpay: [
-  { code: "BTC", rate: 1 },
-  { code: "USD", rate: 56_451.73 },
-],
-coinGecko: {
-  tickers: [{ last: 56_438.1, target: "USD" }],
-},
-coinbase: {
-  data: {
-    rates: {
-      EUR: "47743.72",
-      USD: "56451.73",
+  binance: { price: "56379.30000000", symbol: "BTCUSDT" },
+  bitfinex: [null, null, null, null, null, null, 56_438.1],
+  bitpay: [
+    { code: "BTC", rate: 1 },
+    { code: "USD", rate: 56_451.73 },
+  ],
+  coinGecko: {
+    tickers: [{ last: 56_438.1, target: "USD" }],
+  },
+  coinbase: {
+    data: {
+      rates: {
+        EUR: "47743.72",
+        USD: "56451.73",
+      },
     },
   },
-},
-kraken: {
-  error: [],
-  result: {
-    XXBTZUSD: {
-      c: ["56438.10000", "0.00001000"],
+  kraken: {
+    error: [],
+    result: {
+      XXBTZUSD: {
+        c: ["56438.10000", "0.00001000"],
+      },
     },
   },
-},
 };
 
 await describe("getLast method parsing", async () => {
@@ -135,7 +135,7 @@ await describe("BaseProvider helpers", async () => {
   });
 
   await it('throwApiError should throw "unknown error" when undefined', () => {
-    assert.throws(() => throwApiError(undefined), /unknown error/u);
+    assert.throws(() => throwApiError(), /unknown error/u);
   });
 
   await it("formatSymbol should concatenate and uppercase", () => {
@@ -173,42 +173,42 @@ await describe("provider metadata", async () => {
 });
 
 await describe("untrusted provider payloads", async () => {
-await it("rejects non-finite, non-positive and non-numeric prices", () => {
-  const provider = getProvider("binance");
-  const ticker = { base: "BTC", quote: "USDT" };
-  for (const price of [null, undefined, false, "", " ", "NaN", Infinity, 0, -1, {}, []]) {
-    assert.throws(
-      () => provider.parseData({ price, symbol: "BTCUSDT" }, ticker),
-      /invalid price/u,
-    );
-  }
-});
-await it("rejects inherited provider names", () => {
-  assert.throws(() => getProvider("constructor"), /unknown api/u);
-});
-await it("rejects malformed price objects", () => {
-  const provider = getProvider("binance");
-  const ticker = { base: "BTC", quote: "USDT" };
-  for (const payload of [null, [], 7, "invalid"]) {
-    assert.throws(() => provider.parseData(payload, ticker), /invalid response/u);
-  }
-});
+  await it("rejects non-finite, non-positive and non-numeric prices", () => {
+    const provider = getProvider("binance");
+    const ticker = { base: "BTC", quote: "USDT" };
+    for (const price of [null, undefined, false, "", " ", "NaN", Infinity, 0, -1, {}, []]) {
+      assert.throws(
+        () => provider.parseData({ price, symbol: "BTCUSDT" }, ticker),
+        /invalid price/u,
+      );
+    }
+  });
+  await it("rejects inherited provider names", () => {
+    assert.throws(() => getProvider("constructor"), /unknown api/u);
+  });
+  await it("rejects malformed price objects", () => {
+    const provider = getProvider("binance");
+    const ticker = { base: "BTC", quote: "USDT" };
+    for (const payload of [null, [], 7, "invalid"]) {
+      assert.throws(() => provider.parseData(payload, ticker), /invalid response/u);
+    }
+  });
 });
 
 await describe("provider trust boundary", async () => {
-await it("validates identifiers before constructing any provider URL", () => {
-  for (const provider of Object.values(Providers)) {
-    assert.throws(
-      () => provider.getUrl({ base: "../BTC", quote: "USD" }),
-      /invalid currency symbol/u,
-    );
-    assert.throws(
-      () => provider.getUrl({ base: "BTC", quote: "USD&other=1" }),
-      /invalid currency symbol/u,
-    );
-  }
-});
-await it("preserves the legacy Huobi alias", () => {
-  assert.strictEqual(getProvider("huobi"), getProvider("htx"));
-});
+  await it("validates identifiers before constructing any provider URL", () => {
+    for (const provider of Object.values(Providers)) {
+      assert.throws(
+        () => provider.getUrl({ base: "../BTC", quote: "USD" }),
+        /invalid currency symbol/u,
+      );
+      assert.throws(
+        () => provider.getUrl({ base: "BTC", quote: "USD&other=1" }),
+        /invalid currency symbol/u,
+      );
+    }
+  });
+  await it("preserves the legacy Huobi alias", () => {
+    assert.strictEqual(getProvider("huobi"), getProvider("htx"));
+  });
 });

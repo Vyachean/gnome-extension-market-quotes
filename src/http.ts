@@ -21,10 +21,12 @@ const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
 let session: Soup.Session | null = null;
 
 export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): string {
-  const version = typeof metadata === "object" && metadata !== null && "version" in metadata
-    ? metadata.version
-    : undefined;
-  const release = typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
+  const version =
+    typeof metadata === "object" && metadata !== null && "version" in metadata
+      ? metadata.version
+      : undefined;
+  const release =
+    typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
   return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 
@@ -38,10 +40,20 @@ export function destroy(): void {
 function requestMessage(url: string): Soup.Message {
   const uri = GLib.Uri.parse(url, GLib.UriFlags.NONE);
   const host = uri.get_host();
-  if (uri.get_scheme() !== "https" || uri.get_userinfo() !== null || host === null || host.length === 0) {
+  if (
+    uri.get_scheme() !== "https" ||
+    uri.get_userinfo() !== null ||
+    host === null ||
+    host.length === 0
+  ) {
     throw new Error("Invalid HTTPS endpoint");
   }
-  if (rateLimiter.rateLimit(host.toLowerCase(), GLib.get_monotonic_time() / MICROSECONDS_PER_MILLISECOND)) {
+  if (
+    rateLimiter.rateLimit(
+      host.toLowerCase(),
+      GLib.get_monotonic_time() / MICROSECONDS_PER_MILLISECOND,
+    )
+  ) {
     throw new Error("Local request rate limit exceeded");
   }
   const message = Soup.Message.new("GET", url);
@@ -50,7 +62,11 @@ function requestMessage(url: string): Soup.Message {
   return message;
 }
 
-function openStream(active: Soup.Session, message: Soup.Message, cancellable: Gio.Cancellable): Promise<Gio.InputStream> {
+function openStream(
+  active: Soup.Session,
+  message: Soup.Message,
+  cancellable: Gio.Cancellable,
+): Promise<Gio.InputStream> {
   return new Promise((resolve, reject) => {
     active.send_async(message, GLib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
       try {
@@ -67,14 +83,17 @@ interface RequestOptions {
   readonly cancellable: Gio.Cancellable | null;
 }
 
-export async function getJSON(url: string, { userAgent, cancellable }: RequestOptions): Promise<unknown> {
+export async function getJSON(
+  url: string,
+  { userAgent, cancellable }: RequestOptions,
+): Promise<unknown> {
   const message = requestMessage(url);
   session ??= new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent });
   const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
   let stream: Gio.InputStream | undefined;
   try {
     stream = await openStream(session, message, deadline.cancellable);
-    const status = Number(message.status_code);
+    const status = message.status_code;
     if (status !== STATUS_OK) {
       throw new HTTPError("Unexpected HTTP status", status);
     }
@@ -84,7 +103,7 @@ export async function getJSON(url: string, { userAgent, cancellable }: RequestOp
     return await readJson(stream, deadline.cancellable);
   } catch (error: unknown) {
     if (deadline.expired()) {
-      throw new Error("Network request timed out");
+      throw new Error("Network request timed out", { cause: error });
     }
     throw toError(error);
   } finally {

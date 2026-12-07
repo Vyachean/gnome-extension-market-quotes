@@ -61,9 +61,9 @@ export class MarketIndicator implements Subscriber {
       layout.add_child(this.indicatorView);
       this.button.add_child(layout);
 
-      const menu = this.button.menu;
+      const { menu } = this.button;
       if (!(menu instanceof PopupMenu.PopupMenu)) {
-        throw new Error("Panel indicator menu is unavailable");
+        throw new TypeError("Panel indicator menu is unavailable");
       }
       this.popupStatus = new PopupMenu.PopupMenuItem("", {
         activate: false,
@@ -77,9 +77,11 @@ export class MarketIndicator implements Subscriber {
 
       const settings = new PopupMenu.PopupMenuItem(extension.gettext("Settings"));
       settings.connect("activate", () => {
-        void Promise.resolve(extension.openPreferences()).catch((error: unknown) => {
+        try {
+          extension.openPreferences();
+        } catch (error: unknown) {
           extension.getLogger().warn("Failed to open preferences", error);
-        });
+        }
       });
       menu.addMenuItem(settings);
       this.clearValue();
@@ -157,7 +159,7 @@ export class MarketIndicator implements Subscriber {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
     if (error !== undefined) {
-      const message = error instanceof HTTPError ? error.format("\n\n") : String(error);
+      const message = error instanceof HTTPError ? error.format("\n\n") : error instanceof Error ? error.message : this.extension.gettext("Unknown error");
       text += `\n\n${message.slice(0, MAX_ERROR_LENGTH)}`;
     }
     this.popupStatus.label.clutter_text.set_text(text);

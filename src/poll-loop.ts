@@ -1,7 +1,12 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import * as HTTP from "./http.js";
-import { CircuitBreaker, createContextualError, ERROR_MESSAGES, toError } from "./api-service-utils.js";
+import {
+  CircuitBreaker,
+  createContextualError,
+  ERROR_MESSAGES,
+  toError,
+} from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
 import type { Subscriber, Target } from "./poll-types.js";
@@ -95,7 +100,8 @@ export class PollLoop {
     if (this.cancellable !== cancellable || this.targets.length === 0) {
       return;
     }
-    const interval = Math.max(MINIMUM_INTERVAL_SECONDS, this.provider.interval) * MILLISECONDS_PER_SECOND;
+    const interval =
+      Math.max(MINIMUM_INTERVAL_SECONDS, this.provider.interval) * MILLISECONDS_PER_SECOND;
     const delay = Math.ceil(Math.max(interval, this.blockedUntil - monotonicTime()));
     this.source = timeoutAdd(delay, () => {
       this.start(cancellable);

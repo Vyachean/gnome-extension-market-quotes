@@ -11,7 +11,7 @@ export function throwNoData(field: string, value: string): never {
 }
 
 // Helper to extract error message from various response formats
-export function throwApiError(errorValue: unknown): never {
+export function throwApiError(errorValue?: unknown): never {
   throw new Error(
     typeof errorValue === "string" && errorValue.length > 0 ? errorValue : "unknown error",
   );

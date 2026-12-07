@@ -37,14 +37,30 @@ interface FormatOptions {
 function resolveValue(key: string, value: number | undefined, options: FormatOptions): string {
   const { base, quote } = options;
   switch (key) {
-    case "b": return base;
-    case "bs": return getCurrencyInfo(base)?.symbol_native ?? base;
-    case "btc": return "₿";
-    case "moscow": return getMoscowTime(value);
-    case "q": return quote;
-    case "qs": return getCurrencyInfo(quote)?.symbol_native ?? quote;
-    case "raw": return value === undefined ? "undefined" : String(value);
-    default: break;
+    case "b": {
+      return base;
+    }
+    case "bs": {
+      return getCurrencyInfo(base)?.symbol_native ?? base;
+    }
+    case "btc": {
+      return "₿";
+    }
+    case "moscow": {
+      return getMoscowTime(value);
+    }
+    case "q": {
+      return quote;
+    }
+    case "qs": {
+      return getCurrencyInfo(quote)?.symbol_native ?? quote;
+    }
+    case "raw": {
+      return value === undefined ? "undefined" : String(value);
+    }
+    default: {
+      break;
+    }
   }
   const match = /^(?<prefix>m|k|sat)?v(?<digits>[0-8])?$/u.exec(key);
   if (match?.groups === undefined) {
@@ -55,24 +71,29 @@ function resolveValue(key: string, value: number | undefined, options: FormatOpt
     return "";
   }
   const specified = match.groups["digits"];
-  const digits = specified === undefined
-    ? getCurrencyInfo(quote)?.decimal_digits ?? DEFAULT_DIGITS
-    : Number(specified);
+  const digits =
+    specified === undefined
+      ? (getCurrencyInfo(quote)?.decimal_digits ?? DEFAULT_DIGITS)
+      : Number(specified);
   return formatValue(value, factor, Math.min(MAX_DIGITS, digits));
 }
 
 /** Compute only placeholders actually used by the current indicator. */
 export function format(value: number | undefined, options: FormatOptions): string {
   const cache = new Map<string, string>();
-  return renderTemplate(options.format, (key) => {
-    const cached = cache.get(key);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const formatted = resolveValue(key, value, options);
-    cache.set(key, formatted);
-    return formatted;
-  }, toSegmentStr);
+  return renderTemplate(
+    options.format,
+    (key) => {
+      const cached = cache.get(key);
+      if (cached !== undefined) {
+        return cached;
+      }
+      const formatted = resolveValue(key, value, options);
+      cache.set(key, formatted);
+      return formatted;
+    },
+    toSegmentStr,
+  );
 }
 
 type GettextFunc = (v: string) => string;
@@ -87,7 +108,10 @@ export function tooltipText(_: GettextFunc): string {
     ["v", _("formatted value with defaults")],
     ["mv", _("formatted value with defaults, divided by ") + THOUSAND.toLocaleString()],
     ["kv", _("formatted value with defaults, multiplied by ") + THOUSAND.toLocaleString()],
-    ["satv", _("formatted value with defaults, multiplied by ") + SATOSHIS_PER_BITCOIN.toLocaleString()],
+    [
+      "satv",
+      _("formatted value with defaults, multiplied by ") + SATOSHIS_PER_BITCOIN.toLocaleString(),
+    ],
     ["(m|k|sat)v0", _("formatted value with 0 decimals")],
     ["(m|k|sat)v1", _("formatted value with 1 decimal")],
     ["(m|k|sat)v2", _("formatted value with 2 decimals")],

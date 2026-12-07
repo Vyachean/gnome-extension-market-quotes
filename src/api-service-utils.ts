@@ -27,7 +27,9 @@ export const ERROR_MESSAGES = {
 export type ContextualError = Error & { originalError: Error };
 
 export function toError(input: unknown): Error {
-  return input instanceof Error ? input : new Error(typeof input === "string" ? input : "Unknown error");
+  return input instanceof Error
+    ? input
+    : new Error(typeof input === "string" ? input : "Unknown error");
 }
 
 export function createContextualError(

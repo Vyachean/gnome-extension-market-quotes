@@ -44,5 +44,9 @@ export function formatTemplate(
   fields: Readonly<Record<string, string | number | undefined>>,
   segment: (value: string) => string,
 ): string {
-  return renderTemplate(template, (key) => Object.hasOwn(fields, key) ? String(fields[key]) : "", segment);
+  return renderTemplate(
+    template,
+    (key) => (Object.hasOwn(fields, key) ? String(fields[key]) : ""),
+    segment,
+  );
 }

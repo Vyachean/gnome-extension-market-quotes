@@ -29,9 +29,9 @@ export function parseIndicator(raw: string): IndicatorOptions {
   }
   const legacyShowBase = read("show_base_currency", false);
   if (typeof legacyShowBase !== "boolean") {
-    throw new Error("invalid legacy base display setting");
+    throw new TypeError("invalid legacy base display setting");
   }
   const format = validateFormat(read("format", legacyShowBase ? "{b}/{q} {v}" : Defaults.format));
-  formatTemplate(format, {}, (value) => value);
+  formatTemplate(format, {}, (text) => text);
   return { api, attribute, base, format, quote, show_change: showChange };
 }

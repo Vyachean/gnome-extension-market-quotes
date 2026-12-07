@@ -23,7 +23,12 @@ await describe("indicator templates", async () => {
   });
   await it("formats repeated placeholders, currency symbols and scaled values", () => {
     const result = format(1000, { base: "BTC", format: "{mv0}/{kv0}/{v0}/{v0}", quote: "USD" });
-    assert.equal(result, [1, 1_000_000, 1000, 1000].map((value) => value.toLocaleString(undefined, { maximumFractionDigits: 0 })).join("/"));
+    assert.equal(
+      result,
+      [1, 1_000_000, 1000, 1000]
+        .map((value) => value.toLocaleString(undefined, { maximumFractionDigits: 0 }))
+        .join("/"),
+    );
     assert.equal(format(10, { base: "BTC", format: "{q}", quote: "GEL" }), "GEL");
   });
   await it("does not display infinite scaled values", () => {

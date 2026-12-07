@@ -15,7 +15,7 @@ export function toSegmentStr(text: string): string {
   return text.replaceAll(/[0-9]/gu, (digit) => getSegmentChar(Number(digit)));
 }
 
-export function getMoscowTime(value: number | undefined): string {
+export function getMoscowTime(value?: number): string {
   if (value === undefined || !Number.isFinite(value) || value <= 0) {
     return "--:--";
   }

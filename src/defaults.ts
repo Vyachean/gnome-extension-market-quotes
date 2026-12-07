@@ -9,8 +9,8 @@ export const Defaults = {
 
 // Common update intervals for providers (in seconds)
 export const ProviderIntervals = {
-  CAUTIOUS: 15, // Some providers use 15 seconds for rate limiting
-  STANDARD: 10, // Most providers use 10 seconds
+  CAUTIOUS: 15,
+  STANDARD: 10,
 } as const;
 
 // Common default trading pairs
