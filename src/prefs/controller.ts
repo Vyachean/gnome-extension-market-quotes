@@ -147,7 +147,10 @@ export class PreferencesController {
         throw new Error("Settings are not writable");
       }
       this.baseline = next;
-      if (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.set_boolean(FIRST_RUN_KEY, false)) {
+      if (
+        this.settings.get_boolean(FIRST_RUN_KEY) &&
+        !this.settings.set_boolean(FIRST_RUN_KEY, false)
+      ) {
         throw new Error("First-run setting is not writable");
       }
       this.drafts = loadDrafts(next);

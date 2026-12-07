@@ -81,7 +81,10 @@ async function checkResponses(): Promise<void> {
   boundary.set(encoder.encode('{"price":1}'));
   assert(field(await read(boundary, cancellable), "price") === 1, "Exact size limit rejected");
   const split = JSON.stringify({ value: "a".repeat(16_373) + "₾" });
-  assert(field(await read(encoder.encode(split), cancellable), "value") === "a".repeat(16_373) + "₾", "UTF-8 spanning chunks corrupted");
+  assert(
+    field(await read(encoder.encode(split), cancellable), "value") === "a".repeat(16_373) + "₾",
+    "UTF-8 spanning chunks corrupted",
+  );
 
   const large = new Uint8Array(MAX_RESPONSE_BYTES + 1);
   large.fill(32);

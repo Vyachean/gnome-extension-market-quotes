@@ -83,9 +83,9 @@ function hasLabel(index: number, prefix: string): boolean {
   if (!(layout instanceof St.BoxLayout)) {
     return false;
   }
-  return layout.get_children().some(
-    (child) => child instanceof St.Label && child.text.startsWith(prefix),
-  );
+  return layout
+    .get_children()
+    .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
 async function checkSettings(
@@ -101,7 +101,10 @@ async function checkSettings(
   await until(() => hasLabel(0, "ETH/USD") && hasLabel(1, "BTC/GEL"), "reordered labels");
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Unnecessary indicator recreation");
   settings.set_strv("indicators", [first, "invalid JSON", second]);
-  await until(() => hasLabel(0, "BTC/GEL") && hasLabel(1, "ETH/USD"), "valid labels after invalid row");
+  await until(
+    () => hasLabel(0, "BTC/GEL") && hasLabel(1, "ETH/USD"),
+    "valid labels after invalid row",
+  );
   assert(
     settings.get_strv("indicators")[1] === "invalid JSON",
     "Malformed settings silently overwritten",
