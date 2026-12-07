@@ -15,7 +15,10 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    const code = BaseProvider.field(data,"code"); if (code !== 200000 && code !== "200000") BaseProvider.throwApiError(BaseProvider.field(data,"msg")); return BaseProvider.field(BaseProvider.field(data,"data"),"price");
+    const code = BaseProvider.field(data, "code");
+    if (code !== 200000 && code !== "200000")
+      BaseProvider.throwApiError(BaseProvider.field(data, "msg"));
+    return BaseProvider.field(BaseProvider.field(data, "data"), "price");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

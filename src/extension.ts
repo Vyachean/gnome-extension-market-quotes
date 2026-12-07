@@ -12,7 +12,12 @@ import * as ApiService from "./ApiService.js";
 import * as Format from "./format/Format.js";
 import * as HTTP from "./HTTP.js";
 
-import { parseIndicator, INDICATORS_KEY, FIRST_RUN_KEY, type IndicatorOptions } from "./settings.js";
+import {
+  parseIndicator,
+  INDICATORS_KEY,
+  FIRST_RUN_KEY,
+  type IndicatorOptions,
+} from "./settings.js";
 import { getProvider } from "./providers/index.js";
 import { removeAllTimeouts } from "./timeouts.js";
 import { Defaults } from "./defaults.js";
@@ -76,7 +81,12 @@ class MarketIndicatorView extends PanelMenu.Button {
 
     const previous = this.options;
     this.options = options;
-    if (previous === undefined || previous.api !== options.api || previous.base !== options.base || previous.quote !== options.quote) {
+    if (
+      previous === undefined ||
+      previous.api !== options.api ||
+      previous.base !== options.base ||
+      previous.quote !== options.quote
+    ) {
       this.onClearValue();
     }
   }
@@ -188,10 +198,12 @@ class MarketIndicatorView extends PanelMenu.Button {
   _updatePopupItemLabel(err?: unknown): void {
     let text = this.providerLabel;
     if (this.lastUpdate !== undefined) {
-      text += "\n" + this.ext.gettext("Last received quote") + ": " + this.lastUpdate.toLocaleString();
+      text +=
+        "\n" + this.ext.gettext("Last received quote") + ": " + this.lastUpdate.toLocaleString();
     }
     if (err !== undefined) {
-      text += "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err)).slice(0, 512);
+      text +=
+        "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err)).slice(0, 512);
     }
     this._popupItemStatus.label.clutter_text.set_text(text);
   }
@@ -227,10 +239,7 @@ class IndicatorCollection {
       }
     };
 
-    this._settingsChangedId = this.settings.connect(
-      "changed::indicators",
-      tryUpdateIndicators,
-    );
+    this._settingsChangedId = this.settings.connect("changed::indicators", tryUpdateIndicators);
 
     tryUpdateIndicators();
   }

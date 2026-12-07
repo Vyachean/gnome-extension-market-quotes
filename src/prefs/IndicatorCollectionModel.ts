@@ -44,8 +44,12 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
 
     this._reloadFromSettings();
 
-    this.connect("row-changed", (_self, _path, iter) => this.withLock(() => this._onRowChanged(iter)));
-    this.connect("row-inserted", (_self, _path, iter) => this.withLock(() => this._onRowInserted(iter)));
+    this.connect("row-changed", (_self, _path, iter) =>
+      this.withLock(() => this._onRowChanged(iter)),
+    );
+    this.connect("row-inserted", (_self, _path, iter) =>
+      this.withLock(() => this._onRowInserted(iter)),
+    );
     this.connect("row-deleted", () => this.withLock(() => this._writeSettings()));
     this.connect("rows-reordered", () => this.withLock(() => this._writeSettings()));
   }
@@ -55,7 +59,11 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
   private withLock(callback: () => void): void {
     if (this.locked) return;
     this.locked = true;
-    try { callback(); } finally { this.locked = false; }
+    try {
+      callback();
+    } finally {
+      this.locked = false;
+    }
   }
 
   getConfig(iter: Gtk.TreeIter) {

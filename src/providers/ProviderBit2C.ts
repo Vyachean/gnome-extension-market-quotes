@@ -12,7 +12,9 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    const error = BaseProvider.field(data, "error"); if (error) BaseProvider.throwApiError(error); return BaseProvider.field(data, "ll");
+    const error = BaseProvider.field(data, "error");
+    if (error) BaseProvider.throwApiError(error);
+    return BaseProvider.field(data, "ll");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

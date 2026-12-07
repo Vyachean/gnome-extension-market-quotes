@@ -10,7 +10,8 @@ export const FIRST_RUN_KEY = "first-run";
 /** Preserve legacy settings on disk; normalize and validate them before use. */
 export function parseIndicator(raw: string): IndicatorOptions {
   const value = parseSettingsJson(raw);
-  const read = (key: string, fallback: unknown): unknown => Object.hasOwn(value, key) ? field(value, key) : fallback;
+  const read = (key: string, fallback: unknown): unknown =>
+    Object.hasOwn(value, key) ? field(value, key) : fallback;
   const api = read("api", Defaults.api);
   if (typeof api !== "string") {
     throw new Error("invalid provider identifier");

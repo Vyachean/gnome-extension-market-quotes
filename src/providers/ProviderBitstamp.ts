@@ -15,6 +15,6 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    return BaseProvider.field(data,"last");
+    return BaseProvider.field(data, "last");
   }
 }

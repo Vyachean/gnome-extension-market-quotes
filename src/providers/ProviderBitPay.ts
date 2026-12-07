@@ -13,7 +13,11 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    const result = BaseProvider.list(data).find((row) => BaseProvider.field(row,"code") === ticker.quote); if (result === undefined) BaseProvider.throwNoData("quote",ticker.quote); return BaseProvider.field(result,"rate");
+    const result = BaseProvider.list(data).find(
+      (row) => BaseProvider.field(row, "code") === ticker.quote,
+    );
+    if (result === undefined) BaseProvider.throwNoData("quote", ticker.quote);
+    return BaseProvider.field(result, "rate");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

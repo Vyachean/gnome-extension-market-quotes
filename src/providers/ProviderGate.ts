@@ -12,7 +12,9 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    const rows = BaseProvider.list(data); if (rows.length !== 1) throw new Error("invalid response"); return BaseProvider.field(rows[0],"last");
+    const rows = BaseProvider.list(data);
+    if (rows.length !== 1) throw new Error("invalid response");
+    return BaseProvider.field(rows[0], "last");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

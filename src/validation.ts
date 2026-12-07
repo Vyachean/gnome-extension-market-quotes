@@ -39,8 +39,13 @@ export function positivePrice(raw: unknown): number {
 }
 
 export function validateSymbol(value: unknown): string {
-  if (typeof value !== "string" || value.length > MAX_SYMBOL_LENGTH ||
-      !SYMBOL.test(value) || value === "." || value === "..") {
+  if (
+    typeof value !== "string" ||
+    value.length > MAX_SYMBOL_LENGTH ||
+    !SYMBOL.test(value) ||
+    value === "." ||
+    value === ".."
+  ) {
     throw new Error("invalid currency symbol");
   }
   return value;

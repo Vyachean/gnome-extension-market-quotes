@@ -171,7 +171,6 @@ class IndicatorConfigView {
 
     return makeConfigRow(this.gettext("Show Change"), switchView);
   }
-
 }
 
 class BitcoinMarketsSettingsWidget extends Gtk.Box {
@@ -327,7 +326,9 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
 const RegisteredBitcoinMarketsSettingsWidget = registerGObjectClass(BitcoinMarketsSettingsWidget);
 
 export default class BitcoinMarketsSettings extends ExtensionPreferences {
-  override async fillPreferencesWindow(window: Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0]): Promise<void> {
+  override async fillPreferencesWindow(
+    window: Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0],
+  ): Promise<void> {
     const page = new Adw.PreferencesPage();
     const gtkWidget = new RegisteredBitcoinMarketsSettingsWidget(this);
 

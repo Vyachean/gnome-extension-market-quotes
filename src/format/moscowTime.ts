@@ -11,7 +11,7 @@ function getSegmentChar(v: number): string {
 export function toSegmentStr(base10Str: string): string {
   return base10Str
     .split("")
-    .map((v) => /^[0-9]$/.test(v) ? getSegmentChar(Number(v)) : v)
+    .map((v) => (/^[0-9]$/.test(v) ? getSegmentChar(Number(v)) : v))
     .join("");
 }
 

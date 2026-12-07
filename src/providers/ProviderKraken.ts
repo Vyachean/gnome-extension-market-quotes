@@ -16,7 +16,12 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    const errors = BaseProvider.field(data,"error"); if (Array.isArray(errors) && errors.length > 0) BaseProvider.throwApiError(errors[0]); const pair = BaseProvider.formatSymbol(ticker.base,ticker.quote); const result = BaseProvider.record(BaseProvider.field(data,"result")); if (!Object.hasOwn(result,pair)) BaseProvider.throwNoData("pair",pair); return BaseProvider.list(BaseProvider.field(result[pair],"c"))[0];
+    const errors = BaseProvider.field(data, "error");
+    if (Array.isArray(errors) && errors.length > 0) BaseProvider.throwApiError(errors[0]);
+    const pair = BaseProvider.formatSymbol(ticker.base, ticker.quote);
+    const result = BaseProvider.record(BaseProvider.field(data, "result"));
+    if (!Object.hasOwn(result, pair)) BaseProvider.throwNoData("pair", pair);
+    return BaseProvider.list(BaseProvider.field(result[pair], "c"))[0];
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

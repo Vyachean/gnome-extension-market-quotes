@@ -20,7 +20,12 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    const quote = ticker.quote.toUpperCase(); const row = BaseProvider.list(BaseProvider.field(data,"tickers")).find((item) => BaseProvider.field(item,"target") === quote); if (row === undefined) throw new Error(`no quote currency ${quote}`); return BaseProvider.field(row,"last");
+    const quote = ticker.quote.toUpperCase();
+    const row = BaseProvider.list(BaseProvider.field(data, "tickers")).find(
+      (item) => BaseProvider.field(item, "target") === quote,
+    );
+    if (row === undefined) throw new Error(`no quote currency ${quote}`);
+    return BaseProvider.field(row, "last");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

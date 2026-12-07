@@ -1,6 +1,13 @@
 // Helper to detect rate limit errors - supports both HTTPError (soupMessage.status_code) and generic errors
 function isErrorTooManyRequests(err: Error): boolean {
-  return ("soupMessage" in err && typeof err.soupMessage === "object" && err.soupMessage !== null && "status_code" in err.soupMessage && err.soupMessage.status_code === 429) || err.message.includes("429");
+  return (
+    ("soupMessage" in err &&
+      typeof err.soupMessage === "object" &&
+      err.soupMessage !== null &&
+      "status_code" in err.soupMessage &&
+      err.soupMessage.status_code === 429) ||
+    err.message.includes("429")
+  );
 }
 
 export const ERROR_MESSAGES = {

@@ -17,6 +17,8 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    return BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"ticker"),"last_price"))[0];
+    return BaseProvider.list(
+      BaseProvider.field(BaseProvider.field(data, "ticker"), "last_price"),
+    )[0];
   }
 }

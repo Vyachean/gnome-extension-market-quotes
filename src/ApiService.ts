@@ -3,7 +3,12 @@ import * as Config from "resource:///org/gnome/shell/misc/config.js";
 import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
 import * as HTTP from "./HTTP.js";
 import { getProvider, Providers, type BaseProvider } from "./providers/index.js";
-import { CircuitBreaker, createContextualError, ERROR_MESSAGES, toError } from "./ApiServiceUtils.js";
+import {
+  CircuitBreaker,
+  createContextualError,
+  ERROR_MESSAGES,
+  toError,
+} from "./ApiServiceUtils.js";
 
 export interface PriceData {
   date: Date;
@@ -104,8 +109,12 @@ class PollLoop {
     }
 
     const next = [...grouped.values()];
-    const changed = next.length !== this.targets.length ||
-      next.some((target, index) => target.key !== this.targets[index]?.key || target.url !== this.targets[index]?.url);
+    const changed =
+      next.length !== this.targets.length ||
+      next.some(
+        (target, index) =>
+          target.key !== this.targets[index]?.key || target.url !== this.targets[index]?.url,
+      );
     this.targets = next;
     for (const key of this.history.keys()) {
       if (!grouped.has(key)) this.history.delete(key);
@@ -147,7 +156,10 @@ class PollLoop {
   private schedule(cancellable: Gio.Cancellable): void {
     if (this.cancellable !== cancellable || this.targets.length === 0) return;
     const interval = Math.max(5, this.provider.interval) * MILLISECONDS_PER_SECOND;
-    const delay = Math.max(interval, Math.min(PERMANENT_ERROR_TIMEOUT, this.blockedUntil - Date.now()));
+    const delay = Math.max(
+      interval,
+      Math.min(PERMANENT_ERROR_TIMEOUT, this.blockedUntil - Date.now()),
+    );
     this.source = timeoutAdd(delay, () => {
       this.source = undefined;
       void this.run(cancellable);
@@ -201,14 +213,18 @@ class PollLoop {
               notify(subscriber, () => subscriber.onUpdatePriceData(prices));
             }
           } catch (error: unknown) {
-            this.reportError(target, createContextualError(error, { provider: this.provider, ticker: target.ticker }));
+            this.reportError(
+              target,
+              createContextualError(error, { provider: this.provider, ticker: target.ticker }),
+            );
           }
         }
         if (valid) this.breaker.recordSuccess();
         else this.breaker.recordFailure();
       } catch (error: unknown) {
         if (this.cancellable !== cancellable) return;
-        if (HTTP.isErrTooManyRequests(error)) this.blockedUntil = Date.now() + PERMANENT_ERROR_TIMEOUT;
+        if (HTTP.isErrTooManyRequests(error))
+          this.blockedUntil = Date.now() + PERMANENT_ERROR_TIMEOUT;
         else this.breaker.recordFailure();
         const contextual = createContextualError(error, { provider: this.provider });
         for (const target of this.targets.filter((entry) => entry.url === url)) {

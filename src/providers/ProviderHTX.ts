@@ -14,7 +14,9 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown): unknown {
-    if (BaseProvider.field(data,"status") === "error") BaseProvider.throwApiError(BaseProvider.field(data,"err-msg")); return BaseProvider.list(BaseProvider.field(BaseProvider.field(data,"tick"),"bid"))[0];
+    if (BaseProvider.field(data, "status") === "error")
+      BaseProvider.throwApiError(BaseProvider.field(data, "err-msg"));
+    return BaseProvider.list(BaseProvider.field(BaseProvider.field(data, "tick"), "bid"))[0];
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

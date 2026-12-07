@@ -13,7 +13,12 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    const rates = BaseProvider.record(BaseProvider.field(BaseProvider.field(data,"data"),"rates")); const quote = ticker.quote.toUpperCase(); if (!Object.hasOwn(rates,quote)) BaseProvider.throwNoData("quote",ticker.quote); return rates[quote];
+    const rates = BaseProvider.record(
+      BaseProvider.field(BaseProvider.field(data, "data"), "rates"),
+    );
+    const quote = ticker.quote.toUpperCase();
+    if (!Object.hasOwn(rates, quote)) BaseProvider.throwNoData("quote", ticker.quote);
+    return rates[quote];
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

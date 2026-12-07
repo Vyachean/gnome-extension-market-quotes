@@ -18,7 +18,13 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    const row = BaseProvider.list(data)[0]; const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote); if (BaseProvider.field(row,"symbol") !== symbol) throw new Error(`expected symbol ${symbol}, get ${String(BaseProvider.field(row,"symbol"))}`); return BaseProvider.field(row,"lastPrice");
+    const row = BaseProvider.list(data)[0];
+    const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
+    if (BaseProvider.field(row, "symbol") !== symbol)
+      throw new Error(
+        `expected symbol ${symbol}, get ${String(BaseProvider.field(row, "symbol"))}`,
+      );
+    return BaseProvider.field(row, "lastPrice");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

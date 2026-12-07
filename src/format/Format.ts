@@ -60,9 +60,7 @@ export function format(
 type GettextFunc = (v: string) => string;
 
 export function tooltipText(_: GettextFunc) {
-  const pad = (s: string, w: number) =>
-    s +
-    " ".repeat(Math.max(0, w - s.length));
+  const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - s.length));
 
   const rows = [
     ["q", _("Quote currency code")],
@@ -83,6 +81,5 @@ export function tooltipText(_: GettextFunc) {
     ["moscow!segment", _("formatted in moscow time as segment characters")],
     ["raw", _("raw value without additional formatting")],
   ] as const;
-  return rows.map(([a, b]) => `<tt>${pad(a, 16)}</tt>${b}`)
-    .join("\n");
+  return rows.map(([a, b]) => `<tt>${pad(a, 16)}</tt>${b}`).join("\n");
 }

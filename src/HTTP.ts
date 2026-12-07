@@ -34,9 +34,12 @@ export function isErrTooManyRequests(error: unknown): error is HTTPError {
 }
 
 export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): string {
-  const version = typeof metadata === "object" && metadata !== null && "version" in metadata
-    ? metadata.version : undefined;
-  const release = typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
+  const version =
+    typeof metadata === "object" && metadata !== null && "version" in metadata
+      ? metadata.version
+      : undefined;
+  const release =
+    typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
   return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 

@@ -16,7 +16,8 @@ export class Api extends BaseProvider.Api {
   }
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
-    if (ticker.base !== "BTC") throw new Error(`invalid base ${ticker.base}`); return BaseProvider.field(data,"price");
+    if (ticker.base !== "BTC") throw new Error(`invalid base ${ticker.base}`);
+    return BaseProvider.field(data, "price");
   }
 
   override getDefaultTicker(): BaseProvider.Ticker {

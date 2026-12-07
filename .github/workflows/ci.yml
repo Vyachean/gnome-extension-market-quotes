@@ -52,13 +52,17 @@ jobs:
         if: ${{ !cancelled() }}
 
       - name: Build and test
+        id: build_test
         run: npm run build && npm test
         if: ${{ !cancelled() }}
 
       - name: Package and verify
+        id: package
         run: npm run package
+        if: ${{ !cancelled() && steps.build_test.outcome == 'success' }}
 
       - name: Verify reproducibility
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           cp dist/gnome-shell-bitcoin-markets.zip.sha256 "$RUNNER_TEMP/extension.sha256"
           npm run package
