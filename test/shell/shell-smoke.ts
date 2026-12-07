@@ -97,6 +97,12 @@ async function checkSettings(
   await count(2);
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
+  settings.set_strv("indicators", [first, second, first]);
+  await count(3);
+  assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Indicator recreated on add");
+  settings.set_strv("indicators", [...valid]);
+  await count(2);
+  assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Indicator recreated on remove");
   settings.set_strv("indicators", [second, first]);
   await until(() => hasLabel(0, "ETH/USD") && hasLabel(1, "BTC/GEL"), "reordered labels");
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Unnecessary indicator recreation");
