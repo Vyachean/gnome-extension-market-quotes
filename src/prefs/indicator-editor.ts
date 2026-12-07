@@ -3,14 +3,14 @@ import Gtk from "gi://Gtk";
 
 import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
-import type { IndicatorOptions } from "../settings.js";
-import type { IndicatorDraft } from "./drafts.js";
+import { parseIndicator, type IndicatorOptions } from "../settings.js";
+import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
 
 export type Translate = (message: string) => string;
 
 interface EditorActions {
   readonly changed: () => void;
-  readonly move: (offset: -1 | 1) => void;
+  readonly move: (offset: MoveDirection) => void;
   readonly remove: () => void;
   readonly reset: () => void;
 }
@@ -62,10 +62,10 @@ function controls(
 ): Adw.ActionRow {
   const row = new Adw.ActionRow({ title: translate("Indicator order") });
   const up = button(translate("Move up"), () => {
-    actions.move(-1);
+    actions.move(MOVE_UP);
   });
   const down = button(translate("Move down"), () => {
-    actions.move(1);
+    actions.move(MOVE_DOWN);
   });
   up.sensitive = index > 0;
   down.sensitive = index < count - 1;
@@ -116,7 +116,7 @@ export function indicatorEditor(
   actions: EditorActions,
   translate: Translate,
 ): Adw.ExpanderRow {
-  const options = draft.options;
+  const { options } = draft;
   const row = new Adw.ExpanderRow({
     title: options === undefined
       ? translate("Invalid indicator configuration")
@@ -132,24 +132,41 @@ export function indicatorEditor(
     return row;
   }
   const help = new Adw.ActionRow({ title: translate("Help"), use_markup: false });
-  const link = new Gtk.LinkButton({ label: translate("API Docs"), valign: Gtk.Align.CENTER });
-  const updateLink = (): void => {
-    const document = getProvider(options.api).apiDocs[0];
-    const uri = document?.[1];
-    link.visible = uri !== undefined;
-    if (uri !== undefined) {
-      link.uri = uri;
+  const links = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER });
+  let displayedProvider: string | undefined;
+  const updateLinks = (): void => {
+    if (displayedProvider === options.api) {
+      return;
+    }
+    displayedProvider = options.api;
+    let child = links.get_first_child();
+    while (child !== null) {
+      links.remove(child);
+      child = links.get_first_child();
+    }
+    for (const [label, uri] of getProvider(options.api).apiDocs) {
+      if (label !== undefined && uri !== undefined) {
+        links.append(new Gtk.LinkButton({ label: translate(label), uri }));
+      }
     }
   };
-  help.add_suffix(link);
+  help.add_suffix(links);
   const changed = (): void => {
-    updateLink();
+    updateLinks();
     draft.edited = true;
-    row.title = getProvider(options.api).getLabel(options);
+    try {
+      const validated = parseIndicator(JSON.stringify(options));
+      row.title = getProvider(validated.api).getLabel(validated);
+      row.subtitle = "";
+      row.remove_css_class("error");
+    } catch {
+      row.subtitle = translate("Check the indicator values and format.");
+      row.add_css_class("error");
+    }
     actions.changed();
   };
   addFields(row, options, changed, translate);
-  updateLink();
+  updateLinks();
   row.add_row(help);
   return row;
 }

@@ -112,6 +112,9 @@ export class PreferencesController {
     }
     try {
       const next = serializeDrafts(this.drafts);
+      if (!this.settings.is_writable(INDICATORS_KEY) || (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))) {
+        throw new Error("Settings are not writable");
+      }
       if (!sameSettings(this.baseline, next) && !this.settings.set_strv(INDICATORS_KEY, next)) {
         throw new Error("Settings are not writable");
       }

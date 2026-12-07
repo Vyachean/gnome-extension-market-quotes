@@ -1,6 +1,10 @@
 import { Defaults } from "../defaults.js";
 import { parseIndicator, type IndicatorOptions } from "../settings.js";
 
+export const MOVE_UP = -1;
+export const MOVE_DOWN = 1;
+export type MoveDirection = typeof MOVE_UP | typeof MOVE_DOWN;
+
 export interface IndicatorDraft {
   raw: string;
   options: IndicatorOptions | undefined;
@@ -18,7 +22,7 @@ export function loadDrafts(raw: readonly string[]): IndicatorDraft[] {
 }
 
 export function newDraft(): IndicatorDraft {
-  return { edited: true, options: Object.assign({}, Defaults), raw: "" };
+  return { edited: true, options: { api: Defaults.api, attribute: Defaults.attribute, base: Defaults.base, format: Defaults.format, quote: Defaults.quote, show_change: Defaults.show_change }, raw: "" };
 }
 
 export function sameSettings(left: readonly string[], right: readonly string[]): boolean {
@@ -37,7 +41,7 @@ export function serializeDrafts(drafts: readonly IndicatorDraft[]): string[] {
   });
 }
 
-export function moveDraft(drafts: IndicatorDraft[], index: number, offset: -1 | 1): boolean {
+export function moveDraft(drafts: IndicatorDraft[], index: number, offset: MoveDirection): boolean {
   const destination = index + offset;
   const first = drafts[index];
   const second = drafts[destination];
