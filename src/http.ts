@@ -1,185 +1,96 @@
 import Soup from "gi://Soup";
 import type Gio from "gi://Gio";
-import Glib from "gi://GLib";
-import { MAX_RESPONSE_BYTES, parseJson } from "./validation.js";
+import GLib from "gi://GLib";
+import { toError } from "./api-service-utils.js";
+import { createDeadline } from "./request-deadline.js";
+import { HTTPError } from "./http-error.js";
+import { RateLimiter } from "./rate-limiter.js";
+import { closeStream, readJson } from "./response-stream.js";
+import { MAX_RESPONSE_BYTES } from "./validation.js";
 
-const STATUS_TOO_MANY_REQUESTS = 429;
+export { HTTPError, isErrTooManyRequests } from "./http-error.js";
 
-export class HTTPError extends Error {
-  public constructor(
-    public override message: string,
-    public soupMessage: Soup.Message,
-  ) {
-    super(message);
-    this.soupMessage = soupMessage;
-  }
+const REQUEST_TIMEOUT_MS = 30_000;
+const SOCKET_TIMEOUT_SECONDS = 30;
+const HOST_WINDOW_MS = 1000;
+const HOST_REQUEST_LIMIT = 8;
+const STATUS_OK = 200;
+const MICROSECONDS_PER_MILLISECOND = 1000;
 
-  public format(sep = " "): string {
-    return [
-      `message=${this.message}`,
-      `status_code=${this.soupMessage.status_code}`,
-      `reason_phrase=${this.soupMessage.reason_phrase}`,
-      `method=${this.soupMessage.method}`,
-      `uri=${this.soupMessage.uri.to_string()}`,
-    ].join(sep);
-  }
-
-  public override toString(): string {
-    return this.format();
-  }
-}
-
-export function isErrTooManyRequests(error: unknown): error is HTTPError {
-  return error instanceof HTTPError && error.soupMessage.status_code === STATUS_TOO_MANY_REQUESTS;
-}
+const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
+let session: Soup.Session | null = null;
 
 export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): string {
-  const version =
-    typeof metadata === "object" && metadata !== null && "version" in metadata
-      ? metadata.version
-      : undefined;
-  const release =
-    typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
+  const version = typeof metadata === "object" && metadata !== null && "version" in metadata
+    ? metadata.version
+    : undefined;
+  const release = typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
   return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 
-interface Request {
-  date: Date;
-  uri: Glib.Uri;
-}
-
-class RateLimiter {
-  private requestLog: Request[] = [];
-
-  public constructor(
-    private readonly periodMillis: number,
-    private readonly maxRequests: number,
-  ) {}
-
-  public getRequestsInPeriod(now: Date): Request[] {
-    const cutoff = new Date(now.getTime() - this.periodMillis);
-    return this.requestLog.filter((r) => r.date > cutoff);
-  }
-
-  public rateLimit(uri: Glib.Uri): boolean {
-    const now = new Date();
-    this.requestLog = this.getRequestsInPeriod(now);
-    const host = uri.get_host();
-    if (!host) {
-      throw new Error(`no host in uri ${uri.to_string()}`);
-    }
-    const hostRequests = this.requestLog.filter((r) => r.uri.get_host() === host);
-    if (hostRequests.length >= this.maxRequests) {
-      return true;
-    }
-    this.requestLog.push({ date: now, uri });
-    return false;
-  }
-
-  public clear(): void {
-    this.requestLog = [];
-  }
-}
-
-const rateLimiter = new RateLimiter(1000, 8);
-
-let session: Soup.Session | null = null;
-
-export function destroySession(): void {
-  if (session) {
-    session.abort();
-    session = null;
-  }
-}
-
 export function destroy(): void {
-  destroySession();
+  const active = session;
+  session = null;
+  active?.abort();
   rateLimiter.clear();
 }
 
-export async function getJSON(
-  url: string,
-  { userAgent, cancellable }: { userAgent: string; cancellable: Gio.Cancellable | null },
-): Promise<unknown> {
-  const uri = Glib.Uri.parse(url, Glib.UriFlags.NONE);
-  if (uri.get_scheme() !== "https" || uri.get_userinfo() !== null) {
+function requestMessage(url: string): Soup.Message {
+  const uri = GLib.Uri.parse(url, GLib.UriFlags.NONE);
+  const host = uri.get_host();
+  if (uri.get_scheme() !== "https" || uri.get_userinfo() !== null || host === null || host.length === 0) {
     throw new Error("Invalid HTTPS endpoint");
   }
-  if (rateLimiter.rateLimit(uri)) {
-    throw new Error(`rate limit exceeded for ${url}`);
+  if (rateLimiter.rateLimit(host.toLowerCase(), GLib.get_monotonic_time() / MICROSECONDS_PER_MILLISECOND)) {
+    throw new Error("Local request rate limit exceeded");
   }
-
-  if (!session) {
-    session = new Soup.Session({
-      timeout: 30,
-      user_agent: userAgent,
-    });
-  }
-
   const message = Soup.Message.new("GET", url);
-  if (message === null) {
-    throw new Error("Invalid request URL");
-  }
-  message.set_flags(message.get_flags() | Soup.MessageFlags.NO_REDIRECT);
+  message.set_flags(Soup.MessageFlags.NO_REDIRECT);
   message.get_request_headers().append("Accept", "application/json");
-  const activeSession = session;
-  const stream = await new Promise<Gio.InputStream>((resolve, reject) => {
-    activeSession.send_async(message, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+  return message;
+}
+
+function openStream(active: Soup.Session, message: Soup.Message, cancellable: Gio.Cancellable): Promise<Gio.InputStream> {
+  return new Promise((resolve, reject) => {
+    active.send_async(message, GLib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
       try {
-        resolve(activeSession.send_finish(result));
+        resolve(active.send_finish(result));
       } catch (error: unknown) {
-        reject(error);
+        reject(toError(error));
       }
     });
   });
+}
+
+interface RequestOptions {
+  readonly userAgent: string;
+  readonly cancellable: Gio.Cancellable | null;
+}
+
+export async function getJSON(url: string, { userAgent, cancellable }: RequestOptions): Promise<unknown> {
+  const message = requestMessage(url);
+  session ??= new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent });
+  const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
+  let stream: Gio.InputStream | undefined;
   try {
-    if (message.status_code !== Soup.Status.OK) {
-      throw new HTTPError("unexpected status", message);
+    stream = await openStream(session, message, deadline.cancellable);
+    const status = Number(message.status_code);
+    if (status !== STATUS_OK) {
+      throw new HTTPError("Unexpected HTTP status", status);
     }
-    const declaredLength = message.get_response_headers().get_content_length();
-    if (declaredLength > MAX_RESPONSE_BYTES) {
-      throw new HTTPError("response too large", message);
+    if (message.get_response_headers().get_content_length() > MAX_RESPONSE_BYTES) {
+      throw new HTTPError("JSON response too large", status);
     }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (true) {
-      const chunk = await new Promise<Glib.Bytes>((resolve, reject) => {
-        stream.read_bytes_async(16_384, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
-          try {
-            resolve(stream.read_bytes_finish(result));
-          } catch (error: unknown) {
-            reject(error);
-          }
-        });
-      });
-      const bytes = chunk.get_data();
-      if (bytes === null || bytes.length === 0) {
-        break;
-      }
-      size += bytes.length;
-      if (size > MAX_RESPONSE_BYTES) {
-        throw new HTTPError("response too large", message);
-      }
-      chunks.push(bytes);
+    return await readJson(stream, deadline.cancellable);
+  } catch (error: unknown) {
+    if (deadline.expired()) {
+      throw new Error("Network request timed out");
     }
-    const data = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      data.set(chunk, offset);
-      offset += chunk.length;
-    }
-    try {
-      return parseJson(new TextDecoder("utf-8", { fatal: true }).decode(data));
-    } catch {
-      throw new HTTPError("json parse error", message);
-    }
+    throw toError(error);
   } finally {
-    stream.close_async(Glib.PRIORITY_DEFAULT, null, (_source, result) => {
-      try {
-        stream.close_finish(result);
-      } catch {
-        // The connection is already unusable; no UI update is needed.
-      }
-    });
+    deadline.dispose();
+    if (stream !== undefined) {
+      closeStream(stream);
+    }
   }
 }

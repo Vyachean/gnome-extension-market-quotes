@@ -51,8 +51,8 @@ export function timeoutRemove(sourceId: number): void {
   sourceRemove(sourceId);
 }
 
-export function removeAllTimeouts() {
-  for (const sourceId of [...sourceIds]) {
+export function removeAllTimeouts(): void {
+  for (const sourceId of sourceIds) {
     sourceRemove(sourceId);
   }
 }

@@ -1,11 +1,17 @@
-// Helper to detect rate limit errors - supports both HTTPError (soupMessage.status_code) and generic errors
+import { STATUS_TOO_MANY_REQUESTS } from "./http-error.js";
+
+const FAILURE_THRESHOLD = 5;
+const RECOVERY_TIMEOUT_MS = 60_000;
+
+// Support structured HTTP errors and legacy error messages.
 function isErrorTooManyRequests(err: Error): boolean {
   return (
+    ("statusCode" in err && err.statusCode === STATUS_TOO_MANY_REQUESTS) ||
     ("soupMessage" in err &&
       typeof err.soupMessage === "object" &&
       err.soupMessage !== null &&
       "status_code" in err.soupMessage &&
-      err.soupMessage.status_code === 429) ||
+      err.soupMessage.status_code === STATUS_TOO_MANY_REQUESTS) ||
     err.message.includes("429")
   );
 }
@@ -21,7 +27,7 @@ export const ERROR_MESSAGES = {
 export type ContextualError = Error & { originalError: Error };
 
 export function toError(input: unknown): Error {
-  return input instanceof Error ? input : new Error(String(input));
+  return input instanceof Error ? input : new Error(typeof input === "string" ? input : "Unknown error");
 }
 
 export function createContextualError(
@@ -33,7 +39,7 @@ export function createContextualError(
   },
 ): ContextualError {
   const originalError = toError(input);
-  const error = new Error();
+  const error = new Error(ERROR_MESSAGES.UNKNOWN_ERROR);
 
   // Determine error type and message
   // Check for rate limit (429) - supports both HTTPError (soupMessage.status_code) and test/generic errors
@@ -41,7 +47,7 @@ export function createContextualError(
 
   if (isRateLimit) {
     error.message = ERROR_MESSAGES.RATE_LIMITED;
-  } else if (originalError.message.includes("fetch")) {
+  } else if (originalError.message.includes("fetch") || originalError.message.includes("Network")) {
     error.message = ERROR_MESSAGES.NETWORK_ERROR;
   } else if (originalError.message.includes("JSON") || originalError.message.includes("parse")) {
     error.message = ERROR_MESSAGES.INVALID_RESPONSE;
@@ -57,7 +63,7 @@ export function createContextualError(
   if (context?.ticker) {
     contextParts.push(`Pair: ${context.ticker.base}/${context.ticker.quote}`);
   }
-  if (context?.url) {
+  if (context?.url !== undefined) {
     contextParts.push(`URL: ${context.url}`);
   }
 
@@ -73,13 +79,11 @@ export class CircuitBreaker {
   private failures = 0;
   private lastFailureTime = 0;
   private state: "CLOSED" | "OPEN" | "HALF_OPEN" = "CLOSED";
-  private readonly failureThreshold = 5;
-  private readonly recoveryTimeout = 60_000; // 1 minute
 
   public isOpen(): boolean {
     if (this.state === "OPEN") {
       // Check if we should transition to HALF_OPEN
-      if (Date.now() - this.lastFailureTime > this.recoveryTimeout) {
+      if (Date.now() - this.lastFailureTime > RECOVERY_TIMEOUT_MS) {
         this.state = "HALF_OPEN";
         return false;
       }
@@ -94,10 +98,10 @@ export class CircuitBreaker {
   }
 
   public recordFailure(): void {
-    this.failures++;
+    this.failures += 1;
     this.lastFailureTime = Date.now();
 
-    if (this.failures >= this.failureThreshold) {
+    if (this.failures >= FAILURE_THRESHOLD) {
       this.state = "OPEN";
     }
   }
