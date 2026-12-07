@@ -2,55 +2,55 @@ import * as assert from "node:assert";
 import { describe, it } from "node:test";
 import { getMoscowTime, toSegmentStr } from "../src/format/moscow-time.js";
 
-void describe("moscowTime", () => {
-  void it("formats correctly", () => {
+await describe("moscowTime", async () => {
+  await it("formats correctly", () => {
     assert.strictEqual(toSegmentStr("10:00"), "🯱🯰:🯰🯰");
     assert.strictEqual(getMoscowTime(10_000), "100:00");
     assert.strictEqual(getMoscowTime(100_000), "10:00");
     assert.strictEqual(getMoscowTime(1_000_000), "1:00");
   });
 
-  void it("formats with segment characters correctly", () => {
+  await it("formats with segment characters correctly", () => {
     assert.strictEqual(toSegmentStr(getMoscowTime(10_000)), "🯱🯰🯰:🯰🯰");
     assert.strictEqual(toSegmentStr(getMoscowTime(100_000)), "🯱🯰:🯰🯰");
     assert.strictEqual(toSegmentStr(getMoscowTime(1_000_000)), "🯱:🯰🯰");
   });
 
-  void it("handles undefined value", () => {
+  await it("handles undefined value", () => {
     assert.strictEqual(getMoscowTime(undefined), "--:--");
   });
 
-  void it("handles edge cases", () => {
+  await it("handles edge cases", () => {
     // Very small values (expensive BTC)
-    assert.strictEqual(getMoscowTime(0.01), "100000000:00"); // 1e8 / 0.01 = 10e9, formatted as 100000000:00
+    assert.strictEqual(getMoscowTime(0.01), "100000000:00");
 
     // Very large values (cheap BTC)
     assert.strictEqual(getMoscowTime(1e12), ":0");
 
     // Fractional values
-    assert.strictEqual(getMoscowTime(50000.5), "20:00"); // 1e8 / 50000.5 ≈ 2000, formatted as 20:00
+    assert.strictEqual(getMoscowTime(50_000.5), "20:00");
   });
 
-  void it("handles invalid inputs gracefully", () => {
+  await it("handles invalid inputs gracefully", () => {
     // These might throw or return unexpected results, but let's test current behavior
     // Note: JavaScript division by zero returns Infinity
-    assert.strictEqual(getMoscowTime(0), "Infini:ty"); // Infinity.toFixed(0) = 'Infinity', substr gives 'Infini:ty'
+    assert.strictEqual(getMoscowTime(0), "Infini:ty");
 
     // Negative values
-    assert.strictEqual(getMoscowTime(-10000), "-100:00");
+    assert.strictEqual(getMoscowTime(-10_000), "-100:00");
 
-    // NaN
-    assert.strictEqual(getMoscowTime(NaN), "N:aN");
+    // Number.NaN
+    assert.strictEqual(getMoscowTime(Number.NaN), "N:aN");
 
     // Infinity
     assert.strictEqual(getMoscowTime(Infinity), ":0");
   });
 
-  void it("toSegmentStr handles various inputs", () => {
+  await it("toSegmentStr handles various inputs", () => {
     assert.strictEqual(toSegmentStr("123:45"), "🯱🯲🯳:🯴🯵");
     assert.strictEqual(toSegmentStr("0:00"), "🯰:🯰🯰");
     assert.strictEqual(toSegmentStr(""), "");
-    assert.strictEqual(toSegmentStr("abc"), "abc"); // Non-digits pass through unchanged
-    assert.strictEqual(toSegmentStr("1a2b3c"), "🯱a🯲b🯳c"); // Mix of digits and letters
+    assert.strictEqual(toSegmentStr("abc"), "abc");
+    assert.strictEqual(toSegmentStr("1a2b3c"), "🯱a🯲b🯳c");
   });
 });

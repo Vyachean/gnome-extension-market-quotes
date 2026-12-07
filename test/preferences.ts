@@ -8,20 +8,20 @@ import {
   serializeDrafts,
 } from "../src/prefs/drafts.js";
 
-void describe("preferences drafts", () => {
-  void it("preserves untouched malformed and legacy rows exactly", () => {
+await describe("preferences drafts", async () => {
+  await it("preserves untouched malformed and legacy rows exactly", () => {
     const original = ['{"api":"coinbase","coin":"BTC","currency":"GEL"}', "invalid JSON"];
     assert.deepEqual(serializeDrafts(loadDrafts(original)), original);
   });
 
-  void it("reorders raw entries without normalizing them", () => {
+  await it("reorders raw entries without normalizing them", () => {
     const drafts = loadDrafts(["invalid", '{"api":"coinbase"}']);
     assert.equal(moveDraft(drafts, 0, -1), false);
     assert.equal(moveDraft(drafts, 0, 1), true);
     assert.deepEqual(serializeDrafts(drafts), ['{"api":"coinbase"}', "invalid"]);
   });
 
-  void it("validates edited rows before serialization", () => {
+  await it("validates edited rows before serialization", () => {
     const draft = newDraft();
     assert.ok(draft.options);
     draft.options.quote = "USD&x=1";
@@ -30,7 +30,7 @@ void describe("preferences drafts", () => {
     assert.match(serializeDrafts([draft])[0] ?? "", /"quote":"GEL"/u);
   });
 
-  void it("detects changes in order or values", () => {
+  await it("detects changes in order or values", () => {
     assert.equal(sameSettings(["a", "b"], ["a", "b"]), true);
     assert.equal(sameSettings(["a", "b"], ["b", "a"]), false);
     assert.equal(sameSettings(["a"], ["a", "b"]), false);
