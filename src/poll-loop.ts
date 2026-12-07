@@ -26,6 +26,7 @@ function monotonicTime(): number {
 /** One sequential request at a time per provider, with cancellable scheduling. */
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
+  private readonly request: typeof HTTP.getJSON;
   private readonly breaker = new CircuitBreaker(monotonicTime);
   private readonly history = new QuoteHistory();
   private readonly attempts = new Map<string, number>();
@@ -35,8 +36,9 @@ export class PollLoop {
   private blockedUntil = 0;
   private userAgent = "";
 
-  public constructor(provider: BaseProvider.Api) {
+  public constructor(provider: BaseProvider.Api, request = HTTP.getJSON) {
     this.provider = provider;
+    this.request = request;
   }
 
   private cancel(): void {
@@ -141,11 +143,17 @@ export class PollLoop {
   private reportTransportError(url: string, error: unknown): void {
     if (HTTP.isErrTooManyRequests(error)) {
       this.blockedUntil = monotonicTime() + RATE_LIMIT_COOLDOWN_MS;
+      this.reportAll(new Error(ERROR_MESSAGES.RATE_LIMITED));
+      return;
     } else if (isPairRequestError(error)) {
       // A valid HTTP response for a missing market does not imply provider outage.
       this.breaker.recordSuccess();
     } else {
       this.breaker.recordFailure();
+      if (this.breaker.isOpen()) {
+        this.reportAll(new Error(ERROR_MESSAGES.PROVIDER_DISABLED));
+        return;
+      }
     }
     for (const target of this.forUrl(url)) {
       this.history.reportError(
@@ -160,7 +168,11 @@ export class PollLoop {
       if (this.cancellable !== cancellable) {
         return;
       }
-      if (this.blockedUntil > monotonicTime() || this.breaker.isOpen()) {
+      if (this.blockedUntil > monotonicTime()) {
+        this.reportAll(new Error(ERROR_MESSAGES.RATE_LIMITED));
+        return;
+      }
+      if (this.breaker.isOpen()) {
         this.reportAll(new Error(ERROR_MESSAGES.PROVIDER_DISABLED));
         return;
       }
@@ -174,7 +186,7 @@ export class PollLoop {
         return;
       }
       try {
-        const data = await HTTP.getJSON(url, { cancellable, userAgent: this.userAgent });
+        const data = await this.request(url, { cancellable, userAgent: this.userAgent });
         if (this.cancellable === cancellable) {
           this.receive(url, data);
         }
