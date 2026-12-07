@@ -7,7 +7,10 @@ import { assert } from "./assert.js";
 
 const DOMAIN = "gnome-shell-bitcoin-markets";
 const [directory, expected] = ARGV;
-assert(directory !== undefined && expected !== undefined, "Expected locale directory and translation");
+assert(
+  directory !== undefined && expected !== undefined,
+  "Expected locale directory and translation",
+);
 Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
 assert(translate("Indicators") === expected, "Catalog failed to load");
@@ -43,11 +46,18 @@ try {
     "Translated Quote entry missing",
   );
   assert(
-    widgets.some((widget) => widget instanceof Gtk.LinkButton && widget.label === translate("API Docs")),
+    widgets.some(
+      (widget) => widget instanceof Gtk.LinkButton && widget.label === translate("API Docs"),
+    ),
     "Translated documentation link missing",
   );
   assert(
-    widgets.some((widget) => widget instanceof Adw.EntryRow && widget.title === translate("Format") && widget.tooltip_text?.includes(translate("Quote currency code")) === true),
+    widgets.some(
+      (widget) =>
+        widget instanceof Adw.EntryRow &&
+        widget.title === translate("Format") &&
+        widget.tooltip_text?.includes(translate("Quote currency code")) === true,
+    ),
     "Translated format tooltip missing",
   );
   print("BITCOIN_LOCALE_SMOKE_OK");
