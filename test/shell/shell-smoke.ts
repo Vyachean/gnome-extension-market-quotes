@@ -4,8 +4,8 @@ import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 
-const UUID = "bitcoin-markets@vyachean.github.io";
-const PREFIX = "vyachean-bitcoin-markets-indicator-";
+const UUID = "market-quotes@vyachean.github.io";
+const PREFIX = "market-quotes-indicator-";
 export const METRICS = {};
 
 // GNOME 51 renamed these states; the GIR package still exposes the old enum names.
@@ -111,7 +111,7 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
 
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
-  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets-vyachean" });
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   const original = settings.get_strv("indicators");
   const firstRun = settings.get_boolean("first-run");
   const valid: [string, string] = [config("BTC", "GEL"), config("ETH", "USD")];
@@ -122,7 +122,7 @@ export async function run(): Promise<void> {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
       await checkCycle(settings, valid);
     }
-    print("BITCOIN_SHELL_SMOKE_OK");
+    print("MARKET_QUOTES_SHELL_SMOKE_OK");
   } finally {
     if (state() === states.active) {
       await toggle(false);

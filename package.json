@@ -1,7 +1,7 @@
 {
-  "name": "gnome-shell-bitcoin-markets",
+  "name": "gnome-shell-market-quotes",
   "version": "1.0.0",
-  "description": "GNOME Shell extension displaying cryptocurrency and currency market quotes",
+  "description": "GNOME Shell extension displaying currency and market quotes",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit && tsc -p test/gjs/tsconfig.json --noEmit && tsc -p test/shell/tsconfig.json --noEmit && tsc -p scripts/tools/tsconfig.json --noEmit",
     "lint": "oxlint --type-aware --max-warnings=0 --report-unused-disable-directives-severity error src test scripts/tools/provider-health.ts",

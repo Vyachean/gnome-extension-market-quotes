@@ -12,7 +12,7 @@ import {
   FIRST_RUN_KEY,
   type IndicatorOptions,
 } from "./settings.js";
-import { Defaults } from "./defaults.js";
+import { NewIndicatorDefaults } from "./defaults.js";
 
 export class IndicatorCollection {
   private readonly settings: Gio.Settings;
@@ -49,7 +49,7 @@ export class IndicatorCollection {
   private initDefaults(): void {
     this.settings.set_strv(
       INDICATORS_KEY,
-      [Defaults].map((v) => JSON.stringify(v)),
+      [JSON.stringify(NewIndicatorDefaults)],
     );
   }
 
@@ -78,7 +78,7 @@ export class IndicatorCollection {
         let view: MarketIndicator | undefined;
         try {
           view = new MarketIndicator(this.ext, options);
-          Main.panel.addToStatusArea(`vyachean-bitcoin-markets-indicator-${index}`, view.button);
+          Main.panel.addToStatusArea(`market-quotes-indicator-${index}`, view.button);
           this.indicators.push(view);
         } catch (error: unknown) {
           view?.destroy();

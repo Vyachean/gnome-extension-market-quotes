@@ -110,12 +110,12 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   assert(rows(page).length === 1, "Remove failed");
   button(page, "Apply").emit("clicked");
   assert(settings.get_strv("indicators").length === 1, "Wrong persisted count");
-  assert(parseIndicator(firstSaved(settings)).api === "coinbase", "Reorder/remove failed");
+  assert(firstSaved(settings).includes('"base":"BTC"'), "Reorder/remove failed");
 }
 
 async function main(): Promise<void> {
   Adw.init();
-  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets-vyachean" });
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   const initial = JSON.stringify({ api: "coinbase", base: "BTC", format: "{q} {v}", quote: "USD" });
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     assert(window.get_mapped(), "Preferences not mapped");
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
-    print("BITCOIN_PREFS_SMOKE_OK");
+    print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {
     window.destroy();
   }

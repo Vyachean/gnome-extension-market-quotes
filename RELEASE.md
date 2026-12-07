@@ -1,7 +1,7 @@
 # Release process
 
 1. Merge reviewed changes to master only after required CI checks pass. Confirm both required checks, including the real headless GNOME Shell 51 integration test and GTK preferences localization. Review scheduled live API results separately.
-2. Update version metadata if needed in a reviewed PR. Keep the independent fork UUID `bitcoin-markets@vyachean.github.io` and settings schema `org.gnome.shell.extensions.bitcoin-markets-vyachean`; GNOME metadata `version`, if present, is an integer.
+2. Update version metadata if needed in a reviewed PR. Keep the independent fork UUID `market-quotes@vyachean.github.io` and settings schema `org.gnome.shell.extensions.market-quotes`; GNOME metadata `version`, if present, is an integer.
 3. Create a new SemVer tag on the verified master commit, e.g. `v1.2.3`.
 4. Dispatch the release workflow against that tag:
 

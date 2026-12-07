@@ -1,4 +1,4 @@
-import { Defaults } from "../defaults.js";
+import { NewIndicatorDefaults } from "../defaults.js";
 import { parseIndicator, type IndicatorOptions } from "../settings.js";
 
 export const MOVE_UP = -1;
@@ -25,12 +25,12 @@ export function newDraft(): IndicatorDraft {
   return {
     edited: true,
     options: {
-      api: Defaults.api,
-      attribute: Defaults.attribute,
-      base: Defaults.base,
-      format: Defaults.format,
-      quote: Defaults.quote,
-      show_change: Defaults.show_change,
+      api: NewIndicatorDefaults.api,
+      attribute: NewIndicatorDefaults.attribute,
+      base: NewIndicatorDefaults.base,
+      format: NewIndicatorDefaults.format,
+      quote: NewIndicatorDefaults.quote,
+      show_change: NewIndicatorDefaults.show_change,
     },
     raw: "",
   };

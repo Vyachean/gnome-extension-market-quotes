@@ -44,7 +44,7 @@ jobs:
         with:
           name: extension-build
       - name: Verify archive checksum
-        run: sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
+        run: sha256sum -c market-quotes.shell-extension.zip.sha256
       - name: Create draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,4 +54,4 @@ jobs:
           gh release create "$TAG" \
             --verify-tag --draft --generate-notes \
             --title "$TAG" \
-            gnome-shell-bitcoin-markets.zip gnome-shell-bitcoin-markets.zip.sha256
+            market-quotes.shell-extension.zip market-quotes.shell-extension.zip.sha256

@@ -4,7 +4,7 @@ import { PreferencesController } from "./controller.js";
 
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
 
-export default class BitcoinMarketsSettings extends ExtensionPreferences {
+export default class MarketQuotesSettings extends ExtensionPreferences {
   public override fillPreferencesWindow(window: PreferencesWindow): Promise<void> {
     const page = new Adw.PreferencesPage({
       icon_name: "preferences-system-symbolic",

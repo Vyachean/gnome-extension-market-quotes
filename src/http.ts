@@ -27,7 +27,7 @@ export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): st
       : undefined;
   const release =
     typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
-  return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
+  return `gnome-shell-market-quotes/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 
 export function destroy(): void {

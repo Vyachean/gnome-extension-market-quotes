@@ -1,22 +1,20 @@
-# gnome-shell-bitcoin-markets
+# Market Quotes
 
-![Screenshot](https://github.com/rossigee/gnome-shell-bitcoin-markets/blob/master/data/screenshot.png?raw=true)
-
-Displays Bitcoin and Altcoin market information in the Gnome Shell.
+Display compact, configurable market quotes directly in the GNOME Shell panel. Track fiat exchange rates and cryptocurrency prices; available instruments depend on the provider.
 
 ## Compatibility and providers
 
-GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports BTC/USD, ETH/USD, USD/GEL, BTC/GEL and ETH/GEL. Previously saved unsupported provider configurations are preserved for editing.
+GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
 
 ## Installation and updates
 
-This project is an independently maintained fork of the original Bitcoin Markets extension. Its UUID is `bitcoin-markets@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
+Market Quotes is an independently maintained successor to the original Bitcoin Markets extension. Its UUID is `market-quotes@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
 
 [Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
 
 ```sh
 extstream add https://github.com/Vyachean/gnome-shell-bitcoin-markets 51
-extstream install bitcoin-markets@vyachean.github.io --dry-run
+extstream install market-quotes@vyachean.github.io --dry-run
 extstream check
 ```
 
@@ -25,8 +23,8 @@ Registration verifies the selected package, including UUID, digest, compatibilit
 Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases):
 
 ```sh
-sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
-gnome-extensions install --force gnome-shell-bitcoin-markets.zip
+sha256sum -c market-quotes.shell-extension.zip.sha256
+gnome-extensions install --force market-quotes.shell-extension.zip
 ```
 
 Log out and back in to load the extension, and enable it if necessary. The checksum detects corruption, not publisher authenticity.
@@ -38,13 +36,13 @@ The fork has a separate settings path. There is no automatic migration or overwr
 ```sh
 gnome-extensions disable bitcoin-markets@ottoallmendinger.github.com
 dconf dump /org/gnome/shell/extensions/bitcoin-markets/ > bitcoin-markets-original.ini
-dconf dump /org/gnome/shell/extensions/bitcoin-markets-vyachean/ > bitcoin-markets-fork-backup.ini
+dconf dump /org/gnome/shell/extensions/market-quotes/ > market-quotes-backup.ini
 ```
 
 Inspect both backups. If the original file contains the desired settings and you intend to replace matching settings in the fork, run:
 
 ```sh
-dconf load /org/gnome/shell/extensions/bitcoin-markets-vyachean/ < bitcoin-markets-original.ini
+dconf load /org/gnome/shell/extensions/market-quotes/ < bitcoin-markets-original.ini
 ```
 
 This copies saved indicator data without modifying the original path. Unsupported providers and malformed indicators remain available for explicit repair in preferences. The original extension can remain installed but should be disabled to avoid duplicate panel indicators.
@@ -120,6 +118,3 @@ On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log outp
 - https://github.com/sha-265 - Bit2C support
 - https://github.com/proro485 - Gate.io, MEXC support
 
-## Tips
-
-Bitcoin 3MuUGXgSyZXdqdgn6V4VxGBR3dtA92w1C1

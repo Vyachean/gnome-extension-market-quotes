@@ -7,6 +7,17 @@ export const Defaults = {
   show_change: true,
 };
 
+// Keep the original fallback values for legacy partial configurations.
+// New indicators demonstrate the general-purpose fiat exchange-rate use case.
+export const NewIndicatorDefaults: typeof Defaults = {
+  api: "coinbase",
+  attribute: "last",
+  base: "USD",
+  format: "{b}/{q} {v}",
+  quote: "EUR",
+  show_change: true,
+};
+
 // Common update intervals for providers (in seconds)
 export const ProviderIntervals = {
   CAUTIOUS: 15,

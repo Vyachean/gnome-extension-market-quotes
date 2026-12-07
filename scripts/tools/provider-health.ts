@@ -87,7 +87,7 @@ async function main(): Promise<void> {
       const response = await fetch(url, {
         headers: {
           Accept: "application/json",
-          "User-Agent": "gnome-shell-bitcoin-markets-provider-health",
+          "User-Agent": "gnome-shell-market-quotes-provider-health",
         },
         redirect: "manual",
         signal: AbortSignal.timeout(10_000),

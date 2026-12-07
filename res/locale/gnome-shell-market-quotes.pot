@@ -1,7 +1,7 @@
-# Bitcoin Markets translation template.
+# Market Quotes translation template.
 msgid ""
 msgstr ""
-"Project-Id-Version: gnome-shell-bitcoin-markets\n"
+"Project-Id-Version: gnome-shell-market-quotes\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
@@ -32,7 +32,7 @@ msgstr ""
 msgid "Base currency symbol"
 msgstr ""
 
-msgid "Bitcoin Markets Indicator"
+msgid "Market Quotes Indicator"
 msgstr ""
 
 msgid "Bitcoin symbol (₿)"

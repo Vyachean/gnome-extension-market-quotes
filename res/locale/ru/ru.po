@@ -1,12 +1,12 @@
-# Russian translations for Bitcoin Markets.
-# Distributed under the same MIT license as Bitcoin Markets.
+# Russian translations for Market Quotes.
+# Distributed under the same MIT license as Market Quotes.
 # Existing translations: original project contributors; updated with AI assistance.
 msgid ""
 msgstr ""
-"Project-Id-Version: gnome-shell-bitcoin-markets\n"
+"Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-shell-bitcoin-markets/issues\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
-"Last-Translator: Bitcoin Markets contributors\n"
+"Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
@@ -41,8 +41,8 @@ msgstr "Код базовой валюты"
 msgid "Base currency symbol"
 msgstr "Символ базовой валюты"
 
-msgid "Bitcoin Markets Indicator"
-msgstr "Индикатор Bitcoin Markets"
+msgid "Market Quotes Indicator"
+msgstr "Индикатор рыночных котировок"
 
 msgid "Bitcoin symbol (₿)"
 msgstr "Символ биткоина (₿)"

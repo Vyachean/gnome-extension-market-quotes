@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parseIndicator } from "../src/settings.js";
 import {
   loadDrafts,
   moveDraft,
@@ -9,6 +10,15 @@ import {
 } from "../src/prefs/drafts.js";
 
 await describe("preferences drafts", async () => {
+  await it("uses fiat defaults for new indicators without rewriting legacy defaults", () => {
+    const draft = newDraft();
+    assert.equal(draft.options?.api, "coinbase");
+    assert.equal(draft.options.base, "USD");
+    assert.equal(draft.options.quote, "EUR");
+    assert.equal(parseIndicator("{}").api, "bitstamp");
+    assert.equal(parseIndicator("{}").base, "BTC");
+  });
+
   await it("preserves untouched malformed and legacy rows exactly", () => {
     const original = ['{"api":"coinbase","coin":"BTC","currency":"GEL"}', "invalid JSON"];
     assert.deepEqual(serializeDrafts(loadDrafts(original)), original);

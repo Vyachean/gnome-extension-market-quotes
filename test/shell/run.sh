@@ -4,7 +4,7 @@ set -euo pipefail
 version="$(gnome-shell --version)"
 echo "$version"
 [[ "$version" =~ ^GNOME\ Shell\ 51([.]|$) ]]
-archive=/input/gnome-shell-bitcoin-markets.zip
+archive=/input/market-quotes.shell-extension.zip
 test -f "$archive"
 directory="$(mktemp -d)"
 trap 'rm -rf "$directory"' EXIT

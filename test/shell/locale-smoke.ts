@@ -5,7 +5,7 @@ import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { assert } from "./assert.js";
 
-const DOMAIN = "gnome-shell-bitcoin-markets-vyachean";
+const DOMAIN = "gnome-shell-market-quotes";
 const [directory, expected] = ARGV;
 assert(
   directory !== undefined && expected !== undefined,
@@ -15,7 +15,7 @@ Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
 assert(translate("Indicators") === expected, "Catalog failed to load");
 Adw.init();
-const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets-vyachean" });
+const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
 settings.set_boolean("first-run", false);
 settings.set_strv("indicators", ['{"api":"coinbase","base":"BTC","quote":"GEL"}']);
 const page = new Adw.PreferencesPage({ title: translate("Indicators") });
@@ -60,7 +60,7 @@ try {
     ),
     "Translated format tooltip missing",
   );
-  print("BITCOIN_LOCALE_SMOKE_OK");
+  print("MARKET_QUOTES_LOCALE_SMOKE_OK");
 } finally {
   window.destroy();
 }

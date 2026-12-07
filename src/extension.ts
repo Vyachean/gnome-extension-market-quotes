@@ -4,7 +4,7 @@ import * as ApiService from "./api-service.js";
 import * as HTTP from "./http.js";
 import { removeAllTimeouts } from "./timeouts.js";
 
-export default class BitcoinMarketsExtension extends Extension {
+export default class MarketQuotesExtension extends Extension {
   private indicatorCollection: IndicatorCollection | null = null;
 
   public override enable(): void {

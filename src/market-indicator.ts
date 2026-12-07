@@ -45,16 +45,16 @@ export class MarketIndicator implements Subscriber {
     this.extension = extension;
     this.options = options;
     this.providerLabel = getProvider(options.api).getLabel(options);
-    this.button = new PanelMenu.Button(1, extension.gettext("Bitcoin Markets Indicator"), false);
+    this.button = new PanelMenu.Button(1, extension.gettext("Market Quotes Indicator"), false);
 
     try {
       const layout = new St.BoxLayout();
       this.indicatorView = new St.Label({
-        style_class: "vyachean-bitcoin-markets-indicator",
+        style_class: "market-quotes-indicator",
         y_align: Clutter.ActorAlign.CENTER,
       });
       this.statusView = new St.Label({
-        style_class: "vyachean-bitcoin-markets-status",
+        style_class: "market-quotes-status",
         y_align: Clutter.ActorAlign.CENTER,
       });
       layout.add_child(this.statusView);
