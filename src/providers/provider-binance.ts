@@ -4,7 +4,9 @@ import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 export class Api extends BaseProvider.Api {
   public readonly apiName = "Binance";
 
-  public readonly apiDocs = [["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"]];
+  public readonly apiDocs = [
+    ["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"],
+  ];
 
   public readonly interval = ProviderIntervals.CAUTIOUS;
 
