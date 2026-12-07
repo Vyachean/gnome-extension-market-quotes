@@ -4,7 +4,10 @@ import * as BaseProvider from "./base-provider.js";
  * Shared Bybit spot and perpetual provider definition
  * Consolidates common logic to reduce duplication
  */
-export function defineBybitProvider(apiName: string, category: "spot" | "linear"): BaseProvider.Api {
+export function defineBybitProvider(
+  apiName: string,
+  category: "spot" | "linear",
+): BaseProvider.Api {
   return BaseProvider.defineProvider({
     apiName,
     apiDocs: [

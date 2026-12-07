@@ -123,9 +123,8 @@ export class MarketIndicator implements Subscriber {
     }
 
     if (this.options.show_change) {
-      const change = previous === undefined
-        ? symbols.unchanged
-        : direction(previous.value, current.value);
+      const change =
+        previous === undefined ? symbols.unchanged : direction(previous.value, current.value);
       this.displayStatus(change);
     } else {
       this.statusView.hide();

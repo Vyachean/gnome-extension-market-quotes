@@ -4,7 +4,14 @@ import type Gio from "gi://Gio";
 import type { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
 import { FIRST_RUN_KEY, INDICATORS_KEY } from "../settings.js";
-import { loadDrafts, moveDraft, newDraft, sameSettings, serializeDrafts, type IndicatorDraft } from "./drafts.js";
+import {
+  loadDrafts,
+  moveDraft,
+  newDraft,
+  sameSettings,
+  serializeDrafts,
+  type IndicatorDraft,
+} from "./drafts.js";
 import { indicatorEditor, type Translate } from "./indicator-editor.js";
 
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
@@ -32,12 +39,19 @@ export class PreferencesController {
       title: translate("Changes are saved only when you apply them."),
       use_markup: false,
     });
-    this.saveButton = new Gtk.Button({ label: translate("Apply"), sensitive: false, valign: Gtk.Align.CENTER });
+    this.saveButton = new Gtk.Button({
+      label: translate("Apply"),
+      sensitive: false,
+      valign: Gtk.Align.CENTER,
+    });
     this.saveButton.add_css_class("suggested-action");
     this.saveButton.connect("clicked", () => {
       this.save();
     });
-    const reload = new Gtk.Button({ label: translate("Discard and reload"), valign: Gtk.Align.CENTER });
+    const reload = new Gtk.Button({
+      label: translate("Discard and reload"),
+      valign: Gtk.Align.CENTER,
+    });
     reload.connect("clicked", () => {
       this.reload();
     });
@@ -47,7 +61,10 @@ export class PreferencesController {
     page.add(actions);
 
     this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
-    const add = new Gtk.Button({ icon_name: "list-add-symbolic", tooltip_text: translate("Add indicator") });
+    const add = new Gtk.Button({
+      icon_name: "list-add-symbolic",
+      tooltip_text: translate("Add indicator"),
+    });
     add.connect("clicked", () => {
       this.drafts.push(newDraft());
       this.markDirty();
@@ -70,27 +87,33 @@ export class PreferencesController {
     }
     this.rows = [];
     for (const [index, draft] of this.drafts.entries()) {
-      const row = indicatorEditor(draft, index, this.drafts.length, {
-        changed: () => {
-          this.markDirty();
-        },
-        move: (offset) => {
-          if (moveDraft(this.drafts, index, offset)) {
+      const row = indicatorEditor(
+        draft,
+        index,
+        this.drafts.length,
+        {
+          changed: () => {
+            this.markDirty();
+          },
+          move: (offset) => {
+            if (moveDraft(this.drafts, index, offset)) {
+              this.markDirty();
+              this.render();
+            }
+          },
+          remove: () => {
+            this.drafts.splice(index, 1);
             this.markDirty();
             this.render();
-          }
+          },
+          reset: () => {
+            this.drafts[index] = newDraft();
+            this.markDirty();
+            this.render();
+          },
         },
-        remove: () => {
-          this.drafts.splice(index, 1);
-          this.markDirty();
-          this.render();
-        },
-        reset: () => {
-          this.drafts[index] = newDraft();
-          this.markDirty();
-          this.render();
-        },
-      }, this.translate);
+        this.translate,
+      );
       this.rows.push(row);
       this.group.add(row);
     }
@@ -107,12 +130,17 @@ export class PreferencesController {
 
   private save(): void {
     if (!sameSettings(this.baseline, this.settings.get_strv(INDICATORS_KEY))) {
-      this.status.subtitle = this.translate("Settings changed elsewhere. Reload before applying changes.");
+      this.status.subtitle = this.translate(
+        "Settings changed elsewhere. Reload before applying changes.",
+      );
       return;
     }
     try {
       const next = serializeDrafts(this.drafts);
-      if (!this.settings.is_writable(INDICATORS_KEY) || (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))) {
+      if (
+        !this.settings.is_writable(INDICATORS_KEY) ||
+        (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))
+      ) {
         throw new Error("Settings are not writable");
       }
       if (!sameSettings(this.baseline, next) && !this.settings.set_strv(INDICATORS_KEY, next)) {
@@ -128,7 +156,9 @@ export class PreferencesController {
       this.status.subtitle = this.translate("Changes applied");
       this.render();
     } catch {
-      this.status.subtitle = this.translate("Cannot apply changes. Check the indicator values and format.");
+      this.status.subtitle = this.translate(
+        "Cannot apply changes. Check the indicator values and format.",
+      );
     }
   }
 
@@ -159,4 +189,3 @@ export class PreferencesController {
     return true;
   }
 }
-

@@ -21,11 +21,7 @@ function button(label: string, callback: () => void): Gtk.Button {
   return widget;
 }
 
-function entry(
-  title: string,
-  value: string,
-  changed: (text: string) => void,
-): Adw.EntryRow {
+function entry(title: string, value: string, changed: (text: string) => void): Adw.EntryRow {
   const row = new Adw.EntryRow({ text: value, title, use_markup: false });
   row.connect("changed", () => {
     changed(row.text);
@@ -84,14 +80,18 @@ function addFields(
   translate: Translate,
 ): void {
   row.add_row(providerRow(options, translate, changed));
-  row.add_row(entry(translate("Base"), options.base, (text) => {
-    options.base = text.trim();
-    changed();
-  }));
-  row.add_row(entry(translate("Quote"), options.quote, (text) => {
-    options.quote = text.trim();
-    changed();
-  }));
+  row.add_row(
+    entry(translate("Base"), options.base, (text) => {
+      options.base = text.trim();
+      changed();
+    }),
+  );
+  row.add_row(
+    entry(translate("Quote"), options.quote, (text) => {
+      options.quote = text.trim();
+      changed();
+    }),
+  );
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;
     changed();
@@ -118,9 +118,10 @@ export function indicatorEditor(
 ): Adw.ExpanderRow {
   const { options } = draft;
   const row = new Adw.ExpanderRow({
-    title: options === undefined
-      ? translate("Invalid indicator configuration")
-      : getProvider(options.api).getLabel(options),
+    title:
+      options === undefined
+        ? translate("Invalid indicator configuration")
+        : getProvider(options.api).getLabel(options),
     use_markup: false,
   });
   row.add_row(controls(index, count, actions, translate));

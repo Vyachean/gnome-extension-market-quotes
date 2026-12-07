@@ -62,7 +62,8 @@ export function defineProvider(definition: ProviderDefinition): Api {
     apiName: definition.apiName,
     getDefaultTicker: (): Ticker => checkedTicker(getDefaultTicker()),
     getLabel: ({ base, quote }: Ticker): string => `${definition.apiName} ${base}/${quote}`,
-    getLast: (data: unknown, ticker: Ticker): unknown => definition.getLast(data, checkedTicker(ticker)),
+    getLast: (data: unknown, ticker: Ticker): unknown =>
+      definition.getLast(data, checkedTicker(ticker)),
     getTicker: (options: Options): Ticker => checkedTicker(options),
     getUrl: (ticker: Ticker): string => definition.getUrl(checkedTicker(ticker)),
     interval: definition.interval,

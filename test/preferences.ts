@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadDrafts, moveDraft, newDraft, sameSettings, serializeDrafts } from "../src/prefs/drafts.js";
+import {
+  loadDrafts,
+  moveDraft,
+  newDraft,
+  sameSettings,
+  serializeDrafts,
+} from "../src/prefs/drafts.js";
 
 void describe("preferences drafts", () => {
   void it("preserves untouched malformed and legacy rows exactly", () => {
@@ -25,8 +31,8 @@ void describe("preferences drafts", () => {
   });
 
   void it("detects changes in order or values", () => {
-    assert.equal(sameSettings(["a","b"], ["a","b"]), true);
-    assert.equal(sameSettings(["a","b"], ["b","a"]), false);
-    assert.equal(sameSettings(["a"], ["a","b"]), false);
+    assert.equal(sameSettings(["a", "b"], ["a", "b"]), true);
+    assert.equal(sameSettings(["a", "b"], ["b", "a"]), false);
+    assert.equal(sameSettings(["a"], ["a", "b"]), false);
   });
 });

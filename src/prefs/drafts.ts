@@ -22,7 +22,18 @@ export function loadDrafts(raw: readonly string[]): IndicatorDraft[] {
 }
 
 export function newDraft(): IndicatorDraft {
-  return { edited: true, options: { api: Defaults.api, attribute: Defaults.attribute, base: Defaults.base, format: Defaults.format, quote: Defaults.quote, show_change: Defaults.show_change }, raw: "" };
+  return {
+    edited: true,
+    options: {
+      api: Defaults.api,
+      attribute: Defaults.attribute,
+      base: Defaults.base,
+      format: Defaults.format,
+      quote: Defaults.quote,
+      show_change: Defaults.show_change,
+    },
+    raw: "",
+  };
 }
 
 export function sameSettings(left: readonly string[], right: readonly string[]): boolean {
