@@ -3,7 +3,7 @@ import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { PreferencesController } from "../../src/prefs/controller.js";
-import { parseIndicator } from "../../src/settings.js";
+import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
@@ -119,6 +119,32 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   assert(parseIndicator(firstSaved(settings)).base === "BTC", "Reorder/remove failed");
 }
 
+function checkOverflow(page: Adw.PreferencesPage, settings: Gio.Settings, initial: string): void {
+  const extra = '{"api":"coinbase","base":"ETH","quote":"GEL","format":"{v}","marker":"overflow"}';
+  const original = [...Array<string>(MAX_ACTIVE_INDICATORS).fill(initial), extra];
+  settings.set_strv("indicators", original);
+  button(page, "Discard and reload").emit("clicked");
+  assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Preferences exceeded the row cap");
+  const add = find(
+    page,
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button && widget.icon_name === "list-add-symbolic",
+    "Add",
+  );
+  assert(!add.sensitive, "Adding indicators bypassed the cap");
+  const [first] = rows(page);
+  assert(first !== undefined, "Missing first row");
+  first.expanded = true;
+  button(first, "Remove").emit("clicked");
+  assert(settings.get_strv("indicators").length === original.length, "Removed before Apply");
+  button(page, "Apply").emit("clicked");
+  const saved = settings.get_strv("indicators");
+  assert(saved.length === MAX_ACTIVE_INDICATORS, "Unexpected persisted indicator count");
+  assert(saved.at(-1) === extra, "Overflow entry was lost or rewritten");
+  assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Overflow entry did not become editable");
+  assert(!add.sensitive, "Add enabled despite full configuration");
+}
+
 async function main(): Promise<void> {
   Adw.init();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -140,6 +166,7 @@ async function main(): Promise<void> {
     assert(window.get_mapped(), "Preferences not mapped");
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
+    checkOverflow(page, settings, initial);
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {
     window.destroy();

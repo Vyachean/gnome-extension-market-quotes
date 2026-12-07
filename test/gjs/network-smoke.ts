@@ -7,7 +7,7 @@ import type { Subscriber } from "../../src/poll-types.js";
 import { getProvider } from "../../src/providers/index.js";
 import { createDeadline } from "../../src/request-deadline.js";
 import { readJson } from "../../src/response-stream.js";
-import { removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
+import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
 import { field, MAX_RESPONSE_BYTES } from "../../src/validation.js";
 
 function assert(condition: boolean, message: string): void {
@@ -238,11 +238,134 @@ async function checkPollCancellation(): Promise<void> {
   }
 }
 
+function assertNoSources(): void {
+  assert(activeSourceCount() === 0, "Extension left GLib sources running");
+}
+
+function fixtureSubscriber(
+  quote: string,
+  onPrice: (price: number) => void,
+  onError: (error: Error) => void,
+): Subscriber {
+  return {
+    onUpdateError: onError,
+    onUpdatePriceData: (prices) => {
+      const [price] = prices;
+      if (price !== undefined) {
+        onPrice(price.value);
+      }
+    },
+    onUpdateStart: () => {
+      // No UI is needed.
+    },
+    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote },
+  };
+}
+
+async function checkSharedUrl(): Promise<void> {
+  const values: number[] = [];
+  const errors: Error[] = [];
+  let requests = 0;
+  let started: (() => void) | undefined;
+  let finish: ((value: unknown) => void) | undefined;
+  let active: Gio.Cancellable | null | undefined;
+  const loop = new PollLoop(getProvider("coinbase"), (_url, { cancellable }) => {
+    requests += 1;
+    active = cancellable;
+    return new Promise<unknown>((resolve) => {
+      finish = resolve;
+      started?.();
+    });
+  });
+  const record = (price: number): void => {
+    values.push(price);
+  };
+  const report = (error: Error): void => {
+    errors.push(error);
+  };
+  const gel = fixtureSubscriber("GEL", record, report);
+  const usd = fixtureSubscriber("USD", record, report);
+  const removed = fixtureSubscriber("EUR", () => {
+    throw new Error("Removed subscriber was notified");
+  }, report);
+  try {
+    await new Promise<void>((resolve) => {
+      started = resolve;
+      loop.setSubscribers([gel, removed], "test");
+    });
+    loop.setSubscribers([usd, gel], "test");
+    assert(active?.is_cancelled() === false, "Shared in-flight URL was cancelled");
+    finish?.({ data: { currency: "BTC", rates: { GEL: "100", USD: "200" } } });
+    await wait(10);
+    assert(requests === 1, "Identical URL triggered multiple requests");
+    assert(values.join(",") === "200,100", "Shared response was not delivered to current pairs");
+    assert(errors.length === 0, "Removed subscriber or current pair reported an error");
+  } finally {
+    loop.destroy();
+  }
+  assertNoSources();
+}
+
+async function checkRestartCooldown(): Promise<void> {
+  const errors: Error[] = [];
+  let ready: (() => void) | undefined;
+  let requests = 0;
+  let now = 0;
+  const subscriber = fixtureSubscriber(
+    "GEL",
+    () => {
+      ready?.();
+    },
+    (error) => {
+      errors.push(error);
+      ready?.();
+    },
+  );
+  const loop = new PollLoop(
+    getProvider("coinbase"),
+    () => {
+      requests += 1;
+      return requests === 1
+        ? Promise.reject(new HTTPError("Too many requests", 429, 120_000))
+        : Promise.resolve({ data: { currency: "BTC", rates: { GEL: "100" } } });
+    },
+    () => now,
+  );
+  try {
+    await new Promise<void>((resolve) => {
+      ready = resolve;
+      loop.setSubscribers([subscriber], "test");
+    });
+    loop.destroy();
+    assertNoSources();
+    now += 60_000;
+    loop.setSubscribers([subscriber], "test");
+    await wait(10);
+    assert(requests === 1, "Restart bypassed Retry-After");
+    assert(errors.length === 2, "Restart did not replay cooldown diagnostic");
+    loop.destroy();
+    assertNoSources();
+    now += 60_000;
+    await new Promise<void>((resolve) => {
+      ready = resolve;
+      loop.setSubscribers([subscriber], "test");
+    });
+    assert(requests === 2, "Provider did not recover after Retry-After");
+    assert(errors.length === 2, "Recovered provider reported an unexpected error");
+  } finally {
+    loop.destroy();
+  }
+  assertNoSources();
+}
+
 try {
   await checkDeadlines();
   await checkResponses();
   await checkProviderCooldown();
   await checkPollCancellation();
+  assertNoSources();
+  await checkSharedUrl();
+  await checkRestartCooldown();
   console.log("GJS_NETWORK_SMOKE_OK");
 } finally {
   removeAllTimeouts();
