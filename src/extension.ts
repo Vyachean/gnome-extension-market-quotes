@@ -46,6 +46,7 @@ type ActorContainer = {
 class MarketIndicatorView extends PanelMenu.Button {
   options: IndicatorOptions | undefined;
   providerLabel!: string;
+  private lastUpdate: Date | undefined;
   _indicatorView!: St.Label;
   _statusView!: St.Label;
   _popupItemStatus!: PopupMenuItemWithLabel;
@@ -120,9 +121,6 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   getChange(lastValue: number, newValue: number): "up" | "down" | "unchanged" {
-    if (lastValue === undefined) {
-      return "unchanged";
-    }
     if (lastValue > newValue) {
       return "down";
     } else if (lastValue < newValue) {
@@ -132,7 +130,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   onUpdateStart() {
-    this._displayStatus(_Symbols.refresh);
+    if (this.lastUpdate === undefined) this._displayStatus(_Symbols.refresh);
   }
 
   onUpdateError(error: unknown): void {
@@ -144,6 +142,7 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   onClearValue() {
+    this.lastUpdate = undefined;
     this._displayStatus(_Symbols.refresh);
     if (this.options !== undefined) {
       this._displayText(Format.format(undefined, this.options));
@@ -173,6 +172,7 @@ class MarketIndicatorView extends PanelMenu.Button {
     }
 
     this._displayText(Format.format(p.value, options));
+    this.lastUpdate = p.date;
     this._updatePopupItemLabel();
   }
 
@@ -187,8 +187,11 @@ class MarketIndicatorView extends PanelMenu.Button {
 
   _updatePopupItemLabel(err?: unknown): void {
     let text = this.providerLabel;
-    if (err) {
-      text += "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err));
+    if (this.lastUpdate !== undefined) {
+      text += "\n" + this.ext.gettext("Last received quote") + ": " + this.lastUpdate.toLocaleString();
+    }
+    if (err !== undefined) {
+      text += "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err)).slice(0, 512);
     }
     this._popupItemStatus.label.clutter_text.set_text(text);
   }
@@ -211,8 +214,8 @@ class IndicatorCollection {
     this.settings = ext.getSettings();
     this._indicators = [];
 
-    if (this.settings.get_boolean(FIRST_RUN_KEY) && this.settings.get_strv(INDICATORS_KEY).length === 0) {
-      this._initDefaults();
+    if (this.settings.get_boolean(FIRST_RUN_KEY)) {
+      if (this.settings.get_strv(INDICATORS_KEY).length === 0) this._initDefaults();
       this.settings.set_boolean(FIRST_RUN_KEY, false);
     }
 

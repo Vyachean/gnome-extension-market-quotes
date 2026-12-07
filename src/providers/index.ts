@@ -27,6 +27,8 @@ import * as ProviderPoloniex from "./ProviderPoloniex.js";
 import * as ProviderBybit from "./ProviderBybit.js";
 import * as ProviderBybitPerpetual from "./ProviderBybitPerpetual.js";
 
+const htx = new ProviderHTX.Api();
+
 export const Providers: Record<string, BaseProvider.Api> = {
   binance: new ProviderBinance.Api(),
   binanceFutures: new ProviderBinanceFutures.Api(),
@@ -46,8 +48,8 @@ export const Providers: Record<string, BaseProvider.Api> = {
   cryptocompare: new ProviderCryptoCompare.Api(),
   gate: new ProviderGate.Api(),
   hitbtc: new ProviderHitBTC.Api(),
-  htx: new ProviderHTX.Api(),
-  huobi: new ProviderHTX.Api(), // backward compat alias (Huobi rebranded to HTX)
+  htx,
+  huobi: htx, // backward compat alias (Huobi rebranded to HTX)
   kraken: new ProviderKraken.Api(),
   kucoin: new ProviderKucoin.Api(),
   mexc: new ProviderMEXC.Api(),

@@ -37,8 +37,6 @@ export interface Options extends Ticker {
  * Api definitions
  */
 export abstract class Api {
-  private tickers: Ticker[] = [];
-
   abstract apiName: string;
   abstract apiDocs: string[][];
   abstract interval: number;
@@ -47,21 +45,12 @@ export abstract class Api {
     return `${this.apiName} ${base}/${quote}`;
   }
 
-  private getTickerInstance(ticker: Ticker): Ticker {
-    const match = this.tickers.find((t) => t.base === ticker.base && t.quote === ticker.quote);
-    if (match) {
-      return match;
-    }
-    this.tickers.push(ticker);
-    return ticker;
-  }
-
   abstract getUrl(options: Ticker): string;
 
   abstract getLast(obj: unknown, ticker: Ticker): unknown;
 
   getTicker({ base, quote }: Options): Ticker {
-    return this.getTickerInstance({ base, quote });
+    return { base, quote };
   }
 
   parseData(data: unknown, ticker: Ticker): number {

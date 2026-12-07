@@ -1,11 +1,10 @@
-import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
-import * as Config from "resource:///org/gnome/shell/misc/config.js";
 import Gio from "gi://Gio";
-
-import * as HTTP from "./HTTP.js";
-import { getProvider, BaseProvider, Providers } from "./providers/index.js";
+import * as Config from "resource:///org/gnome/shell/misc/config.js";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
-import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from "./ApiServiceUtils.js";
+import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
+import * as HTTP from "./HTTP.js";
+import { getProvider, Providers, type BaseProvider } from "./providers/index.js";
+import { CircuitBreaker, createContextualError, ERROR_MESSAGES, toError } from "./ApiServiceUtils.js";
 
 export interface PriceData {
   date: Date;
@@ -14,378 +13,234 @@ export interface PriceData {
 
 export interface Subscriber {
   options: BaseProvider.Options;
-
   onUpdateStart(): void;
-
-  onUpdateError(err: Error, opts?: { ticker: BaseProvider.Ticker }): void;
-
+  onUpdateError(error: Error, opts?: { ticker: BaseProvider.Ticker }): void;
   onUpdatePriceData(priceData: PriceData[]): void;
 }
 
-// Re-export for backwards compatibility
 export { CircuitBreaker, ERROR_MESSAGES, createContextualError } from "./ApiServiceUtils.js";
 
-const permanentErrors: Map<BaseProvider.Api, Error> = new Map();
-const permanentErrorTimeouts: Map<BaseProvider.Api, number> = new Map();
-const circuitBreakers: Map<BaseProvider.Api, CircuitBreaker> = new Map();
+const MAX_HISTORY = 10;
+const MILLISECONDS_PER_SECOND = 1000;
+export const PERMANENT_ERROR_TIMEOUT = 60 * 60 * MILLISECONDS_PER_SECOND;
 
-// Clear permanent errors after 1 hour
-export const PERMANENT_ERROR_TIMEOUT = 60 * 60 * 1000; // 1 hour in milliseconds
-
-function getCircuitBreaker(provider: BaseProvider.Api): CircuitBreaker {
-  if (!circuitBreakers.has(provider)) {
-    circuitBreakers.set(provider, new CircuitBreaker());
-  }
-  return circuitBreakers.get(provider)!;
+interface Target {
+  key: string;
+  ticker: BaseProvider.Ticker;
+  url: string;
+  subscribers: Subscriber[];
 }
 
-function setPermanentError(provider: BaseProvider.Api, error: Error) {
-  permanentErrors.set(provider, error);
-
-  // Clear any existing timeout for this provider
-  const existingTimeout = permanentErrorTimeouts.get(provider);
-  if (existingTimeout) {
-    timeoutRemove(existingTimeout);
-  }
-
-  // Set a new timeout to clear the error
-  const timeoutId = timeoutAdd(PERMANENT_ERROR_TIMEOUT, () => {
-    permanentErrors.delete(provider);
-    permanentErrorTimeouts.delete(provider);
-    console.log(`Cleared permanent error for provider ${provider.apiName} after timeout`);
-  });
-
-  permanentErrorTimeouts.set(provider, timeoutId);
+interface History {
+  prices: PriceData[];
+  error: Error | undefined;
 }
 
-function filterSubscribers(
-  subscribers: Subscriber[],
-  {
-    provider,
-    url,
-    ticker,
-  }: {
-    provider?: BaseProvider.Api;
-    url?: string;
-    ticker?: BaseProvider.Ticker;
-  },
-): Subscriber[] {
-  return subscribers.filter((s) => {
-    const { options } = s;
-    if (provider !== undefined && getProvider(options.api) !== provider) {
-      return false;
-    }
-    if (url !== undefined && getSubscriberUrl(s) !== url) {
-      return false;
-    }
-    if (ticker !== undefined) {
-      if (ticker !== getProvider(options.api).getTicker(s.options)) {
-        return false;
-      }
-    }
-    return true;
-  });
+function tickerKey(ticker: BaseProvider.Ticker): string {
+  return JSON.stringify([ticker.base, ticker.quote]);
 }
 
-const applySubscribers = (subscribers: Subscriber[], func: (s: Subscriber) => void) =>
-  subscribers.forEach((s) => {
+function notify(subscriber: Subscriber, callback: () => void): void {
+  try {
+    callback();
+  } catch (error: unknown) {
     try {
-      func(s);
-    } catch (e: any) {
-      try {
-        const { api, base, quote } = s.options;
-        s.onUpdateError(e);
-        e.message = `Error with subscriber ${api} ${base}${quote}: ${e.message}`;
-        console.log(e);
-      } catch (e) {
-        console.log(e);
-      }
+      subscriber.onUpdateError(toError(error));
+    } catch {
+      // An individual widget must not interrupt the other subscribers.
     }
-  });
-
-class PriceDataLog {
-  map: Map<BaseProvider.Ticker, Map<Date, number>> = new Map();
-
-  maxHistory = 10;
-
-  get(ticker: BaseProvider.Ticker): Map<Date, number> {
-    if (!this.map.has(ticker)) {
-      this.map.set(ticker, new Map());
-    }
-    return this.map.get(ticker)!;
-  }
-
-  addValue(ticker: BaseProvider.Ticker, date: Date, value: number): PriceData[] {
-    if (isNaN(value)) {
-      throw new Error(`invalid price value ${value}`);
-    }
-    const values = this.get(ticker);
-    values.set(date, value);
-
-    const keys = [...values.keys()].sort((a, b) => b.getTime() - a.getTime());
-    keys.splice(this.maxHistory).forEach((k) => values.delete(k));
-
-    return keys.map((k: Date) => ({ date: k, value: values.get(k)! }));
-  }
-
-  clear() {
-    this.map.clear();
   }
 }
 
-const getSubscriberUrl = ({ options }: Subscriber) => getProvider(options.api).getUrl(options);
-
-const getSubscriberTicker = ({ options }: Subscriber) =>
-  getProvider(options.api).getTicker(options);
-
+/** One request in flight per provider; history contains validated prices only. */
 class PollLoop {
-  private provider: BaseProvider.Api;
-  private interval: number;
-  private cache = new Map();
-  private priceDataLog = new PriceDataLog();
-  private signal: number | null = null;
-  private subscribers: any[] = [];
-  private urls: string[] = [];
-  private _cancellable: Gio.Cancellable | null = null;
-  private retryTimeouts = new Map<number, () => void>();
+  private readonly breaker = new CircuitBreaker();
+  private readonly history = new Map<string, History>();
+  private readonly attempts = new Map<string, number>();
+  private targets: Target[] = [];
+  private source: number | undefined;
+  private cancellable: Gio.Cancellable | undefined;
+  private blockedUntil = 0;
 
-  constructor(provider: BaseProvider.Api) {
-    const interval = Number(provider.interval);
-    if (isNaN(interval) || interval < 5) {
-      throw new Error(`invalid interval for ${provider}: ${provider.interval}`);
+  constructor(private readonly provider: BaseProvider.Api) {}
+
+  private cancel(): void {
+    if (this.source !== undefined) {
+      timeoutRemove(this.source);
+      this.source = undefined;
     }
-    this.interval = interval;
-    this.provider = provider;
+    this.cancellable?.cancel();
+    this.cancellable = undefined;
   }
 
-  start(): boolean {
-    if (this.signal === null) {
-      this._cancellable = new Gio.Cancellable();
-      this.signal = idleAdd(() => {
-        this.run();
-      });
-      return true;
-    }
-    return false;
+  destroy(): void {
+    this.cancel();
+    this.targets = [];
+    this.history.clear();
+    this.attempts.clear();
+    this.blockedUntil = 0;
+    this.breaker.recordSuccess();
   }
 
-  stop() {
-    if (this.signal !== null) {
-      timeoutRemove(this.signal);
-      this.signal = null;
-    }
-    this._cancellable?.cancel();
-    this._cancellable = null;
-    this.retryTimeouts.forEach((resolve, sourceId) => {
-      timeoutRemove(sourceId);
-      resolve();
-    });
-    this.retryTimeouts.clear();
-  }
-
-  destroy() {
-    this.stop();
-    this.cache.clear();
-    this.priceDataLog.clear();
-    this.subscribers = [];
-    this.urls = [];
-  }
-
-  private waitForRetry(delay: number): Promise<void> {
-    return new Promise((resolve) => {
-      const sourceId = timeoutAdd(delay, () => {
-        this.retryTimeouts.delete(sourceId);
-        resolve();
-      });
-      this.retryTimeouts.set(sourceId, () => {
-        this.retryTimeouts.delete(sourceId);
-        resolve();
-      });
-    });
-  }
-
-  run() {
-    try {
-      this.update();
-    } catch (e) {
-      console.error(e);
-    }
-
-    if (this._cancellable === null) {
-      return;
-    }
-
-    this.signal = timeoutAdd(this.interval * 1000, this.run.bind(this));
-  }
-
-  setSubscribers(subscribers: Subscriber[]) {
-    this.subscribers = filterSubscribers(subscribers, { provider: this.provider });
-
-    if (this.subscribers.length === 0) {
-      this.cache.clear();
-      return this.stop();
-    }
-
-    this.urls = [...new Set(this.subscribers.map((s) => getSubscriberUrl(s)))];
-
-    if (this.start()) {
-      return;
-    }
-
-    this.urls.forEach((url) => this.updateUrl(url, this.cache.get(url)));
-  }
-
-  async updateUrl(url: string, cache?: { date: Date; data: any }) {
-    const cancellable = this._cancellable;
-    if (cancellable === null) {
-      return;
-    }
-    const getUrlSubscribers = () => filterSubscribers(this.subscribers, { url });
-
-    const tickers: Set<BaseProvider.Ticker> = new Set(getUrlSubscribers().map(getSubscriberTicker));
-
-    const processResponse = (response: any, date: Date) => {
-      tickers.forEach((ticker) => {
-        const tickerSubscribers = filterSubscribers(getUrlSubscribers(), { ticker });
-        try {
-          const priceData = this.priceDataLog.addValue(
-            ticker,
-            date,
-            this.provider.parseData(response, ticker),
-          );
-          applySubscribers(tickerSubscribers, (s) => s.onUpdatePriceData(priceData));
-        } catch (e: any) {
-          const contextualError = createContextualError(e, {
-            url,
-            ticker,
-            provider: this.provider,
-          });
-          applySubscribers(tickerSubscribers, (s) => s.onUpdateError(contextualError, { ticker }));
-          console.log(contextualError);
-        }
-      });
-    };
-
-    if (cache) {
-      return processResponse(cache.data, cache.date);
-    }
-
-    applySubscribers(getUrlSubscribers(), (s) => s.onUpdateStart());
-
-    const error = permanentErrors.get(this.provider);
-    if (error) {
-      applySubscribers(getUrlSubscribers(), (s) => s.onUpdateError(error));
-      return;
-    }
-
-    // Check circuit breaker
-    const circuitBreaker = getCircuitBreaker(this.provider);
-    if (circuitBreaker.isOpen()) {
-      const circuitError = new Error(ERROR_MESSAGES.PROVIDER_DISABLED);
-      (circuitError as any).originalError = new Error(
-        `Circuit breaker is OPEN for provider ${this.provider.apiName}`,
-      );
-      applySubscribers(getUrlSubscribers(), (s) => s.onUpdateError(circuitError));
-      return;
-    }
-
-    const ext = Extension.lookupByURL(import.meta.url);
-    if (!ext) {
-      throw new Error("Unable to find extension");
-    }
-
-    // Retry logic with exponential backoff
-    const maxRetries = 3;
-    const baseDelay = 1000; // 1 second
-
-    for (let attempt = 0; attempt < maxRetries; attempt++) {
+  setSubscribers(subscribers: Subscriber[]): void {
+    const grouped = new Map<string, Target>();
+    for (const subscriber of subscribers) {
+      const options = subscriber.options;
+      if (getProvider(options.api) !== this.provider) continue;
       try {
-        const response = await HTTP.getJSON(url, {
-          userAgent: HTTP.getDefaultUserAgent(ext.metadata, Config.PACKAGE_VERSION),
+        const url = this.provider.getUrl(options);
+        const ticker = { base: options.base, quote: options.quote };
+        const key = tickerKey(ticker);
+        const existing = grouped.get(key);
+        if (existing === undefined) {
+          grouped.set(key, { key, ticker, url, subscribers: [subscriber] });
+        } else {
+          existing.subscribers.push(subscriber);
+        }
+      } catch (error: unknown) {
+        notify(subscriber, () => subscriber.onUpdateError(toError(error)));
+      }
+    }
+
+    const next = [...grouped.values()];
+    const changed = next.length !== this.targets.length ||
+      next.some((target, index) => target.key !== this.targets[index]?.key || target.url !== this.targets[index]?.url);
+    this.targets = next;
+    for (const key of this.history.keys()) {
+      if (!grouped.has(key)) this.history.delete(key);
+    }
+    const urls = new Set(next.map((target) => target.url));
+    for (const url of this.attempts.keys()) {
+      if (!urls.has(url)) this.attempts.delete(url);
+    }
+    if (next.length === 0) {
+      this.cancel();
+      return;
+    }
+
+    for (const target of next) {
+      const history = this.history.get(target.key);
+      if (history === undefined) continue;
+      for (const subscriber of target.subscribers) {
+        if (history.prices.length > 0) {
+          notify(subscriber, () => subscriber.onUpdatePriceData(history.prices));
+        }
+        const error = history.error;
+        if (error !== undefined) {
+          notify(subscriber, () => subscriber.onUpdateError(error));
+        }
+      }
+    }
+
+    if (changed) this.cancel();
+    if (this.cancellable === undefined) {
+      const cancellable = new Gio.Cancellable();
+      this.cancellable = cancellable;
+      this.source = idleAdd(() => {
+        this.source = undefined;
+        void this.run(cancellable);
+      });
+    }
+  }
+
+  private schedule(cancellable: Gio.Cancellable): void {
+    if (this.cancellable !== cancellable || this.targets.length === 0) return;
+    const interval = Math.max(5, this.provider.interval) * MILLISECONDS_PER_SECOND;
+    const delay = Math.max(interval, Math.min(PERMANENT_ERROR_TIMEOUT, this.blockedUntil - Date.now()));
+    this.source = timeoutAdd(delay, () => {
+      this.source = undefined;
+      void this.run(cancellable);
+    });
+  }
+
+  private reportError(target: Target, error: Error): void {
+    const history = this.history.get(target.key) ?? { prices: [], error: undefined };
+    history.error = error;
+    this.history.set(target.key, history);
+    for (const subscriber of target.subscribers) {
+      notify(subscriber, () => subscriber.onUpdateError(error, { ticker: target.ticker }));
+    }
+  }
+
+  private async run(cancellable: Gio.Cancellable): Promise<void> {
+    try {
+      if (this.cancellable !== cancellable) return;
+      if (this.blockedUntil > Date.now() || this.breaker.isOpen()) {
+        const error = new Error(ERROR_MESSAGES.PROVIDER_DISABLED);
+        for (const target of this.targets) this.reportError(target, error);
+        return;
+      }
+      const urls = [...new Set(this.targets.map((target) => target.url))];
+      urls.sort((left, right) => (this.attempts.get(left) ?? 0) - (this.attempts.get(right) ?? 0));
+      const url = urls[0];
+      if (url === undefined) return;
+      this.attempts.set(url, Date.now());
+      for (const target of this.targets.filter((entry) => entry.url === url)) {
+        for (const subscriber of target.subscribers) {
+          notify(subscriber, () => subscriber.onUpdateStart());
+        }
+      }
+
+      try {
+        const extension = Extension.lookupByURL(import.meta.url);
+        if (extension === null || extension === undefined) throw new Error("Unable to find extension");
+        const data = await HTTP.getJSON(url, {
+          userAgent: HTTP.getDefaultUserAgent(extension.metadata, Config.PACKAGE_VERSION),
           cancellable,
         });
-        if (this._cancellable !== cancellable) {
-          return;
-        }
+        if (this.cancellable !== cancellable) return;
         const date = new Date();
-        this.cache.set(url, { date, data: response });
-        processResponse(response, date);
-        circuitBreaker.recordSuccess(); // Record successful request
-        return; // Success, exit retry loop
-      } catch (err: any) {
-        if (this._cancellable !== cancellable) {
-          return; // Loop was stopped or restarted while request was in flight
-        }
-        const isLastAttempt = attempt === maxRetries - 1;
-
-        if (HTTP.isErrTooManyRequests(err)) {
-          setPermanentError(this.provider, err);
-          console.error(err);
-          this.cache.delete(url);
-          applySubscribers(getUrlSubscribers(), (s) => s.onUpdateError(err));
-          return;
-        }
-
-        if (!isLastAttempt) {
-          // Calculate exponential backoff delay
-          const delay = baseDelay * Math.pow(2, attempt);
-          console.log(
-            `Request failed, retrying in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`,
-          );
-          await this.waitForRetry(delay);
-          if (this._cancellable !== cancellable) {
-            return; // Loop was stopped or restarted during retry delay
+        let valid = false;
+        for (const target of this.targets.filter((entry) => entry.url === url)) {
+          try {
+            const value = this.provider.parseData(data, target.ticker);
+            const previous = this.history.get(target.key)?.prices ?? [];
+            const prices = [{ date, value }, ...previous].slice(0, MAX_HISTORY);
+            this.history.set(target.key, { prices, error: undefined });
+            valid = true;
+            for (const subscriber of target.subscribers) {
+              notify(subscriber, () => subscriber.onUpdatePriceData(prices));
+            }
+          } catch (error: unknown) {
+            this.reportError(target, createContextualError(error, { provider: this.provider, ticker: target.ticker }));
           }
-        } else {
-          // Final attempt failed
-          circuitBreaker.recordFailure(); // Record failed request
-          const contextualError = createContextualError(err, { url, provider: this.provider });
-          console.error(contextualError);
-          this.cache.delete(url);
-          applySubscribers(getUrlSubscribers(), (s) => s.onUpdateError(contextualError));
+        }
+        if (valid) this.breaker.recordSuccess();
+        else this.breaker.recordFailure();
+      } catch (error: unknown) {
+        if (this.cancellable !== cancellable) return;
+        if (HTTP.isErrTooManyRequests(error)) this.blockedUntil = Date.now() + PERMANENT_ERROR_TIMEOUT;
+        else this.breaker.recordFailure();
+        const contextual = createContextualError(error, { provider: this.provider });
+        for (const target of this.targets.filter((entry) => entry.url === url)) {
+          this.reportError(target, contextual);
         }
       }
+    } catch (error: unknown) {
+      if (this.cancellable === cancellable) {
+        for (const target of this.targets) this.reportError(target, toError(error));
+      }
+    } finally {
+      this.schedule(cancellable);
     }
-  }
-
-  update() {
-    const lastUpdate = (url) => (this.cache.has(url) ? this.cache.get(url).date : undefined);
-
-    const updateUrls = this.urls.filter((url) => lastUpdate(url) === undefined);
-
-    const oldestUrl = this.urls
-      .filter((url) => lastUpdate(url) !== undefined)
-      .sort((a, b) => lastUpdate(a) - lastUpdate(b))[0];
-
-    if (oldestUrl) {
-      updateUrls.push(oldestUrl);
-    }
-
-    updateUrls.forEach((url) => this.updateUrl(url));
   }
 }
 
-const _pollLoops = new Map(Object.keys(Providers).map((k) => [k, new PollLoop(Providers[k])]));
+const pollLoops = [...new Set(Object.values(Providers))].map((provider) => new PollLoop(provider));
 
-export function setSubscribers(subscribers: Subscriber[]) {
-  subscribers = subscribers.filter(({ options }) => {
-    if (options.api in Providers) {
-      return true;
+export function setSubscribers(subscribers: Subscriber[]): void {
+  const valid: Subscriber[] = [];
+  for (const subscriber of subscribers) {
+    try {
+      getProvider(subscriber.options.api);
+      valid.push(subscriber);
+    } catch (error: unknown) {
+      notify(subscriber, () => subscriber.onUpdateError(toError(error)));
     }
-    console.log(new Error(`invalid provider ${options.api}`));
-    return false;
-  });
-
-  _pollLoops.forEach((loop) => loop.setSubscribers(subscribers));
+  }
+  for (const loop of pollLoops) loop.setSubscribers(valid);
 }
 
-export function destroy() {
-  _pollLoops.forEach((loop) => loop.destroy());
-
-  permanentErrorTimeouts.forEach((sourceId) => {
-    timeoutRemove(sourceId);
-  });
-  permanentErrorTimeouts.clear();
-  permanentErrors.clear();
-  circuitBreakers.clear();
+export function destroy(): void {
+  for (const loop of pollLoops) loop.destroy();
 }

@@ -1,8 +1,9 @@
 const segments = ["🯰", "🯱", "🯲", "🯳", "🯴", "🯵", "🯶", "🯷", "🯸", "🯹"];
 
 function getSegmentChar(v: number): string {
-  if (0 <= v && v <= 9) {
-    return segments[v];
+  const segment = segments[v];
+  if (segment !== undefined) {
+    return segment;
   }
   throw new Error("invalid input");
 }
@@ -10,10 +11,7 @@ function getSegmentChar(v: number): string {
 export function toSegmentStr(base10Str: string): string {
   return base10Str
     .split("")
-    .map((v) => {
-      const n = Number(v);
-      return Number.isInteger(n) ? getSegmentChar(n) : v;
-    })
+    .map((v) => /^[0-9]$/.test(v) ? getSegmentChar(Number(v)) : v)
     .join("");
 }
 
