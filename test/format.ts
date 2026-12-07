@@ -31,6 +31,14 @@ await describe("indicator templates", async () => {
     );
     assert.equal(format(10, { base: "BTC", format: "{q}", quote: "GEL" }), "GEL");
   });
+  await it("displays the lari symbol and resolves lowercase fiat codes", () => {
+    assert.equal(format(10, { base: "BTC", format: "{qs}", quote: "GEL" }), "₾");
+    assert.equal(format(10, { base: "BTC", format: "{q} {qs}", quote: "gel" }), "gel ₾");
+    assert.equal(
+      format(123.45, { base: "BTC", format: "{v}", quote: "jpy" }),
+      format(123.45, { base: "BTC", format: "{v0}", quote: "JPY" }),
+    );
+  });
   await it("does not display infinite scaled values", () => {
     assert.equal(format(Number.MAX_VALUE, { base: "BTC", format: "{satv0}", quote: "USD" }), "–");
   });
