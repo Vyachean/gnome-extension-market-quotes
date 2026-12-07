@@ -1,3 +1,6 @@
+import { positivePrice, validateSymbol } from "../validation.js";
+export { record, field, list } from "../validation.js";
+
 /**
  * Common provider utility functions to reduce code duplication
  */
@@ -62,13 +65,9 @@ export abstract class Api {
   }
 
   parseData(data: unknown, ticker: Ticker): number {
-    const raw = this.getLast(data, ticker);
-    if (typeof raw !== "number" && (typeof raw !== "string" || raw.trim().length === 0)) {
-      throw new Error("invalid price");
-    }
-    const price = Number(raw);
-    if (!Number.isFinite(price) || price <= 0) throw new Error("invalid price");
-    return price;
+    validateSymbol(ticker.base);
+    validateSymbol(ticker.quote);
+    return positivePrice(this.getLast(data, ticker));
   }
 
   getDefaultTicker(): Ticker {
@@ -76,17 +75,3 @@ export abstract class Api {
   }
 }
 
-export function record(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("invalid response object");
-  return value as Record<string, unknown>;
-}
-
-export function field(value: unknown, key: string): unknown {
-  const object = record(value);
-  return Object.hasOwn(object, key) ? object[key] : undefined;
-}
-
-export function list(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw new Error("invalid response list");
-  return value as unknown[];
-}

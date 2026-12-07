@@ -7,7 +7,7 @@ import { getProvider, BaseProvider, Providers } from "./providers/index.js";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import { ERROR_MESSAGES, createContextualError, CircuitBreaker } from "./ApiServiceUtils.js";
 
-interface PriceData {
+export interface PriceData {
   date: Date;
   value: number;
 }

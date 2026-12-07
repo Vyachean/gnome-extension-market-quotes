@@ -64,7 +64,7 @@ describe("Error Context Wrapping", function () {
     const wrapped = createContextualError(originalError, {});
 
     assert.ok(wrapped.message.includes(ERROR_MESSAGES.NETWORK_ERROR));
-    assert.strictEqual((wrapped as any).originalError, originalError);
+    assert.strictEqual(wrapped.originalError, originalError);
   });
 
   it("wraps rate limit errors", function () {
@@ -90,7 +90,7 @@ describe("Error Context Wrapping", function () {
 
   it("adds provider context", function () {
     const originalError = new Error("HTTP 429");
-    const provider = { apiName: "Binance" } as any;
+    const provider = { apiName: "Binance" };
     const wrapped = createContextualError(originalError, { provider });
 
     assert.ok(wrapped.message.includes("Provider: Binance"));
@@ -98,7 +98,7 @@ describe("Error Context Wrapping", function () {
 
   it("adds ticker context", function () {
     const originalError = new Error("HTTP 429");
-    const ticker = { base: "BTC", quote: "USD" } as any;
+    const ticker = { base: "BTC", quote: "USD" };
     const wrapped = createContextualError(originalError, { ticker });
 
     assert.ok(wrapped.message.includes("Pair: BTC/USD"));
@@ -115,8 +115,8 @@ describe("Error Context Wrapping", function () {
   it("combines multiple context pieces", function () {
     const originalError = new Error("HTTP 429");
     const context = {
-      provider: { apiName: "Kraken" } as any,
-      ticker: { base: "ETH", quote: "EUR" } as any,
+      provider: { apiName: "Kraken" },
+      ticker: { base: "ETH", quote: "EUR" },
       url: "https://api.kraken.com/data",
     };
     const wrapped = createContextualError(originalError, context);
@@ -130,7 +130,7 @@ describe("Error Context Wrapping", function () {
     const originalError = new Error("original error message");
     const wrapped = createContextualError(originalError, {});
 
-    assert.strictEqual((wrapped as any).originalError, originalError);
-    assert.strictEqual((wrapped as any).originalError.message, "original error message");
+    assert.strictEqual(wrapped.originalError, originalError);
+    assert.strictEqual(wrapped.originalError.message, "original error message");
   });
 });

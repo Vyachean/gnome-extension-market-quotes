@@ -1,6 +1,6 @@
 // Helper to detect rate limit errors - supports both HTTPError (soupMessage.status_code) and generic errors
 function isErrorTooManyRequests(err: Error): boolean {
-  return !!((err as any).soupMessage?.status_code === 429 || err.message.includes("429"));
+  return ("soupMessage" in err && typeof err.soupMessage === "object" && err.soupMessage !== null && "status_code" in err.soupMessage && err.soupMessage.status_code === 429) || err.message.includes("429");
 }
 
 export const ERROR_MESSAGES = {
@@ -11,14 +11,21 @@ export const ERROR_MESSAGES = {
   UNKNOWN_ERROR: "An unexpected error occurred while fetching price data.",
 } as const;
 
+export type ContextualError = Error & { originalError: Error };
+
+export function toError(input: unknown): Error {
+  return input instanceof Error ? input : new Error(String(input));
+}
+
 export function createContextualError(
-  originalError: Error,
+  input: unknown,
   context?: {
     url?: string;
     ticker?: { base: string; quote: string };
     provider?: { apiName: string };
   },
-): Error {
+): ContextualError {
+  const originalError = toError(input);
   const error = new Error();
 
   // Determine error type and message
@@ -52,9 +59,7 @@ export function createContextualError(
   }
 
   // Preserve original error for debugging
-  (error as any).originalError = originalError;
-
-  return error;
+  return Object.assign(error, { originalError });
 }
 
 export class CircuitBreaker {
@@ -87,7 +92,6 @@ export class CircuitBreaker {
 
     if (this.failures >= this.failureThreshold) {
       this.state = "OPEN";
-      console.log(`Circuit breaker opened after ${this.failures} failures`);
     }
   }
 

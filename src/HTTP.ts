@@ -1,16 +1,7 @@
 import Soup from "gi://Soup";
 import Gio from "gi://Gio";
 import Glib from "gi://GLib";
-import { ExtensionMetadata } from "resource:///org/gnome/shell/extensions/extension.js";
-
-function _promisify(cls: any, function_name: string) {
-  Gio._promisify(cls, function_name, undefined as unknown as string);
-}
-
-_promisify(Soup.Session.prototype, "send_and_read_async");
-_promisify(Gio.OutputStream.prototype, "write_bytes_async");
-_promisify(Gio.IOStream.prototype, "close_async");
-_promisify(Gio.Subprocess.prototype, "wait_check_async");
+import { MAX_RESPONSE_BYTES, parseJson } from "./validation.js";
 
 const STATUS_TOO_MANY_REQUESTS = 429;
 
@@ -38,28 +29,15 @@ export class HTTPError extends Error {
   }
 }
 
-export function isErrTooManyRequests(err: HTTPError): boolean {
-  return !!(
-    err.soupMessage &&
-    err.soupMessage.status_code &&
-    Number(err.soupMessage.status_code) === STATUS_TOO_MANY_REQUESTS
-  );
+export function isErrTooManyRequests(error: unknown): error is HTTPError {
+  return error instanceof HTTPError && error.soupMessage.status_code === STATUS_TOO_MANY_REQUESTS;
 }
 
-function getExtensionVersion(metadata: ExtensionMetadata & Record<string, unknown>) {
-  if (metadata["git-version"]) {
-    return "git-" + metadata["git-version"];
-  } else if (metadata["version"]) {
-    return "v" + metadata["version"];
-  } else {
-    return "unknown";
-  }
-}
-
-export function getDefaultUserAgent(metadata: ExtensionMetadata, gnomeVersion: string): string {
-  const repository = "http://github.com/rossigee/gnome-shell-bitcoin-markets";
-  const version = getExtensionVersion(metadata as ExtensionMetadata & Record<string, unknown>);
-  return `gnome-shell-bitcoin-markets/${version}/Gnome${gnomeVersion} (${repository})`;
+export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): string {
+  const version = typeof metadata === "object" && metadata !== null && "version" in metadata
+    ? metadata.version : undefined;
+  const release = typeof version === "number" || typeof version === "string" ? String(version) : "unknown";
+  return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 
 type Request = {
@@ -121,6 +99,9 @@ export async function getJSON(
   { userAgent, cancellable }: { userAgent: string; cancellable: Gio.Cancellable | null },
 ): Promise<unknown> {
   const uri = Glib.Uri.parse(url, Glib.UriFlags.NONE);
+  if (uri.get_scheme() !== "https" || uri.get_userinfo() !== null) {
+    throw new Error("Invalid HTTPS endpoint");
+  }
   if (rateLimiter.rateLimit(uri)) {
     throw new Error("rate limit exceeded for " + url);
   }
@@ -133,23 +114,65 @@ export async function getJSON(
   }
 
   const message = Soup.Message.new("GET", url);
-
-  const result = await _session.send_and_read_async(message, Glib.PRIORITY_DEFAULT, cancellable);
-  const { status_code } = message;
-  if (status_code !== Soup.Status.OK) {
-    throw new HTTPError("unexpected status", message);
-  }
-
-  const data = result.get_data();
-  if (!data) {
-    throw new HTTPError("no result data", message);
-  }
-
+  if (message === null) throw new Error("Invalid request URL");
+  message.set_flags(message.get_flags() | Soup.MessageFlags.NO_REDIRECT);
+  message.get_request_headers().append("Accept", "application/json");
+  const session = _session;
+  const stream = await new Promise<Gio.InputStream>((resolve, reject) => {
+    session.send_async(message, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+      try {
+        resolve(session.send_finish(result));
+      } catch (error: unknown) {
+        reject(error);
+      }
+    });
+  });
   try {
-    // @ts-ignore
-    const string = new TextDecoder().decode(data);
-    return JSON.parse(string);
-  } catch (e) {
-    throw new HTTPError("json parse error", message);
+    if (message.status_code !== Soup.Status.OK) {
+      throw new HTTPError("unexpected status", message);
+    }
+    const declaredLength = message.get_response_headers().get_content_length();
+    if (declaredLength > MAX_RESPONSE_BYTES) {
+      throw new HTTPError("response too large", message);
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const chunk = await new Promise<Glib.Bytes>((resolve, reject) => {
+        stream.read_bytes_async(16384, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+          try {
+            resolve(stream.read_bytes_finish(result));
+          } catch (error: unknown) {
+            reject(error);
+          }
+        });
+      });
+      const bytes = chunk.get_data();
+      if (bytes === null || bytes.length === 0) break;
+      size += bytes.length;
+      if (size > MAX_RESPONSE_BYTES) {
+        throw new HTTPError("response too large", message);
+      }
+      chunks.push(bytes);
+    }
+    const data = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      data.set(chunk, offset);
+      offset += chunk.length;
+    }
+    try {
+      return parseJson(new TextDecoder("utf-8", { fatal: true }).decode(data));
+    } catch {
+      throw new HTTPError("json parse error", message);
+    }
+  } finally {
+    stream.close_async(Glib.PRIORITY_DEFAULT, null, (_source, result) => {
+      try {
+        stream.close_finish(result);
+      } catch {
+        // The connection is already unusable; no UI update is needed.
+      }
+    });
   }
 }

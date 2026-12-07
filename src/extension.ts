@@ -1,11 +1,7 @@
 import Gio from "gi://Gio";
 import St from "gi://St";
 import Clutter from "gi://Clutter";
-import {
-  Extension,
-  ExtensionBase,
-  ExtensionMetadata,
-} from "resource:///org/gnome/shell/extensions/extension.js";
+import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import { registerGObjectClass } from "./gjs.js";
 
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -16,13 +12,10 @@ import * as ApiService from "./ApiService.js";
 import * as Format from "./format/Format.js";
 import * as HTTP from "./HTTP.js";
 
-import { Options } from "./providers/BaseProvider.js";
+import { parseIndicator, INDICATORS_KEY, FIRST_RUN_KEY, type IndicatorOptions } from "./settings.js";
 import { getProvider } from "./providers/index.js";
 import { removeAllTimeouts } from "./timeouts.js";
 import { Defaults } from "./defaults.js";
-
-const INDICATORS_KEY = "indicators";
-const FIRST_RUN_KEY = "first-run";
 
 const _Symbols = {
   error: "\u26A0",
@@ -31,10 +24,6 @@ const _Symbols = {
   down: "\u25bc",
   unchanged: " ",
 };
-
-interface IndicatorOptions extends Options {
-  show_change: boolean;
-}
 
 type ClutterTextLike = {
   set_line_wrap(wrap: boolean): void;
@@ -54,12 +43,8 @@ type ActorContainer = {
   add_child(child: Clutter.Actor): void;
 };
 
-type PreferencesOpener = ExtensionBase & {
-  openPreferences(): void | Promise<void>;
-};
-
 class MarketIndicatorView extends PanelMenu.Button {
-  options?: IndicatorOptions;
+  options: IndicatorOptions | undefined;
   providerLabel!: string;
   _indicatorView!: St.Label;
   _statusView!: St.Label;
@@ -69,8 +54,8 @@ class MarketIndicatorView extends PanelMenu.Button {
   // actor!: Clutter.Actor;
 
   constructor(
-    private ext: ExtensionBase,
-    options,
+    private ext: Extension,
+    options: IndicatorOptions,
   ) {
     super(1.0, "Bitcoin Markets Indicator", false);
     this.providerLabel = "[providerlabel]";
@@ -82,18 +67,17 @@ class MarketIndicatorView extends PanelMenu.Button {
     try {
       this.providerLabel = getProvider(options.api).getLabel(options);
     } catch (e) {
-      console.error(e);
       this.options = undefined;
       this.providerLabel = `[${options.api}]`;
       this.onUpdateError(e);
       return;
     }
 
+    const previous = this.options;
     this.options = options;
-  }
-
-  destroy(): void {
-    PanelMenu.Button.prototype.destroy.call(this);
+    if (previous === undefined || previous.api !== options.api || previous.base !== options.base || previous.quote !== options.quote) {
+      this.onClearValue();
+    }
   }
 
   _initLayout() {
@@ -129,14 +113,13 @@ class MarketIndicatorView extends PanelMenu.Button {
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemSettings);
     const extRef = this.ext;
     this._popupItemSettings.connect("activate", () => {
-      const ext = extRef as PreferencesOpener;
-      Promise.resolve(ext.openPreferences()).catch((err: unknown) => {
-        console.error("Failed to open preferences:", err);
+      void Promise.resolve(extRef.openPreferences()).catch((error: unknown) => {
+        extRef.getLogger().warn("Failed to open preferences", error);
       });
     });
   }
 
-  getChange(lastValue, newValue) {
+  getChange(lastValue: number, newValue: number): "up" | "down" | "unchanged" {
     if (lastValue === undefined) {
       return "unchanged";
     }
@@ -152,20 +135,26 @@ class MarketIndicatorView extends PanelMenu.Button {
     this._displayStatus(_Symbols.refresh);
   }
 
-  onUpdateError(error) {
-    this._displayText("error");
+  onUpdateError(error: unknown): void {
+    if (this._indicatorView.text === "") {
+      this._displayText("–");
+    }
     this._displayStatus(_Symbols.error);
     this._updatePopupItemLabel(error);
   }
 
   onClearValue() {
     this._displayStatus(_Symbols.refresh);
-    this._displayText(Format.format(undefined, this.options!));
+    if (this.options !== undefined) {
+      this._displayText(Format.format(undefined, this.options));
+    }
     this._updatePopupItemLabel();
   }
 
-  onUpdatePriceData(priceData) {
+  onUpdatePriceData(priceData: ApiService.PriceData[]): void {
     const [p, p1] = priceData;
+    const options = this.options;
+    if (p === undefined || options === undefined) return;
 
     const change = p1 ? this.getChange(p1.value, p.value) : "unchanged";
 
@@ -176,27 +165,27 @@ class MarketIndicatorView extends PanelMenu.Button {
     };
 
     let symbol = " ";
-    if (this.options!.show_change) {
+    if (options.show_change) {
       symbol = _StatusToSymbol[change];
       this._displayStatus(symbol);
     } else {
       this._statusView.hide();
     }
 
-    this._displayText(Format.format(p.value, this.options!));
+    this._displayText(Format.format(p.value, options));
     this._updatePopupItemLabel();
   }
 
-  _displayStatus(text) {
+  _displayStatus(text: string): void {
     this._statusView.show();
     this._statusView.text = text;
   }
 
-  _displayText(text) {
+  _displayText(text: string): void {
     this._indicatorView.text = text;
   }
 
-  _updatePopupItemLabel(err?) {
+  _updatePopupItemLabel(err?: unknown): void {
     let text = this.providerLabel;
     if (err) {
       text += "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err));
@@ -218,27 +207,25 @@ class IndicatorCollection {
   private _indicators: InstanceType<typeof RegisteredMarketIndicatorView>[];
   private _settingsChangedId: number;
 
-  constructor(private ext: ExtensionBase) {
+  constructor(private ext: Extension) {
     this.settings = ext.getSettings();
     this._indicators = [];
 
-    if (this.settings.get_boolean(FIRST_RUN_KEY)) {
+    if (this.settings.get_boolean(FIRST_RUN_KEY) && this.settings.get_strv(INDICATORS_KEY).length === 0) {
       this._initDefaults();
       this.settings.set_boolean(FIRST_RUN_KEY, false);
-    } else {
-      this._upgradeSettings();
     }
 
     const tryUpdateIndicators = () => {
       try {
         this._updateIndicators();
       } catch (e) {
-        console.error(e);
+        this.ext.getLogger().warn("Unable to update indicator", e);
       }
     };
 
     this._settingsChangedId = this.settings.connect(
-      "changed::" + INDICATORS_KEY,
+      "changed::indicators",
       tryUpdateIndicators,
     );
 
@@ -252,58 +239,22 @@ class IndicatorCollection {
     );
   }
 
-  _upgradeSettings() {
-    function applyDefaults(options) {
-      if (options.base === undefined) {
-        options.base = options.coin || "BTC";
-      }
-
-      if (options.quote === undefined) {
-        options.quote = options.currency || "USD";
-      }
-
-      if (options.format === undefined) {
-        if (options.show_base_currency) {
-          options.format = "{b}/{q} {v}";
-        } else {
-          options.format = "{v} {qs}";
-        }
-      }
-      delete options.show_base_currency;
-      delete options.coin;
-      delete options.currency;
-      return options;
-    }
-
-    const updated = this.settings
-      .get_strv(INDICATORS_KEY)
-      .map((v) => JSON.parse(v))
-      .map(applyDefaults);
-    this.settings.set_strv(
-      INDICATORS_KEY,
-      updated.map((v) => JSON.stringify(v)),
-    );
-  }
-
   _updateIndicators() {
-    const arrOptions = this.settings
-      .get_strv(INDICATORS_KEY)
-      .map((str) => {
-        try {
-          return JSON.parse(str);
-        } catch (e: any) {
-          e.message = `Error parsing string ${str}: ${e.message}`;
-          console.error(e);
-        }
-      })
-      .filter(Boolean);
+    const arrOptions: IndicatorOptions[] = [];
+    for (const raw of this.settings.get_strv(INDICATORS_KEY)) {
+      try {
+        arrOptions.push(parseIndicator(raw));
+      } catch (error: unknown) {
+        this.ext.getLogger().warn("Ignoring invalid indicator settings", error);
+      }
+    }
 
     if (arrOptions.length === this._indicators.length) {
       arrOptions.forEach((options, i) => {
         try {
-          this._indicators[i].setOptions(options);
+          this._indicators[i]?.setOptions(options);
         } catch (e) {
-          console.error(e);
+          this.ext.getLogger().warn("Unable to update indicator", e);
         }
       });
     } else {
@@ -335,19 +286,15 @@ class IndicatorCollection {
 export default class BitcoinMarketsExtension extends Extension {
   _indicatorCollection: IndicatorCollection | null = null;
 
-  constructor(props: ExtensionMetadata) {
-    super(props);
-  }
-
-  enable(): void {
+  override enable(): void {
     try {
       this._indicatorCollection = new IndicatorCollection(this);
     } catch (e) {
-      console.error(e);
+      this.getLogger().warn("Unable to enable extension", e);
     }
   }
 
-  disable(): void {
+  override disable(): void {
     this._indicatorCollection?.destroy();
     this._indicatorCollection = null;
     ApiService.destroy();
