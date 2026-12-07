@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import { toError } from "./api-service-utils.js";
 import { createDeadline } from "./request-deadline.js";
 import { HTTPError } from "./http-error.js";
+import { parseRetryAfter } from "./retry-policy.js";
 import { RateLimiter } from "./rate-limiter.js";
 import { closeStream, readJson } from "./response-stream.js";
 import { MAX_RESPONSE_BYTES } from "./validation.js";
@@ -87,7 +88,11 @@ export async function getJSON(
     stream = await openStream(session, message, deadline.cancellable);
     const status = message.status_code;
     if (status !== STATUS_OK) {
-      throw new HTTPError("Unexpected HTTP status", status);
+      const retryAfter = parseRetryAfter(
+        message.get_response_headers().get_one("Retry-After"),
+        Date.now(),
+      );
+      throw new HTTPError("Unexpected HTTP status", status, retryAfter);
     }
     if (message.get_response_headers().get_content_length() > MAX_RESPONSE_BYTES) {
       throw new HTTPError("JSON response too large", status);

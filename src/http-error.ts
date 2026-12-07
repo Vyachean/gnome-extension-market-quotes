@@ -2,10 +2,13 @@
 export class HTTPError extends Error {
   public readonly statusCode: number;
 
-  public constructor(message: string, statusCode: number) {
+  public readonly retryAfterMs: number | undefined;
+
+  public constructor(message: string, statusCode: number, retryAfterMs?: number) {
     super(message);
     this.name = "HTTPError";
     this.statusCode = statusCode;
+    this.retryAfterMs = retryAfterMs;
   }
 
   public format(separator = " "): string {

@@ -184,3 +184,6 @@ msgstr "Wert mit Standardeinstellungen, multipliziert mit "
 
 msgid "raw value without additional formatting"
 msgstr "Unformatierter Ausgangswert"
+
+msgid "Quote is outdated"
+msgstr "Kurs ist veraltet"

@@ -8,6 +8,8 @@ const MAX_HISTORY = 2;
 interface History {
   prices: PriceData[];
   error: Error | undefined;
+  receivedAt?: number;
+  stale?: boolean;
 }
 
 export class QuoteHistory {
@@ -38,12 +40,47 @@ export class QuoteHistory {
           subscriber.onUpdatePriceData([...prices]);
         });
       }
+      if (entry.stale === true) {
+        notify(subscriber, () => {
+          subscriber.onUpdateStale?.();
+        });
+      }
       if (error !== undefined) {
         notify(subscriber, () => {
           subscriber.onUpdateError(error);
         });
       }
     }
+  }
+
+  /** Mark age-based staleness independently of errors and return the next expiry delay. */
+  public expire(
+    targets: readonly Target[],
+    now: number,
+    wallTime: number,
+    maxAge: number,
+  ): number | undefined {
+    let next: number | undefined;
+    for (const target of targets) {
+      const entry = this.entries.get(target.key);
+      const price = entry?.prices[0];
+      if (entry?.receivedAt === undefined || price === undefined || entry.stale === true) {
+        continue;
+      }
+      const age = Math.max(now - entry.receivedAt, wallTime - price.date.getTime());
+      const remaining = maxAge - age;
+      if (remaining <= 0) {
+        entry.stale = true;
+        for (const subscriber of target.subscribers) {
+          notify(subscriber, () => {
+            subscriber.onUpdateStale?.();
+          });
+        }
+      } else {
+        next = Math.min(next ?? remaining, remaining);
+      }
+    }
+    return next;
   }
 
   public reportError(target: Target, error: Error): void {
@@ -57,12 +94,18 @@ export class QuoteHistory {
     }
   }
 
-  public receive(provider: BaseProvider.Api, target: Target, data: unknown, date: Date): boolean {
+  public receive(
+    provider: BaseProvider.Api,
+    target: Target,
+    data: unknown,
+    date: Date,
+    receivedAt = date.getTime(),
+  ): boolean {
     try {
       const value = provider.parseData(data, target.ticker);
       const previous = this.entries.get(target.key)?.prices ?? [];
       const prices = [{ date, value }, ...previous].slice(0, MAX_HISTORY);
-      this.entries.set(target.key, { error: undefined, prices });
+      this.entries.set(target.key, { error: undefined, prices, receivedAt, stale: false });
       this.replay(target);
       return true;
     } catch (error: unknown) {
