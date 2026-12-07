@@ -1,31 +1,31 @@
-import type * as BaseProvider from "./BaseProvider.js";
+import type * as BaseProvider from "./base-provider.js";
 
-export * as BaseProvider from "./BaseProvider.js";
+export * as BaseProvider from "./base-provider.js";
 
-import * as ProviderBinance from "./ProviderBinance.js";
-import * as ProviderBinanceFutures from "./ProviderBinanceFutures.js";
-import * as ProviderBit2C from "./ProviderBit2C.js";
-import * as ProviderBitfinex from "./ProviderBitfinex.js";
-import * as ProviderBitMEX from "./ProviderBitMEX.js";
-import * as ProviderBitPay from "./ProviderBitPay.js";
-import * as ProviderBitso from "./ProviderBitso.js";
-import * as ProviderBitstamp from "./ProviderBitstamp.js";
-import * as ProviderBuda from "./ProviderBuda.js";
-import * as ProviderBTCMarkets from "./ProviderBTCMarkets.js";
-import * as ProviderCexio from "./ProviderCexio.js";
-import * as ProviderCoinbase from "./ProviderCoinbase.js";
-import * as ProviderCoinGecko from "./ProviderCoinGecko.js";
-import * as ProviderCryptoCompare from "./ProviderCryptoCompare.js";
-import * as ProviderGate from "./ProviderGate.js";
-import * as ProviderHitBTC from "./ProviderHitBTC.js";
-import * as ProviderHTX from "./ProviderHTX.js";
-import * as ProviderKraken from "./ProviderKraken.js";
-import * as ProviderKucoin from "./ProviderKucoin.js";
-import * as ProviderMEXC from "./ProviderMEXC.js";
-import * as ProviderPaymium from "./ProviderPaymium.js";
-import * as ProviderPoloniex from "./ProviderPoloniex.js";
-import * as ProviderBybit from "./ProviderBybit.js";
-import * as ProviderBybitPerpetual from "./ProviderBybitPerpetual.js";
+import * as ProviderBinance from "./provider-binance.js";
+import * as ProviderBinanceFutures from "./provider-binance-futures.js";
+import * as ProviderBit2C from "./provider-bit2-c.js";
+import * as ProviderBitfinex from "./provider-bitfinex.js";
+import * as ProviderBitMEX from "./provider-bit-mex.js";
+import * as ProviderBitPay from "./provider-bit-pay.js";
+import * as ProviderBitso from "./provider-bitso.js";
+import * as ProviderBitstamp from "./provider-bitstamp.js";
+import * as ProviderBuda from "./provider-buda.js";
+import * as ProviderBTCMarkets from "./provider-btc-markets.js";
+import * as ProviderCexio from "./provider-cexio.js";
+import * as ProviderCoinbase from "./provider-coinbase.js";
+import * as ProviderCoinGecko from "./provider-coin-gecko.js";
+import * as ProviderCryptoCompare from "./provider-crypto-compare.js";
+import * as ProviderGate from "./provider-gate.js";
+import * as ProviderHitBTC from "./provider-hit-btc.js";
+import * as ProviderHTX from "./provider-htx.js";
+import * as ProviderKraken from "./provider-kraken.js";
+import * as ProviderKucoin from "./provider-kucoin.js";
+import * as ProviderMEXC from "./provider-mexc.js";
+import * as ProviderPaymium from "./provider-paymium.js";
+import * as ProviderPoloniex from "./provider-poloniex.js";
+import * as ProviderBybit from "./provider-bybit.js";
+import * as ProviderBybitPerpetual from "./provider-bybit-perpetual.js";
 
 const htx = new ProviderHTX.Api();
 

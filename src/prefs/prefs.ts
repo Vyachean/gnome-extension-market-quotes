@@ -3,14 +3,14 @@ import Gtk from "gi://Gtk";
 import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { registerGObjectClass } from "../gjs.js";
 
-import * as Format from "../format/Format.js";
+import * as Format from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 
-import * as BaseProviderConfigView from "./BaseProviderConfigView.js";
+import * as BaseProviderConfigView from "./base-provider-config-view.js";
 
 const { RegisteredComboBoxView: ComboBoxView, makeConfigRow } = BaseProviderConfigView;
-import type { ConfigModel } from "./IndicatorCollectionModel.js";
-import { RegisteredIndicatorCollectionModel as IndicatorCollectionModel } from "./IndicatorCollectionModel.js";
+import type { ConfigModel } from "./indicator-collection-model.js";
+import { RegisteredIndicatorCollectionModel as IndicatorCollectionModel } from "./indicator-collection-model.js";
 import type { GettextFunc } from "./gettext.js";
 
 type PreferencesGroupWithWidgetAdd = Adw.PreferencesGroup & {
@@ -34,18 +34,18 @@ function getMarginAll(v: number) {
 
 class IndicatorConfigView {
   public widget: Gtk.Box;
-  private readonly _indicatorConfig: ConfigModel;
-  private readonly _layoutIndicatorSettings: Gtk.Box;
-  private readonly _layoutProviderSettings: Gtk.Box;
-  private _apiConfigView: BaseProviderConfigView.BaseProviderConfigView | undefined;
+  private readonly indicatorConfig: ConfigModel;
+  private readonly layoutIndicatorSettings: Gtk.Box;
+  private readonly layoutProviderSettings: Gtk.Box;
+  private apiConfigView: BaseProviderConfigView.BaseProviderConfigView | undefined;
 
-  constructor(
+  public constructor(
     private readonly gettext: GettextFunc,
     indicatorConfig: ConfigModel,
   ) {
     const margin = 8;
 
-    this._indicatorConfig = indicatorConfig;
+    this.indicatorConfig = indicatorConfig;
 
     this.widget = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
@@ -56,11 +56,11 @@ class IndicatorConfigView {
         label: this.gettext("Indicator Settings"),
         ...getMarginAll(margin),
       });
-      this._layoutIndicatorSettings = new Gtk.Box({
+      this.layoutIndicatorSettings = new Gtk.Box({
         orientation: Gtk.Orientation.VERTICAL,
         ...getMarginAll(margin),
       });
-      frame.set_child(this._layoutIndicatorSettings);
+      frame.set_child(this.layoutIndicatorSettings);
       this.widget.append(frame);
     }
     {
@@ -68,37 +68,37 @@ class IndicatorConfigView {
         label: this.gettext("Provider Settings"),
         ...getMarginAll(margin),
       });
-      this._layoutProviderSettings = new Gtk.Box({
+      this.layoutProviderSettings = new Gtk.Box({
         orientation: Gtk.Orientation.VERTICAL,
         ...getMarginAll(margin),
       });
-      frame.set_child(this._layoutProviderSettings);
+      frame.set_child(this.layoutProviderSettings);
       this.widget.append(frame);
     }
 
-    this._addIndicatorSettings();
+    this.addIndicatorSettings();
 
-    this._selectApi(indicatorConfig.get("api"));
+    this.selectApi(indicatorConfig.get("api"));
   }
 
-  _addIndicatorSettings() {
-    const layout = this._layoutIndicatorSettings;
-    layout.append(this._confFormat());
-    layout.append(this._confShowChange());
-    layout.append(this._confProvider());
+  public addIndicatorSettings() {
+    const layout = this.layoutIndicatorSettings;
+    layout.append(this.confFormat());
+    layout.append(this.confShowChange());
+    layout.append(this.confProvider());
   }
 
-  _selectApi(api: string) {
-    const widget = this._layoutProviderSettings;
-    const config = this._indicatorConfig;
+  public selectApi(api: string) {
+    const widget = this.layoutProviderSettings;
+    const config = this.indicatorConfig;
 
-    if (this._apiConfigView) {
-      this._apiConfigView.destroy();
-      this._apiConfigView = undefined;
+    if (this.apiConfigView) {
+      this.apiConfigView.destroy();
+      this.apiConfigView = undefined;
     }
 
     try {
-      this._apiConfigView = new BaseProviderConfigView.BaseProviderConfigView(
+      this.apiConfigView = new BaseProviderConfigView.BaseProviderConfigView(
         this.gettext,
         api,
         widget,
@@ -109,15 +109,15 @@ class IndicatorConfigView {
     }
   }
 
-  destroy() {
-    if (this._apiConfigView) {
-      this._apiConfigView.destroy();
-      this._apiConfigView = undefined;
+  public destroy() {
+    if (this.apiConfigView) {
+      this.apiConfigView.destroy();
+      this.apiConfigView = undefined;
     }
   }
 
-  _confFormat(): Gtk.Widget {
-    const format = this._indicatorConfig.get("format");
+  public confFormat(): Gtk.Widget {
+    const format = this.indicatorConfig.get("format");
 
     const entry = new Gtk.Entry({
       text: format,
@@ -126,7 +126,7 @@ class IndicatorConfigView {
 
     entry.connect("changed", () => {
       try {
-        this._indicatorConfig.set("format", entry.text);
+        this.indicatorConfig.set("format", entry.text);
         entry.remove_css_class("error");
       } catch {
         entry.add_css_class("error");
@@ -136,8 +136,8 @@ class IndicatorConfigView {
     return makeConfigRow(this.gettext("Format"), entry);
   }
 
-  _confProvider(): Gtk.Widget {
-    const preset = this._indicatorConfig.get("api");
+  public confProvider(): Gtk.Widget {
+    const preset = this.indicatorConfig.get("api");
 
     const options: ComboBoxOptions[] = Object.keys(Providers).map((name) => ({
       active: false,
@@ -154,19 +154,19 @@ class IndicatorConfigView {
     const view = new ComboBoxView(options);
 
     view.connect((api) => {
-      this._selectApi(api);
+      this.selectApi(api);
     });
 
     return makeConfigRow(this.gettext("Provider"), view.widget);
   }
 
-  _confShowChange(): Gtk.Widget {
-    const preset = this._indicatorConfig.get("show_change");
+  public confShowChange(): Gtk.Widget {
+    const preset = this.indicatorConfig.get("show_change");
 
     const switchView = new Gtk.Switch({ active: preset });
 
     switchView.connect("notify::active", (obj) => {
-      this._indicatorConfig.set("show_change", obj.active);
+      this.indicatorConfig.set("show_change", obj.active);
     });
 
     return makeConfigRow(this.gettext("Show Change"), switchView);
@@ -175,20 +175,20 @@ class IndicatorConfigView {
 
 class BitcoinMarketsSettingsWidget extends Gtk.Box {
   private readonly gettext: GettextFunc;
-  private readonly _store: InstanceType<typeof IndicatorCollectionModel>;
-  private readonly _configLayout?: Gtk.Box;
-  private _treeView?: Gtk.TreeView;
-  private readonly _selection?: Gtk.TreeSelection;
-  private _delButton?: Gtk.Button;
-  private _indicatorConfigView: IndicatorConfigView | null = null;
+  private readonly store: InstanceType<typeof IndicatorCollectionModel>;
+  private readonly configLayout?: Gtk.Box;
+  private treeView?: Gtk.TreeView;
+  private readonly selection?: Gtk.TreeSelection;
+  private delButton?: Gtk.Button;
+  private indicatorConfigView: IndicatorConfigView | null = null;
 
-  constructor(ext: ExtensionPreferences) {
+  public constructor(ext: ExtensionPreferences) {
     super({
       orientation: Gtk.Orientation.HORIZONTAL,
     });
 
     this.gettext = ext.gettext.bind(ext);
-    this._store = new IndicatorCollectionModel(ext.getSettings());
+    this.store = new IndicatorCollectionModel(ext.getSettings());
 
     /* Sidebar (left) */
 
@@ -201,33 +201,33 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
       width_request: 240,
     });
 
-    sidebar.append(this._getTreeView());
-    sidebar.append(this._getToolbar());
+    sidebar.append(this.getTreeView());
+    sidebar.append(this.getToolbar());
 
     this.append(sidebar);
 
     /* Config (right) */
 
-    this._configLayout = new Gtk.Box({
+    this.configLayout = new Gtk.Box({
       // Margin: 10,
       orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
       vexpand: true,
     });
 
-    this.append(this._configLayout);
+    this.append(this.configLayout);
 
     /* Behavior */
 
-    this._selection = this._treeView!.get_selection();
-    this._selection.connect("changed", this._onSelectionChanged.bind(this));
+    this.selection = this.treeView!.get_selection();
+    this.selection.connect("changed", this.onSelectionChanged.bind(this));
   }
 
-  _getTreeView(): Gtk.TreeView {
-    this._treeView = new Gtk.TreeView({
+  public getTreeView(): Gtk.TreeView {
+    this.treeView = new Gtk.TreeView({
       headers_visible: false,
       hexpand: false,
-      model: this._store,
+      model: this.store,
       reorderable: true,
       vexpand: true,
     });
@@ -236,97 +236,97 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
     const renderer = new Gtk.CellRendererText();
     label.pack_start(renderer, true);
     label.add_attribute(renderer, "text", 0);
-    this._treeView.insert_column(label, 0);
+    this.treeView.insert_column(label, 0);
 
-    return this._treeView;
+    return this.treeView;
   }
 
-  _getToolbar(): Gtk.Box {
+  public getToolbar(): Gtk.Box {
     const toolbar = new Gtk.Box({});
 
     /* New widget button with menu */
     const newButton = new Gtk.Button({ icon_name: "list-add-symbolic" });
-    newButton.connect("clicked", this._addClicked.bind(this));
+    newButton.connect("clicked", this.addClicked.bind(this));
     toolbar.append(newButton);
 
     /* Delete button */
-    const delButton = (this._delButton = new Gtk.Button({ icon_name: "list-remove-symbolic" }));
-    delButton.connect("clicked", this._delClicked.bind(this));
+    const delButton = (this.delButton = new Gtk.Button({ icon_name: "list-remove-symbolic" }));
+    delButton.connect("clicked", this.delClicked.bind(this));
 
     toolbar.append(delButton);
 
-    this._updateToolbar();
+    this.updateToolbar();
 
     return toolbar;
   }
 
-  _onSelectionChanged() {
-    const [isSelected, , iter] = this._selection!.get_selected();
+  public onSelectionChanged() {
+    const [isSelected, , iter] = this.selection!.get_selected();
 
     if (isSelected && iter !== null) {
       try {
-        this._showIndicatorConfig(this._store.getConfig(iter));
+        this.showIndicatorConfig(this.store.getConfig(iter));
       } catch {
-        this._showIndicatorConfig(null);
+        this.showIndicatorConfig(null);
       }
     } else {
-      this._showIndicatorConfig(null);
+      this.showIndicatorConfig(null);
     }
 
-    this._updateToolbar();
+    this.updateToolbar();
   }
 
-  _showIndicatorConfig(indicatorConfig: ConfigModel | null) {
-    if (this._indicatorConfigView) {
-      this._indicatorConfigView.destroy();
-      this._configLayout!.remove(this._indicatorConfigView.widget);
-      this._indicatorConfigView = null;
+  public showIndicatorConfig(indicatorConfig: ConfigModel | null) {
+    if (this.indicatorConfigView) {
+      this.indicatorConfigView.destroy();
+      this.configLayout!.remove(this.indicatorConfigView.widget);
+      this.indicatorConfigView = null;
     }
 
     if (indicatorConfig === null) {
       return;
     }
 
-    this._indicatorConfigView = new IndicatorConfigView(this.gettext, indicatorConfig);
-    this._configLayout!.append(this._indicatorConfigView.widget);
+    this.indicatorConfigView = new IndicatorConfigView(this.gettext, indicatorConfig);
+    this.configLayout!.append(this.indicatorConfigView.widget);
   }
 
-  _updateToolbar() {
+  public updateToolbar() {
     let sensitive = false;
 
-    if (this._selection) {
-      const [isSelected] = this._selection.get_selected();
+    if (this.selection) {
+      const [isSelected] = this.selection.get_selected();
       sensitive = isSelected;
     }
 
-    this._delButton!.set_sensitive(sensitive);
+    this.delButton!.set_sensitive(sensitive);
   }
 
-  _addClicked() {
-    this._store.append();
-    this._updateToolbar();
+  public addClicked() {
+    this.store.append();
+    this.updateToolbar();
   }
 
-  _delClicked() {
-    const [isSelected, , iter] = this._selection!.get_selected();
+  public delClicked() {
+    const [isSelected, , iter] = this.selection!.get_selected();
 
     if (isSelected && iter !== null) {
-      this._store.remove(iter);
+      this.store.remove(iter);
     }
 
-    this._updateToolbar();
+    this.updateToolbar();
   }
 
-  destroyView() {
-    this._indicatorConfigView?.destroy();
-    this._indicatorConfigView = null;
+  public destroyView() {
+    this.indicatorConfigView?.destroy();
+    this.indicatorConfigView = null;
   }
 }
 
 const RegisteredBitcoinMarketsSettingsWidget = registerGObjectClass(BitcoinMarketsSettingsWidget);
 
 export default class BitcoinMarketsSettings extends ExtensionPreferences {
-  override async fillPreferencesWindow(
+  public override async fillPreferencesWindow(
     window: Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0],
   ): Promise<void> {
     const page = new Adw.PreferencesPage();

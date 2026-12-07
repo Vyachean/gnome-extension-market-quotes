@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import * as assert from "node:assert";
 
 import { getProvider, type ProviderKey, Providers } from "../src/providers/index.js";
-import { throwNoData, throwApiError, formatSymbol } from "../src/providers/BaseProvider.js";
+import { throwNoData, throwApiError, formatSymbol } from "../src/providers/base-provider.js";
 
 // Mock response data for different provider types
 const mockResponses = {
@@ -33,44 +33,44 @@ const mockResponses = {
   },
 };
 
-describe("providers", () => {
-  describe("getLast method parsing", function () {
-    it("should parse Binance response correctly", function () {
+void describe("providers", () => {
+  void describe("getLast method parsing", () => {
+    void it("should parse Binance response correctly", () => {
       const provider = getProvider("binance");
       const ticker = { base: "BTC", quote: "USDT" };
       const result = provider.getLast(mockResponses.binance, ticker);
       assert.strictEqual(result, "56379.30000000");
     });
 
-    it("should parse BitPay response correctly", function () {
+    void it("should parse BitPay response correctly", () => {
       const provider = getProvider("bitpay");
       const ticker = { base: "BTC", quote: "USD" };
       const result = provider.getLast(mockResponses.bitpay, ticker);
       assert.strictEqual(result, 56451.73);
     });
 
-    it("should parse Bitfinex response correctly", function () {
+    void it("should parse Bitfinex response correctly", () => {
       const provider = getProvider("bitfinex");
       const ticker = { base: "BTC", quote: "USD" };
       const result = provider.getLast(mockResponses.bitfinex, ticker);
       assert.strictEqual(result, 56438.1);
     });
 
-    it("should parse Coinbase response correctly", function () {
+    void it("should parse Coinbase response correctly", () => {
       const provider = getProvider("coinbase");
       const ticker = { base: "BTC", quote: "USD" };
       const result = provider.getLast(mockResponses.coinbase, ticker);
       assert.strictEqual(result, "56451.73");
     });
 
-    it("should parse Kraken response correctly", function () {
+    void it("should parse Kraken response correctly", () => {
       const provider = getProvider("kraken");
       const ticker = { base: "XXBT", quote: "ZUSD" };
       const result = provider.getLast(mockResponses.kraken, ticker);
       assert.strictEqual(result, "56438.10000");
     });
 
-    it("should parse CoinGecko response correctly", function () {
+    void it("should parse CoinGecko response correctly", () => {
       const provider = getProvider("coingecko");
       const ticker = { base: "bitcoin", quote: "usd" };
       const result = provider.getLast(mockResponses.coinGecko, ticker);
@@ -78,8 +78,8 @@ describe("providers", () => {
     });
   });
 
-  describe("error handling", function () {
-    it("should throw error for invalid BitPay response", function () {
+  void describe("error handling", () => {
+    void it("should throw error for invalid BitPay response", () => {
       const provider = getProvider("bitpay");
       const ticker = { base: "BTC", quote: "INVALID" };
       assert.throws(() => {
@@ -87,7 +87,7 @@ describe("providers", () => {
       }, /no data for quote INVALID/);
     });
 
-    it("should throw error for Kraken error response", function () {
+    void it("should throw error for Kraken error response", () => {
       const provider = getProvider("kraken");
       const ticker = { base: "XXBT", quote: "ZUSD" };
       const errorResponse = {
@@ -99,7 +99,7 @@ describe("providers", () => {
       }, /Some error occurred/);
     });
 
-    it("should throw error for missing Kraken pair", function () {
+    void it("should throw error for missing Kraken pair", () => {
       const provider = getProvider("kraken");
       const ticker = { base: "INVALID", quote: "ZUSD" };
       assert.throws(() => {
@@ -108,8 +108,8 @@ describe("providers", () => {
     });
   });
 
-  describe("parseData method", function () {
-    it("should convert getLast result to number", function () {
+  void describe("parseData method", () => {
+    void it("should convert getLast result to number", () => {
       const provider = getProvider("binance");
       const ticker = { base: "BTC", quote: "USDT" };
       const result = provider.parseData(mockResponses.binance, ticker);
@@ -117,7 +117,7 @@ describe("providers", () => {
       assert.strictEqual(result, 56379.3);
     });
 
-    it("should handle string prices", function () {
+    void it("should handle string prices", () => {
       const provider = getProvider("kraken");
       const ticker = { base: "XXBT", quote: "ZUSD" };
       const result = provider.parseData(mockResponses.kraken, ticker);
@@ -126,28 +126,28 @@ describe("providers", () => {
     });
   });
 
-  describe("BaseProvider helpers", function () {
-    it("throwNoData should throw with correct message", function () {
+  void describe("BaseProvider helpers", () => {
+    void it("throwNoData should throw with correct message", () => {
       assert.throws(() => throwNoData("quote", "EUR"), /no data for quote EUR/);
     });
 
-    it("throwApiError should throw with provided message", function () {
+    void it("throwApiError should throw with provided message", () => {
       assert.throws(() => throwApiError("rate limit exceeded"), /rate limit exceeded/);
     });
 
-    it('throwApiError should throw "unknown error" when undefined', function () {
+    void it('throwApiError should throw "unknown error" when undefined', () => {
       assert.throws(() => throwApiError(undefined), /unknown error/);
     });
 
-    it("formatSymbol should concatenate and uppercase", function () {
+    void it("formatSymbol should concatenate and uppercase", () => {
       assert.strictEqual(formatSymbol("btc", "usd"), "BTCUSD");
       assert.strictEqual(formatSymbol("Eth", "Eur"), "ETHEUR");
       assert.strictEqual(formatSymbol("BTC", "USDT"), "BTCUSDT");
     });
   });
 
-  describe("provider metadata", function () {
-    it("should have valid apiName for all providers", function () {
+  void describe("provider metadata", () => {
+    void it("should have valid apiName for all providers", () => {
       Object.keys(Providers).forEach((name: ProviderKey) => {
         const provider = getProvider(name);
         assert.strictEqual(typeof provider.apiName, "string");
@@ -155,7 +155,7 @@ describe("providers", () => {
       });
     });
 
-    it("should have valid interval for all providers", function () {
+    void it("should have valid interval for all providers", () => {
       Object.keys(Providers).forEach((name: ProviderKey) => {
         const provider = getProvider(name);
         assert.strictEqual(typeof provider.interval, "number");
@@ -163,7 +163,7 @@ describe("providers", () => {
       });
     });
 
-    it("should have default ticker for all providers", function () {
+    void it("should have default ticker for all providers", () => {
       Object.keys(Providers).forEach((name: ProviderKey) => {
         const provider = getProvider(name);
         const ticker = provider.getDefaultTicker();
@@ -174,8 +174,8 @@ describe("providers", () => {
   });
 });
 
-describe("untrusted provider payloads", () => {
-  it("rejects non-finite, non-positive and non-numeric prices", () => {
+void describe("untrusted provider payloads", () => {
+  void it("rejects non-finite, non-positive and non-numeric prices", () => {
     const provider = getProvider("binance");
     const ticker = { base: "BTC", quote: "USDT" };
     for (const price of [null, undefined, false, "", " ", "NaN", Infinity, 0, -1, {}, []]) {
@@ -185,10 +185,10 @@ describe("untrusted provider payloads", () => {
       );
     }
   });
-  it("rejects inherited provider names", () => {
+  void it("rejects inherited provider names", () => {
     assert.throws(() => getProvider("constructor"), /unknown api/);
   });
-  it("rejects malformed price objects", () => {
+  void it("rejects malformed price objects", () => {
     const provider = getProvider("binance");
     const ticker = { base: "BTC", quote: "USDT" };
     for (const payload of [null, [], 7, "invalid"]) {
