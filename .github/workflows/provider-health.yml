@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   probe:
-    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets'
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
