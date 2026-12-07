@@ -163,7 +163,7 @@ export class MarketIndicator implements Subscriber {
       if (error instanceof HTTPError) {
         message = error.format("\n\n");
       } else if (error instanceof Error) {
-        message = error.message;
+        ({ message } = error);
       }
       text += `\n\n${message.slice(0, MAX_ERROR_LENGTH)}`;
     }

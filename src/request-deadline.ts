@@ -11,6 +11,7 @@ interface Deadline {
 export function createDeadline(parent: Gio.Cancellable | null, milliseconds: number): Deadline {
   const cancellable = new Gio.Cancellable();
   let expired = false;
+  let disposed = false;
   const connection = parent?.connect(() => {
     cancellable.cancel();
   });
@@ -22,6 +23,10 @@ export function createDeadline(parent: Gio.Cancellable | null, milliseconds: num
   return {
     cancellable,
     dispose: () => {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
       timeoutRemove(source);
       if (parent !== null && connection !== undefined && connection !== 0) {
         parent.disconnect(connection);

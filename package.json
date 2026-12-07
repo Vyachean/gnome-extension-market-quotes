@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "description": "GNOME Shell extension displaying cryptocurrency and currency market quotes",
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit && tsc -p scripts/tools/tsconfig.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit && tsc -p test/gjs/tsconfig.json --noEmit && tsc -p scripts/tools/tsconfig.json --noEmit",
     "lint": "oxlint --type-aware --max-warnings=0 --report-unused-disable-directives-severity error src test scripts/tools/provider-health.ts",
     "format:check": "oxfmt --check src test scripts/tools/provider-health.ts",
     "format:write": "oxfmt --write src test scripts/tools/provider-health.ts",
-    "build": "tsc && tsc -p test/tsconfig.json && tsc -p scripts/tools/tsconfig.json",
+    "build": "tsc && tsc -p test/tsconfig.json && tsc -p test/gjs/tsconfig.json && tsc -p scripts/tools/tsconfig.json",
     "test": "node --test build/test/*.js",
+    "test:gjs": "G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/network-smoke.js",
     "coverage": "node --test --experimental-test-coverage build/test/*.js",
     "package": "bash scripts/package.sh",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm test && npm run package"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm test && npm run test:gjs && npm run package"
   },
   "repository": {
     "type": "git",
