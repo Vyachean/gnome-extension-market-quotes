@@ -1,6 +1,6 @@
 import Gio from "gi://Gio";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import * as Scripting from "resource:///org/gnome/shell/ui/scripting.js";
+import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 
@@ -8,19 +8,49 @@ const UUID = "bitcoin-markets@ottoallmendinger.github.com";
 const PREFIX = "bitcoin-market-indicator-";
 export const METRICS = {};
 
+// GNOME 51 renamed these states; the GIR package still exposes the old enum names.
+function readStateEnum(value: unknown): { active: number; inactive: number } {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("ACTIVE" in value) ||
+    !("INACTIVE" in value) ||
+    typeof value.ACTIVE !== "number" ||
+    typeof value.INACTIVE !== "number"
+  ) {
+    throw new TypeError("GNOME 51 extension states unavailable");
+  }
+  return { active: value.ACTIVE, inactive: value.INACTIVE };
+}
+
+const states = readStateEnum(ExtensionState);
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
 async function until(predicate: () => boolean, description: string): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (predicate()) {
       return;
     }
     // oxlint-disable-next-line eslint/no-await-in-loop -- wait for a real Shell state transition
-    await Scripting.sleep(100);
+    await wait(100);
   }
   throw new Error(`Timed out: ${description}`);
 }
 
-function state(): ExtensionState | undefined {
-  return Main.extensionManager.lookup(UUID)?.state;
+function state(): unknown {
+  const extension: unknown = Main.extensionManager.lookup(UUID);
+  if (typeof extension !== "object" || extension === null || !("state" in extension)) {
+    return undefined;
+  }
+  return extension.state;
 }
 
 function indicators(): string[] {
@@ -37,7 +67,7 @@ async function toggle(enabled: boolean): Promise<void> {
     : Main.extensionManager.disableExtension(UUID);
   assert(accepted, "Extension manager rejected state change");
   await until(
-    () => state() === (enabled ? ExtensionState.ACTIVE : ExtensionState.INACTIVE),
+    () => state() === (enabled ? states.active : states.inactive),
     "extension state",
   );
 }
@@ -56,7 +86,10 @@ async function checkSettings(settings: Gio.Settings, valid: readonly [string, st
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Unnecessary indicator recreation");
   settings.set_strv("indicators", [first, "invalid JSON", second]);
   await count(2);
-  assert(settings.get_strv("indicators")[1] === "invalid JSON", "Malformed settings silently overwritten");
+  assert(
+    settings.get_strv("indicators")[1] === "invalid JSON",
+    "Malformed settings silently overwritten",
+  );
   settings.set_strv("indicators", []);
   await count(0);
   settings.set_strv("indicators", [...valid]);
@@ -68,7 +101,7 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   await count(0);
   const [first] = valid;
   settings.set_strv("indicators", [first]);
-  await Scripting.sleep(200);
+  await wait(200);
   assert(indicators().length === 0, "Settings callback survives disable");
   await toggle(true);
   await count(1);
@@ -77,7 +110,7 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
 }
 
 export async function run(): Promise<void> {
-  await until(() => state() === ExtensionState.ACTIVE, "initial activation");
+  await until(() => state() === states.active, "initial activation");
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.bitcoin-markets" });
   const original = settings.get_strv("indicators");
   const firstRun = settings.get_boolean("first-run");
@@ -89,9 +122,9 @@ export async function run(): Promise<void> {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
       await checkCycle(settings, valid);
     }
-    console.log("BITCOIN_SHELL_SMOKE_OK");
+    print("BITCOIN_SHELL_SMOKE_OK");
   } finally {
-    if (state() === ExtensionState.ACTIVE) {
+    if (state() === states.active) {
       await toggle(false);
     }
     await count(0);

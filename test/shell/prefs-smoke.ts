@@ -18,7 +18,7 @@ function find<T extends Gtk.Widget>(
   predicate: (widget: Gtk.Widget) => widget is T,
   description: string,
 ): T {
-  const widget = [...descendants(root)].find(predicate);
+  const widget = [...descendants(root)].find((candidate) => predicate(candidate));
   assert(widget !== undefined, `Missing widget: ${description}`);
   return widget;
 }
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     assert(window.get_mapped(), "Preferences not mapped");
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
-    console.log("BITCOIN_PREFS_SMOKE_OK");
+    print("BITCOIN_PREFS_SMOKE_OK");
   } finally {
     window.destroy();
   }
