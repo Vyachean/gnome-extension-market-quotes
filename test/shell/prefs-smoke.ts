@@ -67,11 +67,13 @@ async function checkEditing(
   initial: string,
 ): Promise<void> {
   assert(rows(page).length === 2, "Malformed saved row not preserved");
-  quote(page).text = "GEL";
+  const editor = quote(page);
+  editor.text = "GEL";
   assert(firstSaved(settings) === initial, "Draft persisted before Apply");
   button(page, "Apply").emit("clicked");
   await settle();
   assert(parseIndicator(firstSaved(settings)).quote === "GEL", "Valid edit not saved");
+  assert(quote(page) === editor, "Apply recreated the editor");
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
 
   quote(page).text = "USD&bad=1";
@@ -98,6 +100,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   add.emit("clicked");
   const [first, second] = rows(page);
   assert(first !== undefined && second !== undefined && rows(page).length === 2, "Add row failed");
+  assert(second.expanded, "New indicator editor did not open");
   const originalTitle = first.title;
   const addedTitle = second.title;
   assert(originalTitle !== addedTitle, "Reorder fixture must use distinct indicators");
@@ -106,6 +109,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   const [moved, original] = rows(page);
   assert(moved !== undefined && original !== undefined, "Reordered rows missing");
   assert(moved.title === addedTitle && original.title === originalTitle, "Reorder failed");
+  assert(moved.expanded, "Reordering collapsed the active editor");
   moved.expanded = true;
   button(moved, "Remove").emit("clicked");
   assert(rows(page).length === 1, "Remove failed");
