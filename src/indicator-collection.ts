@@ -64,8 +64,8 @@ export class IndicatorCollection {
       }
     }
 
-    // Reuse existing panel actors and keep subscriptions until the final target set
-    // is known, so resizing does not discard unaffected quotes or cancel their requests.
+    // Reuse panel actors and retain subscriptions until the final target set is known.
+    // Resizing must not discard unaffected quotes or cancel their requests.
     for (const indicator of this.indicators.splice(arrOptions.length)) {
       indicator?.destroy();
     }
