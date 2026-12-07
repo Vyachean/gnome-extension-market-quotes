@@ -140,3 +140,34 @@ await describe("retired providers", async () => {
     assert.throws(() => provider.getUrl(options), /requires authentication/u);
   });
 });
+
+await describe("Buda and CEX.IO response identity", async () => {
+  await it("checks Buda market and price denomination", () => {
+    const provider = getProvider("buda");
+    const ticker = { base: "btc", quote: "clp" };
+    const payload = { ticker: { last_price: ["123", "CLP"], market_id: "BTC-CLP" } };
+    assert.equal(provider.parseData(payload, ticker), 123);
+    assert.equal(provider.getUrl(ticker), "https://www.buda.com/api/v2/markets/btc-clp/ticker");
+    assert.throws(
+      () => provider.parseData(payload, { base: "ETH", quote: "CLP" }),
+      /unexpected market identifier/u,
+    );
+    assert.throws(
+      () =>
+        provider.parseData({ ticker: { last_price: ["123", "USD"], market_id: "BTC-CLP" } }, ticker),
+      /unexpected quote currency/u,
+    );
+  });
+
+  await it("checks CEX.IO pair and uses uppercase REST symbols", () => {
+    const provider = getProvider("cexio");
+    const ticker = { base: "btc", quote: "usd" };
+    assert.equal(provider.getUrl(ticker), "https://cex.io/api/ticker/BTC/USD");
+    assert.equal(provider.parseData({ last: "123", pair: "BTC:USD" }, ticker), 123);
+    assert.throws(
+      () => provider.parseData({ last: "123", pair: "ETH:USD" }, ticker),
+      /unexpected currency pair/u,
+    );
+    assert.throws(() => provider.parseData({ last: "123" }, ticker), /unexpected currency pair/u);
+  });
+});

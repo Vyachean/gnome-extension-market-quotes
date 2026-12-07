@@ -4,13 +4,13 @@ Display compact, configurable market quotes directly in the GNOME Shell panel. T
 
 ## Compatibility and providers
 
-GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
+GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
 
 ## Installation and updates
 
 Market Quotes is an independently maintained successor to the original Bitcoin Markets extension. Its UUID is `market-quotes@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
 
-[Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
+[Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Register the published stable release source and inspect the installation plan:
 
 ```sh
 extstream add https://github.com/Vyachean/gnome-extension-market-quotes 51
@@ -18,7 +18,7 @@ extstream install market-quotes@vyachean.github.io --dry-run
 extstream check
 ```
 
-Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Do not assume registration or installation works before the stable release and actual verification.
+Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Verify the registration and installation plan on your system before applying changes.
 
 Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases):
 
