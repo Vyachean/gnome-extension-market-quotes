@@ -1,6 +1,7 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 
+import { translateDocumentation } from "./documentation-labels.js";
 import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 import { parseIndicator, type IndicatorOptions } from "../settings.js";
@@ -111,6 +112,20 @@ function addFields(
   row.add_row(show);
 }
 
+function updateProviderStatus(
+  row: Adw.ExpanderRow,
+  options: IndicatorOptions,
+  translate: Translate,
+): void {
+  if (getProvider(options.api).retired) {
+    row.subtitle = translate("Provider is no longer supported. Select another provider.");
+    row.add_css_class("error");
+  } else {
+    row.subtitle = "";
+    row.remove_css_class("error");
+  }
+}
+
 export function indicatorEditor(
   draft: IndicatorDraft,
   index: number,
@@ -149,7 +164,7 @@ export function indicatorEditor(
     }
     for (const [label, uri] of getProvider(options.api).apiDocs) {
       if (label !== undefined && uri !== undefined) {
-        links.append(new Gtk.LinkButton({ label: translate(label), uri }));
+        links.append(new Gtk.LinkButton({ label: translateDocumentation(label, translate), uri }));
       }
     }
   };
@@ -160,23 +175,14 @@ export function indicatorEditor(
     try {
       const validated = parseIndicator(JSON.stringify(options));
       row.title = getProvider(validated.api).getLabel(validated);
-      if (getProvider(validated.api).retired) {
-        row.subtitle = translate("Provider is no longer supported. Select another provider.");
-        row.add_css_class("error");
-      } else {
-        row.subtitle = "";
-        row.remove_css_class("error");
-      }
+      updateProviderStatus(row, validated, translate);
     } catch {
       row.subtitle = translate("Check the indicator values and format.");
       row.add_css_class("error");
     }
     actions.changed();
   };
-  if (getProvider(options.api).retired) {
-    row.subtitle = translate("Provider is no longer supported. Select another provider.");
-    row.add_css_class("error");
-  }
+  updateProviderStatus(row, options, translate);
   addFields(row, options, changed, translate);
   updateLinks();
   row.add_row(help);

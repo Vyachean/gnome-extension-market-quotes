@@ -14,6 +14,7 @@ REQUIRED = {
     "locale/de/LC_MESSAGES/gnome-shell-bitcoin-markets.mo",
     "locale/es/LC_MESSAGES/gnome-shell-bitcoin-markets.mo",
     "locale/pt_BR/LC_MESSAGES/gnome-shell-bitcoin-markets.mo",
+    "locale/ru/LC_MESSAGES/gnome-shell-bitcoin-markets.mo",
 }
 
 with ZipFile(sys.argv[1]) as archive:

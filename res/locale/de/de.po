@@ -1,16 +1,12 @@
-# German translations for PACKAGE package
-# German messages for PACKAGE.
-# Copyright (C) 2013 THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the PACKAGE package.
-# Otto <otto.allmendinger@gmail.com>, 2013.
-#
+# German translations for Bitcoin Markets.
+# Distributed under the same MIT license as Bitcoin Markets.
+# Existing translations: original project contributors; updated with AI assistance.
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2020-01-19 19:43+0100\n"
-"PO-Revision-Date: 2013-09-10 22:40+0200\n"
-"Last-Translator: Otto <otto.allmendinger@gmail.com>\n"
+"Project-Id-Version: gnome-shell-bitcoin-markets\n"
+"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-shell-bitcoin-markets/issues\n"
+"PO-Revision-Date: 2026-12-07 00:00+0000\n"
+"Last-Translator: Bitcoin Markets contributors\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -18,94 +14,173 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/prefs/BaseProviderConfigView.ts:145
+msgid "API Docs"
+msgstr "API-Dokumentation"
+
+msgid "Active Markets (JSON)"
+msgstr "Aktive Märkte (JSON)"
+
+msgid "Add indicator"
+msgstr "Indikator hinzufügen"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "Apply your changes before closing, or discard them."
+msgstr "Wenden Sie Ihre Änderungen vor dem Schließen an oder verwerfen Sie sie."
+
+msgid "Asset Pairs (JSON)"
+msgstr "Handelspaare (JSON)"
+
 msgid "Base"
-msgstr "Basis"
+msgstr "Basiswährung"
 
-#: src/format/Format.ts:57
 msgid "Base currency code"
-msgstr "Code Basiswährung"
+msgstr "Code der Basiswährung"
 
-#: src/format/Format.ts:58
 msgid "Base currency symbol"
-msgstr "Symbol Basiswährung"
+msgstr "Symbol der Basiswährung"
 
-#: src/format/Format.ts:59
+msgid "Bitcoin Markets Indicator"
+msgstr "Bitcoin-Markets-Indikator"
+
 msgid "Bitcoin symbol (₿)"
 msgstr "Bitcoin-Symbol (₿)"
 
-#: src/prefs/prefs.ts:117
+msgid "Books (JSON)"
+msgstr "Orderbücher (JSON)"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Cannot apply changes. Check the indicator values and format."
+msgstr "Änderungen konnten nicht angewendet werden. Prüfen Sie die Indikatorwerte und das Format."
+
+msgid "Changes applied"
+msgstr "Änderungen angewendet"
+
+msgid "Changes are saved only when you apply them."
+msgstr "Änderungen werden erst beim Anwenden gespeichert."
+
+msgid "Check the indicator values and format."
+msgstr "Prüfen Sie die Indikatorwerte und das Format."
+
+msgid "Coins List (JSON)"
+msgstr "Coin-Liste (JSON)"
+
+msgid "Configuration"
+msgstr "Konfiguration"
+
+msgid "Configuration reloaded"
+msgstr "Konfiguration neu geladen"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "Discard and reload"
+msgstr "Verwerfen und neu laden"
+
 msgid "Format"
 msgstr "Format"
 
-#: src/format/Format.ts:64
-msgid "formatted value with 0 decimals"
-msgstr "formatierter Wert mit 0 Nachkommastellen"
-
-#: src/format/Format.ts:65
-msgid "formatted value with 1 decimal"
-msgstr "formatierter Wert mit 1 Nachkommastelle"
-
-#: src/format/Format.ts:66
-msgid "formatted value with 2 decimals"
-msgstr "formatierter Wert mit 2 Nachkommastellen"
-
-#: src/format/Format.ts:68
-msgid "formatted value with 8 decimals"
-msgstr "formatierter Wert mit 8 Nachkommastellen"
-
-#: src/format/Format.ts:60
-msgid "formatted value with defaults"
-msgstr "formatierter Wert mit Standardwerten"
-
-#: src/format/Format.ts:61
-msgid "formatted value with defaults, divided by "
-msgstr "formatierter Wert mit Standardwerten, geteilt durch "
-
-#: src/format/Format.ts:62 src/format/Format.ts:63
-msgid "formatted value with defaults, multiplied by "
-msgstr "formatierter Wert mit Standardwerten, multipliziert mit "
-
-#: src/prefs/BaseProviderConfigView.ts:180
 msgid "Help"
 msgstr "Hilfe"
 
-#: src/prefs/prefs.ts:52
-msgid "Indicator Settings"
-msgstr "Indikator-Einstellungen"
+msgid "Indicator order"
+msgstr "Reihenfolge der Indikatoren"
 
-#: src/prefs/prefs.ts:139
+msgid "Indicators"
+msgstr "Indikatoren"
+
+msgid "Invalid indicator configuration"
+msgstr "Ungültige Indikatorkonfiguration"
+
+msgid "Last received quote"
+msgstr "Letzter empfangener Kurs"
+
+msgid "Market Data"
+msgstr "Marktdaten"
+
+msgid "Move down"
+msgstr "Nach unten"
+
+msgid "Move up"
+msgstr "Nach oben"
+
+msgid "Pairs (JSON)"
+msgstr "Paare (JSON)"
+
 msgid "Provider"
 msgstr "Anbieter"
 
-#: src/prefs/prefs.ts:63
-msgid "Provider Settings"
-msgstr "Anbietereinstellungen"
+msgid "Provider is no longer supported. Select another provider."
+msgstr "Anbieter wird nicht mehr unterstützt. Wählen Sie einen anderen Anbieter."
 
-#: src/prefs/BaseProviderConfigView.ts:149
 msgid "Quote"
-msgstr "Kurs"
+msgstr "Kurswährung"
 
-#: src/format/Format.ts:55
 msgid "Quote currency code"
-msgstr "Code Kurswährungs"
+msgstr "Code der Kurswährung"
 
-#: src/format/Format.ts:56
 msgid "Quote currency symbol"
-msgstr "Symbol Kurswährung"
+msgstr "Symbol der Kurswährung"
 
-#: src/format/Format.ts:69
-msgid "raw value without additional formatting"
-msgstr "unformatierter Ausgangswert"
+msgid "Remove"
+msgstr "Entfernen"
 
-#: src/extension.ts:83
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+msgid "Reset invalid configuration"
+msgstr "Ungültige Konfiguration zurücksetzen"
+
+msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr "Gespeicherte Daten bleiben erhalten, bis Sie sie zurücksetzen oder entfernen."
+
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: src/prefs/prefs.ts:163
-msgid "Show Base Currency"
-msgstr "Währung"
+msgid "Settings changed elsewhere. Reload before applying changes."
+msgstr "Einstellungen wurden an anderer Stelle geändert. Laden Sie sie vor dem Anwenden neu."
 
-#: src/prefs/prefs.ts:151
 msgid "Show Change"
-msgstr "Zeige Änderung"
+msgstr "Kursänderung anzeigen"
+
+msgid "Symbols (JSON)"
+msgstr "Symbole (JSON)"
+
+msgid "Unknown error"
+msgstr "Unbekannter Fehler"
+
+msgid "Unsaved changes"
+msgstr "Ungespeicherte Änderungen"
+
+msgid "formatted in moscow time"
+msgstr "als Moscow Time formatiert"
+
+msgid "formatted in moscow time as segment characters"
+msgstr "Moscow Time als Segmentzeichen"
+
+msgid "formatted value with 0 decimals"
+msgstr "Wert mit 0 Nachkommastellen"
+
+msgid "formatted value with 1 decimal"
+msgstr "Wert mit 1 Nachkommastelle"
+
+msgid "formatted value with 2 decimals"
+msgstr "Wert mit 2 Nachkommastellen"
+
+msgid "formatted value with 8 decimals"
+msgstr "Wert mit 8 Nachkommastellen"
+
+msgid "formatted value with defaults"
+msgstr "Wert mit Standardeinstellungen"
+
+msgid "formatted value with defaults, divided by "
+msgstr "Wert mit Standardeinstellungen, geteilt durch "
+
+msgid "formatted value with defaults, multiplied by "
+msgstr "Wert mit Standardeinstellungen, multipliziert mit "
+
+msgid "raw value without additional formatting"
+msgstr "Unformatierter Ausgangswert"

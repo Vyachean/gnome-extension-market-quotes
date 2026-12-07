@@ -1,113 +1,186 @@
-# Spanish translations for PACKAGE package
-# Traducciones en español para el paquete PACKAGE.
-# Copyright (C) 2013 THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the PACKAGE package.
-# Otto <otto.allmendinger@gmail.com>, 2013.
-#
+# Spanish translations for Bitcoin Markets.
+# Distributed under the same MIT license as Bitcoin Markets.
+# Existing translations: original project contributors; updated with AI assistance.
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2020-01-19 19:43+0100\n"
-"PO-Revision-Date: 2016-10-22 14:53+0200\n"
-"Last-Translator: Kurolox <kurolox@gmail.com>\n"
+"Project-Id-Version: gnome-shell-bitcoin-markets\n"
+"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-shell-bitcoin-markets/issues\n"
+"PO-Revision-Date: 2026-12-07 00:00+0000\n"
+"Last-Translator: Bitcoin Markets contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/prefs/BaseProviderConfigView.ts:145
+msgid "API Docs"
+msgstr "Documentación de la API"
+
+msgid "Active Markets (JSON)"
+msgstr "Mercados activos (JSON)"
+
+msgid "Add indicator"
+msgstr "Añadir indicador"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Apply your changes before closing, or discard them."
+msgstr "Aplica los cambios antes de cerrar o descártalos."
+
+msgid "Asset Pairs (JSON)"
+msgstr "Pares de activos (JSON)"
+
 msgid "Base"
-msgstr ""
+msgstr "Moneda base"
 
-#: src/format/Format.ts:57
 msgid "Base currency code"
-msgstr ""
+msgstr "Código de la moneda base"
 
-#: src/format/Format.ts:58
 msgid "Base currency symbol"
-msgstr ""
+msgstr "Símbolo de la moneda base"
 
-#: src/format/Format.ts:59
+msgid "Bitcoin Markets Indicator"
+msgstr "Indicador de Bitcoin Markets"
+
 msgid "Bitcoin symbol (₿)"
-msgstr ""
+msgstr "Símbolo de bitcoin (₿)"
 
-#: src/prefs/prefs.ts:117
+msgid "Books (JSON)"
+msgstr "Libros de órdenes (JSON)"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Cannot apply changes. Check the indicator values and format."
+msgstr "No se pueden aplicar los cambios. Comprueba los valores y el formato del indicador."
+
+msgid "Changes applied"
+msgstr "Cambios aplicados"
+
+msgid "Changes are saved only when you apply them."
+msgstr "Los cambios solo se guardan al aplicarlos."
+
+msgid "Check the indicator values and format."
+msgstr "Comprueba los valores y el formato del indicador."
+
+msgid "Coins List (JSON)"
+msgstr "Lista de monedas (JSON)"
+
+msgid "Configuration"
+msgstr "Configuración"
+
+msgid "Configuration reloaded"
+msgstr "Configuración recargada"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Discard and reload"
+msgstr "Descartar y recargar"
+
 msgid "Format"
-msgstr ""
+msgstr "Formato"
 
-#: src/format/Format.ts:64
-msgid "formatted value with 0 decimals"
-msgstr ""
-
-#: src/format/Format.ts:65
-msgid "formatted value with 1 decimal"
-msgstr ""
-
-#: src/format/Format.ts:66
-msgid "formatted value with 2 decimals"
-msgstr ""
-
-#: src/format/Format.ts:68
-msgid "formatted value with 8 decimals"
-msgstr ""
-
-#: src/format/Format.ts:60
-msgid "formatted value with defaults"
-msgstr ""
-
-#: src/format/Format.ts:61
-msgid "formatted value with defaults, divided by "
-msgstr ""
-
-#: src/format/Format.ts:62 src/format/Format.ts:63
-msgid "formatted value with defaults, multiplied by "
-msgstr ""
-
-#: src/prefs/BaseProviderConfigView.ts:180
 msgid "Help"
-msgstr ""
+msgstr "Ayuda"
 
-#: src/prefs/prefs.ts:52
-msgid "Indicator Settings"
-msgstr ""
+msgid "Indicator order"
+msgstr "Orden de los indicadores"
 
-#: src/prefs/prefs.ts:139
+msgid "Indicators"
+msgstr "Indicadores"
+
+msgid "Invalid indicator configuration"
+msgstr "Configuración de indicador no válida"
+
+msgid "Last received quote"
+msgstr "Última cotización recibida"
+
+msgid "Market Data"
+msgstr "Datos de mercado"
+
+msgid "Move down"
+msgstr "Mover hacia abajo"
+
+msgid "Move up"
+msgstr "Mover hacia arriba"
+
+msgid "Pairs (JSON)"
+msgstr "Pares (JSON)"
+
 msgid "Provider"
 msgstr "Proveedor"
 
-#: src/prefs/prefs.ts:63
-#, fuzzy
-msgid "Provider Settings"
-msgstr "Proveedor"
+msgid "Provider is no longer supported. Select another provider."
+msgstr "El proveedor ya no es compatible. Selecciona otro proveedor."
 
-#: src/prefs/BaseProviderConfigView.ts:149
 msgid "Quote"
-msgstr ""
+msgstr "Moneda de cotización"
 
-#: src/format/Format.ts:55
 msgid "Quote currency code"
-msgstr ""
+msgstr "Código de la moneda de cotización"
 
-#: src/format/Format.ts:56
 msgid "Quote currency symbol"
-msgstr ""
+msgstr "Símbolo de la moneda de cotización"
 
-#: src/format/Format.ts:69
-msgid "raw value without additional formatting"
-msgstr ""
+msgid "Remove"
+msgstr "Eliminar"
 
-#: src/extension.ts:83
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Reset invalid configuration"
+msgstr "Restablecer configuración no válida"
+
+msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr "Los datos guardados se conservan hasta que los restablezcas o elimines."
+
 msgid "Settings"
-msgstr ""
+msgstr "Configuración"
 
-#: src/prefs/prefs.ts:163
-#, fuzzy
-msgid "Show Base Currency"
-msgstr "Moneda"
+msgid "Settings changed elsewhere. Reload before applying changes."
+msgstr "La configuración ha cambiado en otro lugar. Recárgala antes de aplicar los cambios."
 
-#: src/prefs/prefs.ts:151
 msgid "Show Change"
-msgstr ""
+msgstr "Mostrar variación"
+
+msgid "Symbols (JSON)"
+msgstr "Símbolos (JSON)"
+
+msgid "Unknown error"
+msgstr "Error desconocido"
+
+msgid "Unsaved changes"
+msgstr "Cambios sin guardar"
+
+msgid "formatted in moscow time"
+msgstr "formato Moscow Time"
+
+msgid "formatted in moscow time as segment characters"
+msgstr "Moscow Time con caracteres de segmentos"
+
+msgid "formatted value with 0 decimals"
+msgstr "valor con 0 decimales"
+
+msgid "formatted value with 1 decimal"
+msgstr "valor con 1 decimal"
+
+msgid "formatted value with 2 decimals"
+msgstr "valor con 2 decimales"
+
+msgid "formatted value with 8 decimals"
+msgstr "valor con 8 decimales"
+
+msgid "formatted value with defaults"
+msgstr "valor con formato predeterminado"
+
+msgid "formatted value with defaults, divided by "
+msgstr "valor con formato predeterminado, dividido por "
+
+msgid "formatted value with defaults, multiplied by "
+msgstr "valor con formato predeterminado, multiplicado por "
+
+msgid "raw value without additional formatting"
+msgstr "valor original sin formato adicional"

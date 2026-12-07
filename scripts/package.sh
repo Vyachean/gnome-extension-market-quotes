@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
+bash scripts/check-translations.sh
 cp -R build/src/. "$stage/"
 cp src/metadata.json res/stylesheet.css LICENSE "$stage/"
 mkdir -p "$stage/schemas" dist

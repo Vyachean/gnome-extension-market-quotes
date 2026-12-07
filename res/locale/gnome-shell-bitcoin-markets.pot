@@ -1,96 +1,177 @@
+# Bitcoin Markets translation template.
 msgid ""
 msgstr ""
+"Project-Id-Version: gnome-shell-bitcoin-markets\n"
 "Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
 
-#: src/prefs/BaseProviderConfigView.ts:145
+msgid "API Docs"
+msgstr ""
+
+msgid "Active Markets (JSON)"
+msgstr ""
+
+msgid "Add indicator"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Apply your changes before closing, or discard them."
+msgstr ""
+
+msgid "Asset Pairs (JSON)"
+msgstr ""
+
 msgid "Base"
 msgstr ""
 
-#: src/format/Format.ts:57
 msgid "Base currency code"
 msgstr ""
 
-#: src/format/Format.ts:58
 msgid "Base currency symbol"
 msgstr ""
 
-#: src/format/Format.ts:59
+msgid "Bitcoin Markets Indicator"
+msgstr ""
+
 msgid "Bitcoin symbol (₿)"
 msgstr ""
 
-#: src/prefs/prefs.ts:117
+msgid "Books (JSON)"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cannot apply changes. Check the indicator values and format."
+msgstr ""
+
+msgid "Changes applied"
+msgstr ""
+
+msgid "Changes are saved only when you apply them."
+msgstr ""
+
+msgid "Check the indicator values and format."
+msgstr ""
+
+msgid "Coins List (JSON)"
+msgstr ""
+
+msgid "Configuration"
+msgstr ""
+
+msgid "Configuration reloaded"
+msgstr ""
+
+msgid "Discard"
+msgstr ""
+
+msgid "Discard and reload"
+msgstr ""
+
 msgid "Format"
 msgstr ""
 
-#: src/format/Format.ts:64
-msgid "formatted value with 0 decimals"
-msgstr ""
-
-#: src/format/Format.ts:65
-msgid "formatted value with 1 decimal"
-msgstr ""
-
-#: src/format/Format.ts:66
-msgid "formatted value with 2 decimals"
-msgstr ""
-
-#: src/format/Format.ts:68
-msgid "formatted value with 8 decimals"
-msgstr ""
-
-#: src/format/Format.ts:60
-msgid "formatted value with defaults"
-msgstr ""
-
-#: src/format/Format.ts:61
-msgid "formatted value with defaults, divided by "
-msgstr ""
-
-#: src/format/Format.ts:62
-#: src/format/Format.ts:63
-msgid "formatted value with defaults, multiplied by "
-msgstr ""
-
-#: src/prefs/BaseProviderConfigView.ts:180
 msgid "Help"
 msgstr ""
 
-#: src/prefs/prefs.ts:52
-msgid "Indicator Settings"
+msgid "Indicator order"
 msgstr ""
 
-#: src/prefs/prefs.ts:139
+msgid "Indicators"
+msgstr ""
+
+msgid "Invalid indicator configuration"
+msgstr ""
+
+msgid "Last received quote"
+msgstr ""
+
+msgid "Market Data"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "Pairs (JSON)"
+msgstr ""
+
 msgid "Provider"
 msgstr ""
 
-#: src/prefs/prefs.ts:63
-msgid "Provider Settings"
+msgid "Provider is no longer supported. Select another provider."
 msgstr ""
 
-#: src/prefs/BaseProviderConfigView.ts:149
 msgid "Quote"
 msgstr ""
 
-#: src/format/Format.ts:55
 msgid "Quote currency code"
 msgstr ""
 
-#: src/format/Format.ts:56
 msgid "Quote currency symbol"
 msgstr ""
 
-#: src/format/Format.ts:69
-msgid "raw value without additional formatting"
+msgid "Remove"
 msgstr ""
 
-#: src/extension.ts:83
+msgid "Reset"
+msgstr ""
+
+msgid "Reset invalid configuration"
+msgstr ""
+
+msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr ""
+
 msgid "Settings"
 msgstr ""
 
-#: src/prefs/prefs.ts:163
-msgid "Show Base Currency"
+msgid "Settings changed elsewhere. Reload before applying changes."
 msgstr ""
 
-#: src/prefs/prefs.ts:151
 msgid "Show Change"
+msgstr ""
+
+msgid "Symbols (JSON)"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "Unsaved changes"
+msgstr ""
+
+msgid "formatted in moscow time"
+msgstr ""
+
+msgid "formatted in moscow time as segment characters"
+msgstr ""
+
+msgid "formatted value with 0 decimals"
+msgstr ""
+
+msgid "formatted value with 1 decimal"
+msgstr ""
+
+msgid "formatted value with 2 decimals"
+msgstr ""
+
+msgid "formatted value with 8 decimals"
+msgstr ""
+
+msgid "formatted value with defaults"
+msgstr ""
+
+msgid "formatted value with defaults, divided by "
+msgstr ""
+
+msgid "formatted value with defaults, multiplied by "
+msgstr ""
+
+msgid "raw value without additional formatting"
 msgstr ""

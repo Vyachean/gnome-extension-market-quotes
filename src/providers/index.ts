@@ -46,7 +46,12 @@ export const Providers: Record<string, BaseProvider.Api> = {
   mexc: ProviderMEXC.provider,
   paymium: ProviderPaymium.provider,
   poloniex: ProviderPoloniex.provider,
-  ...RetiredProviders,
+  binanceFutures: RetiredProviders.binanceFutures,
+  bit2c: RetiredProviders.bit2c,
+  bitmex: RetiredProviders.bitmex,
+  bybit: RetiredProviders.bybit,
+  bybitPerpetual: RetiredProviders.bybitPerpetual,
+  cryptocompare: RetiredProviders.cryptocompare,
 };
 
 export type ProviderKey = keyof typeof Providers;
