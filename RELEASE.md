@@ -9,10 +9,10 @@
    gh workflow run release.yml --ref v1.2.3 --repo Vyachean/gnome-shell-bitcoin-markets
    ```
 
-5. The workflow validates the tag, runs the shared quality/build workflow and creates a **draft** GitHub release with ZIP, SHA256 checksum and the tested updater. Review the archive and release notes. Mark as prerelease if appropriate and publish manually only when runtime validation is recorded.
+5. The workflow validates the tag, runs the shared quality/build workflow and creates a **draft** GitHub release with ZIP and SHA256 checksum. Review the archive and release notes. Mark as prerelease if appropriate and publish manually only when runtime validation is recorded.
 
 There is no automatic AUR or GNOME Extensions publication and no workflow directly modifies master. Do not reuse or overwrite published version tags.
 
 ## Installation and rollback
 
-Use the published `bitcoin-markets-update.py` with `install`, `update`, `check`, or `rollback`. For an explicitly chosen release use `install-local ZIP SHA256 --tag TAG`. The updater validates the archive, keeps the previous installation and leaves settings untouched. Log out and back in after changing an installation. A full desktop session test remains useful before publishing.
+Publish a standard extension ZIP with a stable asset filename and GitHub asset SHA-256 digest, following [Extstream's publishing guide](https://github.com/Vyachean/extstream/blob/main/docs/extension-publishing.md). No separate installer is maintained. Extstream cannot manage the current upstream catalog-listed UUID; retain it until a separate identity decision is reviewed. Until that conflict is resolved, users can install a verified release ZIP with `gnome-extensions install --force` and roll back using an earlier compatible archive. Log out and back in after changing the installation.

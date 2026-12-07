@@ -8,26 +8,20 @@ Displays Bitcoin and Altcoin market information in the Gnome Shell.
 
 GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports BTC/USD, ETH/USD, USD/GEL, BTC/GEL and ETH/GEL. Previously saved unsupported provider configurations are preserved for editing.
 
-## Installation
+## Installation and updates
 
-Download `bitcoin-markets-update.py` from the [published release](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases). Run as your desktop user (not root):
+Releases are distributed as ordinary GNOME extension ZIP archives with SHA-256 checksums through [GitHub Releases](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases). No project-specific installer or updater is provided.
 
-```sh
-python3 bitcoin-markets-update.py install
-python3 bitcoin-markets-update.py check
-python3 bitcoin-markets-update.py update
-python3 bitcoin-markets-update.py rollback
-```
+[Extstream](https://github.com/Vyachean/extstream) is the recommended external updater for independently distributed extensions. **Current compatibility limitation:** Bitcoin Markets retains the upstream UUID `bitcoin-markets@ottoallmendinger.github.com`, which is listed in the [official GNOME extension catalog](https://extensions.gnome.org/extension/648/bitcoin-markets/). Extstream explicitly refuses catalog-listed UUIDs. Do not bypass this check or assume that Extstream can install this fork. Support requires a separately reviewed resolution of this identity conflict.
 
-The updater downloads the latest published stable release from this fork, verifies the ZIP checksum and GNOME compatibility, and retains the previous installation. It does not modify GSettings. Log out and back in after installation, update or rollback; enable with `gnome-extensions enable bitcoin-markets@ottoallmendinger.github.com` if necessary.
-
-For manual installation or an explicit older release, download the archive and checksum from the intended release and use:
+Until then, download the intended release ZIP and checksum, and install manually as the desktop user:
 
 ```sh
-python3 bitcoin-markets-update.py install-local gnome-shell-bitcoin-markets.zip gnome-shell-bitcoin-markets.zip.sha256 --tag v1.0.0
+sha256sum -c gnome-shell-bitcoin-markets.zip.sha256
+gnome-extensions install --force gnome-shell-bitcoin-markets.zip
 ```
 
-Replace the example tag with the downloaded release tag. The checksum detects corrupted downloads; it is not an independent signature.
+Log out and back in to load the extension, and enable it if necessary. Use the same procedure with a previous compatible release to roll back. Back up your settings before upgrading. The checksum detects corruption, not publisher authenticity.
 
 ## Format options
 
