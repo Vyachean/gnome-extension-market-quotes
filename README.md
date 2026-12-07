@@ -47,6 +47,19 @@ dconf load /org/gnome/shell/extensions/market-quotes/ < bitcoin-markets-original
 
 This copies saved indicator data without modifying the original path. Unsupported providers and malformed indicators remain available for explicit repair in preferences. The original extension can remain installed but should be disabled to avoid duplicate panel indicators.
 
+## Quote refresh and freshness
+
+Each provider has a shared sequential request budget. Unique URLs take turns; indicators
+sharing a URL reuse its response. For example, three distinct Coinbase base currencies
+take approximately three minutes plus request time to refresh, not one minute. Settings
+changes cannot bypass the shared interval or server cooldown.
+
+A warning marks a failed or outdated quote without discarding its last valid value. The
+age threshold accounts for the number of unique URLs, the request interval and the
+30-second request deadline. Receipt time is not the market source timestamp. Age checks
+use monotonic elapsed time and conservatively account for wall-clock advances (including
+suspend); a forward clock adjustment can also mark a quote outdated.
+
 ## Format options
 
 ### Base options
