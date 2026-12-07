@@ -9,10 +9,8 @@ import { getProvider, Providers } from "../providers/index.js";
 import * as BaseProviderConfigView from "./BaseProviderConfigView.js";
 
 const { RegisteredComboBoxView: ComboBoxView, makeConfigRow } = BaseProviderConfigView;
-import {
-  ConfigModel,
-  RegisteredIndicatorCollectionModel as IndicatorCollectionModel,
-} from "./IndicatorCollectionModel.js";
+import type { ConfigModel } from "./IndicatorCollectionModel.js";
+import { RegisteredIndicatorCollectionModel as IndicatorCollectionModel } from "./IndicatorCollectionModel.js";
 import type { GettextFunc } from "./gettext.js";
 
 type PreferencesGroupWithWidgetAdd = Adw.PreferencesGroup & {
@@ -27,22 +25,22 @@ export interface ComboBoxOptions {
 
 function getMarginAll(v: number) {
   return {
+    margin_bottom: v,
+    margin_end: v,
     margin_start: v,
     margin_top: v,
-    margin_end: v,
-    margin_bottom: v,
   };
 }
 
 class IndicatorConfigView {
   public widget: Gtk.Box;
-  private _indicatorConfig: ConfigModel;
-  private _layoutIndicatorSettings: Gtk.Box;
-  private _layoutProviderSettings: Gtk.Box;
+  private readonly _indicatorConfig: ConfigModel;
+  private readonly _layoutIndicatorSettings: Gtk.Box;
+  private readonly _layoutProviderSettings: Gtk.Box;
   private _apiConfigView: BaseProviderConfigView.BaseProviderConfigView | undefined;
 
   constructor(
-    private gettext: GettextFunc,
+    private readonly gettext: GettextFunc,
     indicatorConfig: ConfigModel,
   ) {
     const margin = 8;
@@ -142,9 +140,9 @@ class IndicatorConfigView {
     const preset = this._indicatorConfig.get("api");
 
     const options: ComboBoxOptions[] = Object.keys(Providers).map((name) => ({
-      value: name,
-      label: getProvider(name).apiName,
       active: false,
+      label: getProvider(name).apiName,
+      value: name,
     }));
 
     options.forEach((o) => {
@@ -155,13 +153,15 @@ class IndicatorConfigView {
 
     const view = new ComboBoxView(options);
 
-    view.connect((api) => this._selectApi(api));
+    view.connect((api) => {
+      this._selectApi(api);
+    });
 
     return makeConfigRow(this.gettext("Provider"), view.widget);
   }
 
   _confShowChange(): Gtk.Widget {
-    const preset = this._indicatorConfig.get("show_change") !== false;
+    const preset = this._indicatorConfig.get("show_change");
 
     const switchView = new Gtk.Switch({ active: preset });
 
@@ -174,11 +174,11 @@ class IndicatorConfigView {
 }
 
 class BitcoinMarketsSettingsWidget extends Gtk.Box {
-  private gettext: GettextFunc;
+  private readonly gettext: GettextFunc;
   private readonly _store: InstanceType<typeof IndicatorCollectionModel>;
-  private _configLayout?: Gtk.Box;
+  private readonly _configLayout?: Gtk.Box;
   private _treeView?: Gtk.TreeView;
-  private _selection?: Gtk.TreeSelection;
+  private readonly _selection?: Gtk.TreeSelection;
   private _delButton?: Gtk.Button;
   private _indicatorConfigView: IndicatorConfigView | null = null;
 
@@ -190,13 +190,13 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
     this.gettext = ext.gettext.bind(ext);
     this._store = new IndicatorCollectionModel(ext.getSettings());
 
-    /* sidebar (left) */
+    /* Sidebar (left) */
 
     const sidebar = new Gtk.Box({
-      margin_start: 10,
-      margin_end: 10,
-      margin_top: 10,
       margin_bottom: 10,
+      margin_end: 10,
+      margin_start: 10,
+      margin_top: 10,
       orientation: Gtk.Orientation.VERTICAL,
       width_request: 240,
     });
@@ -206,10 +206,10 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
 
     this.append(sidebar);
 
-    /* config (right) */
+    /* Config (right) */
 
     this._configLayout = new Gtk.Box({
-      // margin: 10,
+      // Margin: 10,
       orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
       vexpand: true,
@@ -217,7 +217,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
 
     this.append(this._configLayout);
 
-    /* behavior */
+    /* Behavior */
 
     this._selection = this._treeView!.get_selection();
     this._selection.connect("changed", this._onSelectionChanged.bind(this));
@@ -225,10 +225,10 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
 
   _getTreeView(): Gtk.TreeView {
     this._treeView = new Gtk.TreeView({
-      model: this._store,
       headers_visible: false,
-      reorderable: true,
       hexpand: false,
+      model: this._store,
+      reorderable: true,
       vexpand: true,
     });
 
@@ -244,12 +244,12 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
   _getToolbar(): Gtk.Box {
     const toolbar = new Gtk.Box({});
 
-    /* new widget button with menu */
+    /* New widget button with menu */
     const newButton = new Gtk.Button({ icon_name: "list-add-symbolic" });
     newButton.connect("clicked", this._addClicked.bind(this));
     toolbar.append(newButton);
 
-    /* delete button */
+    /* Delete button */
     const delButton = (this._delButton = new Gtk.Button({ icon_name: "list-remove-symbolic" }));
     delButton.connect("clicked", this._delClicked.bind(this));
 
@@ -303,7 +303,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
   }
 
   _addClicked() {
-    this._store!.append();
+    this._store.append();
     this._updateToolbar();
   }
 
@@ -311,7 +311,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
     const [isSelected, , iter] = this._selection!.get_selected();
 
     if (isSelected && iter !== null) {
-      this._store!.remove(iter);
+      this._store.remove(iter);
     }
 
     this._updateToolbar();

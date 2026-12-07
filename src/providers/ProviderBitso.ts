@@ -8,7 +8,7 @@ export class Api extends BaseProvider.Api {
     ["Books (JSON)", "https://api.bitso.com/v3/available_books"],
   ];
 
-  /* quote https://bitso.com/api_info#rate-limits
+  /* Quote https://bitso.com/api_info#rate-limits
    *
    * > Rate limits are are based on one minute windows. If you do more than 30
    * > requests in a minute, you get locked out for one minute.

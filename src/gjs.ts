@@ -13,21 +13,20 @@ export function registerGObjectClass<
 >(target: T) {
   // Note that we use 'hasOwnProperty' because otherwise we would get inherited meta infos.
   // This would be bad because we would inherit the GObjectName too, which is supposed to be unique.
-  if (Object.prototype.hasOwnProperty.call(target, "metaInfo")) {
+  if (Object.hasOwn(target, "metaInfo")) {
     // eslint-disable-next-line
     // @ts-ignore
     // eslint-disable-next-line
     return GObject.registerClass<K, T>(target.metaInfo!, target) as typeof target;
-  } else {
-    // eslint-disable-next-line
-    // @ts-ignore
-    return GObject.registerClass<K, T>(target) as typeof target;
   }
+  // eslint-disable-next-line
+  // @ts-ignore
+  return GObject.registerClass<K, T>(target) as typeof target;
 }
 
 export function registerGObjectClassWithMetaInfo<
   K,
-  T extends { new (...params: any[]): K },
+  T extends new (...params: any[]) => K,
   P = Record<string, never>,
   S = Record<string, never>,
   I = never,

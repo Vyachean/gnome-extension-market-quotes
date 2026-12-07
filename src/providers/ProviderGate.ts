@@ -5,7 +5,7 @@ export class Api extends BaseProvider.Api {
 
   apiDocs = [["API Docs", "https://www.gate.io/docs/developers/apiv4"]];
 
-  interval = 60; // unknown, guessing
+  interval = 60; // Unknown, guessing
 
   getUrl({ base, quote }: BaseProvider.Ticker): string {
     return `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${base}_${quote}`;
@@ -13,7 +13,9 @@ export class Api extends BaseProvider.Api {
 
   getLast(data: unknown): unknown {
     const rows = BaseProvider.list(data);
-    if (rows.length !== 1) throw new Error("invalid response");
+    if (rows.length !== 1) {
+      throw new Error("invalid response");
+    }
     return BaseProvider.field(rows[0], "last");
   }
 

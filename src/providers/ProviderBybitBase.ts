@@ -10,7 +10,7 @@ export abstract class BybitApi extends BaseProvider.Api {
     ["Symbols", "https://bybit-exchange.github.io/docs/v5/enum#symbol"],
   ];
 
-  /* quote https://bybit-exchange.github.io/docs/v5/rate-limit
+  /* Quote https://bybit-exchange.github.io/docs/v5/rate-limit
    * `No more than 120 requests are allowed in any 5-second window.`
    */
   interval = 10;
@@ -35,7 +35,9 @@ export abstract class BybitApi extends BaseProvider.Api {
     const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
     const rows = BaseProvider.list(BaseProvider.field(result, "list"));
     const matching = rows.filter((row) => BaseProvider.field(row, "symbol") === symbol);
-    if (matching.length !== 1) throw new Error("unexpected ticker symbol");
+    if (matching.length !== 1) {
+      throw new Error("unexpected ticker symbol");
+    }
     return BaseProvider.field(matching[0], "lastPrice");
   }
 

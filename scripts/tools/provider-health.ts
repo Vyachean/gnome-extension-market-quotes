@@ -22,12 +22,12 @@ async function main(): Promise<void> {
       }
       tested.add(identity);
       const response = await fetch(url, {
-        signal: AbortSignal.timeout(10000),
-        redirect: "error",
         headers: {
-          "User-Agent": "gnome-shell-bitcoin-markets-provider-health",
           Accept: "application/json",
+          "User-Agent": "gnome-shell-bitcoin-markets-provider-health",
         },
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -39,9 +39,9 @@ async function main(): Promise<void> {
       console.log(`- PASS: ${key} (${ticker.base}/${ticker.quote})`);
     } catch (error: unknown) {
       failures++;
-      const reason = error instanceof Error ? error.name + ": " + error.message : "Unknown error";
+      const reason = error instanceof Error ? `${error.name}: ${error.message}` : "Unknown error";
       // Keep each result on one line; never log arbitrary response bodies.
-      console.log(`- FAIL: ${key} — ${reason.replace(/[\r\n]/g, " ").slice(0, 200)}`);
+      console.log(`- FAIL: ${key} — ${reason.replaceAll(/[\r\n]/g, " ").slice(0, 200)}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

@@ -11,10 +11,10 @@ function isErrorTooManyRequests(err: Error): boolean {
 }
 
 export const ERROR_MESSAGES = {
-  NETWORK_ERROR: "Unable to connect to exchange. Check your internet connection.",
-  RATE_LIMITED: "Exchange rate limit exceeded. Data will update automatically.",
   INVALID_RESPONSE: "Exchange returned invalid data. This may be temporary.",
+  NETWORK_ERROR: "Unable to connect to exchange. Check your internet connection.",
   PROVIDER_DISABLED: "Provider is temporarily disabled due to repeated failures.",
+  RATE_LIMITED: "Exchange rate limit exceeded. Data will update automatically.",
   UNKNOWN_ERROR: "An unexpected error occurred while fetching price data.",
 } as const;
 
@@ -74,7 +74,7 @@ export class CircuitBreaker {
   private lastFailureTime = 0;
   private state: "CLOSED" | "OPEN" | "HALF_OPEN" = "CLOSED";
   private readonly failureThreshold = 5;
-  private readonly recoveryTimeout = 60000; // 1 minute
+  private readonly recoveryTimeout = 60_000; // 1 minute
 
   isOpen(): boolean {
     if (this.state === "OPEN") {

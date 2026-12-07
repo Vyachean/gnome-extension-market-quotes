@@ -1,9 +1,9 @@
 import { describe, it, beforeEach } from "node:test";
-import * as assert from "assert";
+import * as assert from "node:assert";
 
 import { CircuitBreaker, createContextualError, ERROR_MESSAGES } from "../src/ApiServiceUtils.js";
 
-describe("CircuitBreaker", function () {
+describe("CircuitBreaker", () => {
   let breaker: CircuitBreaker;
 
   beforeEach(function () {
@@ -58,7 +58,7 @@ describe("CircuitBreaker", function () {
   });
 });
 
-describe("Error Context Wrapping", function () {
+describe("Error Context Wrapping", () => {
   it("wraps network errors", function () {
     const originalError = new Error("fetch failed");
     const wrapped = createContextualError(originalError, {});

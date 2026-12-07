@@ -10,8 +10,8 @@ export class Api extends BaseProvider.Api {
 
   // ```
   //   7 Dec 2018= Due to the overwhelming requests we are receiving, we are
-  //   updating our api limit from 10/second to 300/minute, that is 13
-  //   million requests/month!
+  //   Updating our api limit from 10/second to 300/minute, that is 13
+  //   Million requests/month!
   // ```
   interval = 10;
 
@@ -24,7 +24,9 @@ export class Api extends BaseProvider.Api {
     const row = BaseProvider.list(BaseProvider.field(data, "tickers")).find(
       (item) => BaseProvider.field(item, "target") === quote,
     );
-    if (row === undefined) throw new Error(`no quote currency ${quote}`);
+    if (row === undefined) {
+      throw new Error(`no quote currency ${quote}`);
+    }
     return BaseProvider.field(row, "last");
   }
 

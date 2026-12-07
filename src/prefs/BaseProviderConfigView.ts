@@ -1,7 +1,7 @@
 import Gtk from "gi://Gtk";
 import GLib from "gi://GLib";
 
-import * as BaseProvider from "../providers/BaseProvider.js";
+import type * as BaseProvider from "../providers/BaseProvider.js";
 import { getProvider } from "../providers/index.js";
 import { validateSymbol } from "../validation.js";
 
@@ -10,17 +10,17 @@ import type { ConfigModel } from "./IndicatorCollectionModel.js";
 
 export function makeConfigRow(description: string, widget: Gtk.Widget): Gtk.Widget {
   const box = new Gtk.Box({
-    orientation: Gtk.Orientation.HORIZONTAL,
-    margin_bottom: 8,
     hexpand: true,
+    margin_bottom: 8,
+    orientation: Gtk.Orientation.HORIZONTAL,
     vexpand: false,
   });
 
   const label = new Gtk.Label({
-    label: description,
-    xalign: 0,
     hexpand: true,
+    label: description,
     vexpand: true,
+    xalign: 0,
   });
 
   box.append(label);
@@ -63,13 +63,17 @@ export class ComboBoxView {
     this.options = options;
     this.widget = Gtk.DropDown.new_from_strings(options.map((option) => option.label));
     const selected = options.findIndex((option) => option.active);
-    if (selected >= 0) this.widget.set_selected(selected);
+    if (selected !== -1) {
+      this.widget.set_selected(selected);
+    }
   }
 
   connect(callback: (api: string) => void): void {
     this.widget.connect("notify::selected", () => {
       const option = this.options[this.widget.get_selected()];
-      if (option !== undefined) callback(option.value);
+      if (option !== undefined) {
+        callback(option.value);
+      }
     });
   }
 }
@@ -79,11 +83,11 @@ export const RegisteredComboBoxView = ComboBoxView;
 type GettextFunc = (s: string) => string;
 
 export class BaseProviderConfigView {
-  private gettext: GettextFunc;
-  private _api: string;
-  private _provider: BaseProvider.Api;
-  private _configWidget: Gtk.Box;
-  private _indicatorConfig: ConfigModel;
+  private readonly gettext: GettextFunc;
+  private readonly _api: string;
+  private readonly _provider: BaseProvider.Api;
+  private readonly _configWidget: Gtk.Box;
+  private readonly _indicatorConfig: ConfigModel;
   private _widgets: Gtk.Widget[];
   private _debounceCancels: (() => void)[];
 
@@ -112,7 +116,7 @@ export class BaseProviderConfigView {
   }
 
   _setDefaults(config: ConfigModel) {
-    config.set("show_change", config.get("show_change") !== false);
+    config.set("show_change", config.get("show_change"));
   }
 
   _setApiDefaults(config: ConfigModel) {
@@ -158,13 +162,14 @@ export class BaseProviderConfigView {
 
     const rowWidget = this._addRow(label, entry);
 
-    return { rowWidget, entry };
+    return { entry, rowWidget };
   }
 
   _addHelp() {
     const { apiDocs } = this._provider;
     if (!apiDocs) {
-      return console.log(new Error(`no apiDocs for ${this._api}`));
+      console.log(new Error(`no apiDocs for ${this._api}`));
+      return;
     }
 
     const helpText = apiDocs.map(([label, url]) => `<a href="${url}">${label}</a>`).join(", ");
@@ -177,7 +182,7 @@ export class BaseProviderConfigView {
       }),
     );
     /*
-    apiDocs.forEach(([label, url]) => {
+    ApiDocs.forEach(([label, url]) => {
       this._addConfigWidget(
         new Gtk.Label({
           label: `<a href="${url}">${label}</a>`,
@@ -190,9 +195,13 @@ export class BaseProviderConfigView {
   }
 
   destroy() {
-    this._debounceCancels.forEach((cancel) => cancel());
+    this._debounceCancels.forEach((cancel) => {
+      cancel();
+    });
     this._debounceCancels = [];
-    this._widgets.forEach((widget) => this._configWidget.remove(widget));
+    this._widgets.forEach((widget) => {
+      this._configWidget.remove(widget);
+    });
     this._widgets = [];
   }
 }

@@ -25,7 +25,7 @@ export function field(value: unknown, key: string): unknown {
 
 export function list(value: unknown): unknown[] {
   if (!Array.isArray(value)) {
-    throw new Error("invalid response list");
+    throw new TypeError("invalid response list");
   }
   return value as unknown[];
 }

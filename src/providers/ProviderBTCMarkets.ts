@@ -16,8 +16,9 @@ export class Api extends BaseProvider.Api {
 
   getLast(data: unknown): unknown {
     const record = BaseProvider.record(data);
-    if (record["success"] === false)
+    if (record["success"] === false) {
       throw new Error(`${String(record["errorCode"])}: ${String(record["errorMessage"])}`);
+    }
     return record["lastPrice"];
   }
 

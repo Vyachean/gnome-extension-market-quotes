@@ -8,7 +8,7 @@ export class Api extends BaseProvider.Api {
   interval = 15;
 
   getUrl({ base, quote }: BaseProvider.Ticker): string {
-    return "https://api.hitbtc.com/api/2/public/ticker/" + BaseProvider.formatSymbol(base, quote);
+    return `https://api.hitbtc.com/api/2/public/ticker/${BaseProvider.formatSymbol(base, quote)}`;
   }
 
   getLast(data: unknown): unknown {

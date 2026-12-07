@@ -5,7 +5,7 @@ import { toSegmentStr } from "../src/format/moscowTime.js";
 import { format } from "../src/format/Format.js";
 
 describe("indicator templates", () => {
-  const fields = { b: "BTC", q: "USD", v: "10.00", moscow: "10:00", raw: 10 };
+  const fields = { b: "BTC", moscow: "10:00", q: "USD", raw: 10, v: "10.00" };
   it("retains named, escaped and indexed placeholders", () => {
     assert.equal(
       formatTemplate("{{{b}}} {0.q} {v} {raw} {missing}", fields, toSegmentStr),
@@ -19,6 +19,6 @@ describe("indicator templates", () => {
     assert.equal(formatTemplate("{constructor} {toString}", fields, toSegmentStr), " ");
   });
   it("supports the documented quote currency field", () => {
-    assert.equal(format(10, { base: "BTC", quote: "USD", format: "{b}/{q}" }), "BTC/USD");
+    assert.equal(format(10, { base: "BTC", format: "{b}/{q}", quote: "USD" }), "BTC/USD");
   });
 });

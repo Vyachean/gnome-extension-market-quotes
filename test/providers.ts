@@ -1,39 +1,39 @@
 import { describe, it } from "node:test";
-import * as assert from "assert";
+import * as assert from "node:assert";
 
 import { getProvider, type ProviderKey, Providers } from "../src/providers/index.js";
 import { throwNoData, throwApiError, formatSymbol } from "../src/providers/BaseProvider.js";
 
 // Mock response data for different provider types
 const mockResponses = {
-  binance: { symbol: "BTCUSDT", price: "56379.30000000" },
+  binance: { price: "56379.30000000", symbol: "BTCUSDT" },
+  bitfinex: [null, null, null, null, null, null, 56438.1],
   bitpay: [
     { code: "BTC", rate: 1 },
     { code: "USD", rate: 56451.73 },
   ],
-  bitfinex: [null, null, null, null, null, null, 56438.1],
+  coinGecko: {
+    tickers: [{ target: "USD", last: 56438.1 }],
+  },
   coinbase: {
     data: {
       rates: {
-        USD: "56451.73",
         EUR: "47743.72",
+        USD: "56451.73",
       },
     },
   },
   kraken: {
+    error: [],
     result: {
       XXBTZUSD: {
         c: ["56438.10000", "0.00001000"],
       },
     },
-    error: [],
-  },
-  coinGecko: {
-    tickers: [{ target: "USD", last: 56438.1 }],
   },
 };
 
-describe("providers", function () {
+describe("providers", () => {
   describe("getLast method parsing", function () {
     it("should parse Binance response correctly", function () {
       const provider = getProvider("binance");
@@ -180,7 +180,7 @@ describe("untrusted provider payloads", () => {
     const ticker = { base: "BTC", quote: "USDT" };
     for (const price of [null, undefined, false, "", " ", "NaN", Infinity, 0, -1, {}, []]) {
       assert.throws(
-        () => provider.parseData({ symbol: "BTCUSDT", price }, ticker),
+        () => provider.parseData({ price, symbol: "BTCUSDT" }, ticker),
         /invalid price/,
       );
     }

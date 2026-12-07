@@ -1,4 +1,4 @@
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import St from "gi://St";
 import Clutter from "gi://Clutter";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
@@ -23,30 +23,30 @@ import { removeAllTimeouts } from "./timeouts.js";
 import { Defaults } from "./defaults.js";
 
 const _Symbols = {
+  down: "\u25bc",
   error: "\u26A0",
   refresh: "\u27f3",
-  up: "\u25b2",
-  down: "\u25bc",
   unchanged: " ",
+  up: "\u25b2",
 };
 
-type ClutterTextLike = {
+interface ClutterTextLike {
   set_line_wrap(wrap: boolean): void;
   set_text(text: string): void;
-};
+}
 
-type StLabelWithClutterText = {
+interface StLabelWithClutterText {
   set_style(style: string): void;
   clutter_text: ClutterTextLike;
-};
+}
 
 type PopupMenuItemWithLabel = PopupMenu.PopupMenuItem & {
   label: StLabelWithClutterText;
 };
 
-type ActorContainer = {
+interface ActorContainer {
   add_child(child: Clutter.Actor): void;
-};
+}
 
 class MarketIndicatorView extends PanelMenu.Button {
   options: IndicatorOptions | undefined;
@@ -57,13 +57,13 @@ class MarketIndicatorView extends PanelMenu.Button {
   _popupItemStatus!: PopupMenuItemWithLabel;
   _popupItemSettings!: PopupMenu.PopupMenuItem;
 
-  // actor!: Clutter.Actor;
+  // Actor!: Clutter.Actor;
 
   constructor(
-    private ext: Extension,
+    private readonly ext: Extension,
     options: IndicatorOptions,
   ) {
-    super(1.0, "Bitcoin Markets Indicator", false);
+    super(1, "Bitcoin Markets Indicator", false);
     this.providerLabel = "[providerlabel]";
     this._initLayout();
     this.setOptions(options);
@@ -72,10 +72,10 @@ class MarketIndicatorView extends PanelMenu.Button {
   setOptions(options: IndicatorOptions) {
     try {
       this.providerLabel = getProvider(options.api).getLabel(options);
-    } catch (e) {
+    } catch (error) {
       this.options = undefined;
       this.providerLabel = `[${options.api}]`;
-      this.onUpdateError(e);
+      this.onUpdateError(error);
       return;
     }
 
@@ -95,13 +95,13 @@ class MarketIndicatorView extends PanelMenu.Button {
     const layout = new St.BoxLayout();
 
     this._indicatorView = new St.Label({
-      y_align: Clutter.ActorAlign.CENTER,
       style_class: "indicator",
+      y_align: Clutter.ActorAlign.CENTER,
     });
 
     this._statusView = new St.Label({
-      y_align: Clutter.ActorAlign.CENTER,
       style_class: "status",
+      y_align: Clutter.ActorAlign.CENTER,
     });
 
     layout.add_child(this._statusView);
@@ -111,9 +111,9 @@ class MarketIndicatorView extends PanelMenu.Button {
 
     this._popupItemStatus = new PopupMenu.PopupMenuItem("", {
       activate: false,
-      hover: false,
       can_focus: false,
-    }) as PopupMenuItemWithLabel;
+      hover: false,
+    });
     this._popupItemStatus.label.set_style("max-width: 12em;");
     this._popupItemStatus.label.clutter_text.set_line_wrap(true);
     (this.menu as PopupMenu.PopupMenu).addMenuItem(this._popupItemStatus);
@@ -140,7 +140,9 @@ class MarketIndicatorView extends PanelMenu.Button {
   }
 
   onUpdateStart() {
-    if (this.lastUpdate === undefined) this._displayStatus(_Symbols.refresh);
+    if (this.lastUpdate === undefined) {
+      this._displayStatus(_Symbols.refresh);
+    }
   }
 
   onUpdateError(error: unknown): void {
@@ -162,15 +164,17 @@ class MarketIndicatorView extends PanelMenu.Button {
 
   onUpdatePriceData(priceData: ApiService.PriceData[]): void {
     const [p, p1] = priceData;
-    const options = this.options;
-    if (p === undefined || options === undefined) return;
+    const { options } = this;
+    if (p === undefined || options === undefined) {
+      return;
+    }
 
     const change = p1 ? this.getChange(p1.value, p.value) : "unchanged";
 
     const _StatusToSymbol = {
-      up: _Symbols.up,
       down: _Symbols.down,
       unchanged: " ",
+      up: _Symbols.up,
     };
 
     let symbol = " ";
@@ -198,12 +202,10 @@ class MarketIndicatorView extends PanelMenu.Button {
   _updatePopupItemLabel(err?: unknown): void {
     let text = this.providerLabel;
     if (this.lastUpdate !== undefined) {
-      text +=
-        "\n" + this.ext.gettext("Last received quote") + ": " + this.lastUpdate.toLocaleString();
+      text += `\n${this.ext.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
     if (err !== undefined) {
-      text +=
-        "\n\n" + (err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err)).slice(0, 512);
+      text += `\n\n${(err instanceof HTTP.HTTPError ? err.format("\n\n") : String(err)).slice(0, 512)}`;
     }
     this._popupItemStatus.label.clutter_text.set_text(text);
   }
@@ -218,24 +220,26 @@ function hasOptions(
 }
 
 class IndicatorCollection {
-  private settings: Gio.Settings;
+  private readonly settings: Gio.Settings;
   private _indicators: InstanceType<typeof RegisteredMarketIndicatorView>[];
-  private _settingsChangedId: number;
+  private readonly _settingsChangedId: number;
 
-  constructor(private ext: Extension) {
+  constructor(private readonly ext: Extension) {
     this.settings = ext.getSettings();
     this._indicators = [];
 
     if (this.settings.get_boolean(FIRST_RUN_KEY)) {
-      if (this.settings.get_strv(INDICATORS_KEY).length === 0) this._initDefaults();
+      if (this.settings.get_strv(INDICATORS_KEY).length === 0) {
+        this._initDefaults();
+      }
       this.settings.set_boolean(FIRST_RUN_KEY, false);
     }
 
     const tryUpdateIndicators = () => {
       try {
         this._updateIndicators();
-      } catch (e) {
-        this.ext.getLogger().warn("Unable to update indicator", e);
+      } catch (error) {
+        this.ext.getLogger().warn("Unable to update indicator", error);
       }
     };
 
@@ -265,8 +269,8 @@ class IndicatorCollection {
       arrOptions.forEach((options, i) => {
         try {
           this._indicators[i]?.setOptions(options);
-        } catch (e) {
-          this.ext.getLogger().warn("Unable to update indicator", e);
+        } catch (error) {
+          this.ext.getLogger().warn("Unable to update indicator", error);
         }
       });
     } else {
@@ -288,7 +292,9 @@ class IndicatorCollection {
   }
 
   _removeAll() {
-    this._indicators.forEach((i) => i.destroy());
+    this._indicators.forEach((i) => {
+      i.destroy();
+    });
     this._indicators = [];
   }
 
@@ -305,8 +311,8 @@ export default class BitcoinMarketsExtension extends Extension {
   override enable(): void {
     try {
       this._indicatorCollection = new IndicatorCollection(this);
-    } catch (e) {
-      this.getLogger().warn("Unable to enable extension", e);
+    } catch (error) {
+      this.getLogger().warn("Unable to enable extension", error);
     }
   }
 

@@ -18,22 +18,22 @@ export function format(
     : undefined;
 
   const formatData: Record<string, string | number | undefined> = {
-    raw: value,
     b: base,
-    q: quote,
-    btc: "₿",
     bs: getSymbol(base) || base,
-    qs: getSymbol(quote) || quote,
+    btc: "₿",
     moscow: getMoscowTime(value),
+    q: quote,
+    qs: getSymbol(quote) || quote,
+    raw: value,
   };
 
   const formatValueWithDigits = (value: number | undefined, scale: number, digits: number) => {
     if (value === undefined) {
-      return (0).toFixed(digits).replace(/0/g, "–");
+      return (0).toFixed(digits).replaceAll("0", "–");
     }
-    return (value * scale).toLocaleString(undefined /* locale */, {
-      minimumFractionDigits: digits,
+    return (value * scale).toLocaleString(undefined /* Locale */, {
       maximumFractionDigits: digits,
+      minimumFractionDigits: digits,
     });
   };
 

@@ -1,5 +1,5 @@
 import Soup from "gi://Soup";
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import Glib from "gi://GLib";
 import { MAX_RESPONSE_BYTES, parseJson } from "./validation.js";
 
@@ -16,11 +16,11 @@ export class HTTPError extends Error {
 
   format(sep = " "): string {
     return [
-      "message=" + this.message,
-      "status_code=" + this.soupMessage.status_code,
-      "reason_phrase=" + this.soupMessage.reason_phrase,
-      "method=" + this.soupMessage.method,
-      "uri=" + this.soupMessage.uri.to_string(),
+      `message=${this.message}`,
+      `status_code=${this.soupMessage.status_code}`,
+      `reason_phrase=${this.soupMessage.reason_phrase}`,
+      `method=${this.soupMessage.method}`,
+      `uri=${this.soupMessage.uri.to_string()}`,
     ].join(sep);
   }
 
@@ -43,17 +43,17 @@ export function getDefaultUserAgent(metadata: unknown, gnomeVersion: string): st
   return `gnome-shell-bitcoin-markets/${release}/Gnome${gnomeVersion} (https://github.com/Vyachean/gnome-shell-bitcoin-markets)`;
 }
 
-type Request = {
+interface Request {
   date: Date;
   uri: Glib.Uri;
-};
+}
 
 class RateLimiter {
   private requestLog: Request[] = [];
 
   constructor(
-    private periodMillis: number,
-    private maxRequests: number,
+    private readonly periodMillis: number,
+    private readonly maxRequests: number,
   ) {}
 
   getRequestsInPeriod(now: Date): Request[] {
@@ -66,13 +66,13 @@ class RateLimiter {
     this.requestLog = this.getRequestsInPeriod(now);
     const host = uri.get_host();
     if (!host) {
-      throw new Error("no host in uri " + uri.to_string());
+      throw new Error(`no host in uri ${uri.to_string()}`);
     }
     const hostRequests = this.requestLog.filter((r) => r.uri.get_host() === host);
     if (hostRequests.length >= this.maxRequests) {
       return true;
     }
-    this.requestLog.push({ uri, date: now });
+    this.requestLog.push({ date: now, uri });
     return false;
   }
 
@@ -81,7 +81,7 @@ class RateLimiter {
   }
 }
 
-const rateLimiter = new RateLimiter(1_000, 8);
+const rateLimiter = new RateLimiter(1000, 8);
 
 let _session: Soup.Session | null = null;
 
@@ -106,18 +106,20 @@ export async function getJSON(
     throw new Error("Invalid HTTPS endpoint");
   }
   if (rateLimiter.rateLimit(uri)) {
-    throw new Error("rate limit exceeded for " + url);
+    throw new Error(`rate limit exceeded for ${url}`);
   }
 
   if (!_session) {
     _session = new Soup.Session({
-      user_agent: userAgent,
       timeout: 30,
+      user_agent: userAgent,
     });
   }
 
   const message = Soup.Message.new("GET", url);
-  if (message === null) throw new Error("Invalid request URL");
+  if (message === null) {
+    throw new Error("Invalid request URL");
+  }
   message.set_flags(message.get_flags() | Soup.MessageFlags.NO_REDIRECT);
   message.get_request_headers().append("Accept", "application/json");
   const session = _session;
@@ -142,7 +144,7 @@ export async function getJSON(
     let size = 0;
     while (true) {
       const chunk = await new Promise<Glib.Bytes>((resolve, reject) => {
-        stream.read_bytes_async(16384, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+        stream.read_bytes_async(16_384, Glib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
           try {
             resolve(stream.read_bytes_finish(result));
           } catch (error: unknown) {
@@ -151,7 +153,9 @@ export async function getJSON(
         });
       });
       const bytes = chunk.get_data();
-      if (bytes === null || bytes.length === 0) break;
+      if (bytes === null || bytes.length === 0) {
+        break;
+      }
       size += bytes.length;
       if (size > MAX_RESPONSE_BYTES) {
         throw new HTTPError("response too large", message);

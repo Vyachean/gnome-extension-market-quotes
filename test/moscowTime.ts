@@ -1,8 +1,8 @@
-import * as assert from "assert";
+import * as assert from "node:assert";
 import { describe, it } from "node:test";
 import { getMoscowTime, toSegmentStr } from "../src/format/moscowTime.js";
 
-describe("moscowTime", function () {
+describe("moscowTime", () => {
   it("formats correctly", function () {
     assert.strictEqual(toSegmentStr("10:00"), "🯱🯰:🯰🯰");
     assert.strictEqual(getMoscowTime(10_000), "100:00");

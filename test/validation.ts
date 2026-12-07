@@ -35,24 +35,24 @@ describe("external data boundaries", () => {
     const ticker = { base: "BTC", quote: "USDT" };
     for (const provider of ["binance", "binanceFutures", "mexc"]) {
       assert.throws(
-        () => getProvider(provider).parseData({ symbol: "ETHUSDT", price: "12.5" }, ticker),
+        () => getProvider(provider).parseData({ price: "12.5", symbol: "ETHUSDT" }, ticker),
         /unexpected ticker symbol/,
       );
       assert.equal(
-        getProvider(provider).parseData({ symbol: "BTCUSDT", price: "12.5" }, ticker),
+        getProvider(provider).parseData({ price: "12.5", symbol: "BTCUSDT" }, ticker),
         12.5,
       );
     }
     const bybit = getProvider("bybit");
     const response = {
-      retCode: 0,
       result: { category: "spot", list: [{ symbol: "BTCUSDT", lastPrice: "12.5" }] },
+      retCode: 0,
     };
     assert.equal(bybit.parseData(response, ticker), 12.5);
     assert.throws(() =>
       bybit.parseData({ ...response, result: { ...response.result, category: "linear" } }, ticker),
     );
-    assert.throws(() => bybit.parseData({ ...response, retCode: 10001 }, ticker));
+    assert.throws(() => bybit.parseData({ ...response, retCode: 10_001 }, ticker));
   });
   it("accepts decimal numbers and scientific notation only", () => {
     for (const raw of ["0x10", "0b10", "Infinity", false, [], 0, -1, null]) {

@@ -5,7 +5,7 @@ export class Api extends BaseProvider.Api {
 
   apiDocs = [["API Docs", "https://mexcdevelop.github.io/apidocs/spot_v3_en"]];
 
-  interval = 10; // unknown, guessing
+  interval = 10; // Unknown, guessing
 
   getUrl({ base, quote }: BaseProvider.Ticker): string {
     // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker

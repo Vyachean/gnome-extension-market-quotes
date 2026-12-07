@@ -1,6 +1,6 @@
 import Gtk from "gi://Gtk";
 import GObject from "gi://GObject";
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import { registerGObjectClass } from "../gjs.js";
 
 import { getProvider } from "../providers/index.js";
@@ -13,9 +13,9 @@ export class ConfigModel {
   private attributes: IndicatorOptions;
 
   constructor(
-    private listStore: Gtk.ListStore,
-    private iter: Gtk.TreeIter,
-    private column = 1,
+    private readonly listStore: Gtk.ListStore,
+    private readonly iter: Gtk.TreeIter,
+    private readonly column = 1,
   ) {
     this.attributes = parseIndicator(String(this.listStore.get_value(iter, this.column)));
   }
@@ -32,8 +32,8 @@ export class ConfigModel {
 }
 
 export class IndicatorCollectionModel extends Gtk.ListStore {
-  private _settings: Gio.Settings;
-  private readonly Columns = { LABEL: 0, CONFIG: 1 };
+  private readonly _settings: Gio.Settings;
+  private readonly Columns = { CONFIG: 1, LABEL: 0 };
 
   constructor(settings: Gio.Settings) {
     super();
@@ -44,20 +44,26 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
 
     this._reloadFromSettings();
 
-    this.connect("row-changed", (_self, _path, iter) =>
-      this.withLock(() => this._onRowChanged(iter)),
-    );
-    this.connect("row-inserted", (_self, _path, iter) =>
-      this.withLock(() => this._onRowInserted(iter)),
-    );
-    this.connect("row-deleted", () => this.withLock(() => this._writeSettings()));
-    this.connect("rows-reordered", () => this.withLock(() => this._writeSettings()));
+    this.connect("row-changed", (_self, _path, iter) => {
+      this.withLock(() => this._onRowChanged(iter));
+    });
+    this.connect("row-inserted", (_self, _path, iter) => {
+      this.withLock(() => this._onRowInserted(iter));
+    });
+    this.connect("row-deleted", () => {
+      this.withLock(() => this._writeSettings());
+    });
+    this.connect("rows-reordered", () => {
+      this.withLock(() => this._writeSettings());
+    });
   }
 
   private locked = false;
 
   private withLock(callback: () => void): void {
-    if (this.locked) return;
+    if (this.locked) {
+      return;
+    }
     this.locked = true;
     try {
       callback();
@@ -89,7 +95,9 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
 
     const configs = this._settings.get_strv(INDICATORS_KEY);
 
-    configs.forEach((json) => this.writeRow(this.append(), json));
+    configs.forEach((json) => {
+      this.writeRow(this.append(), json);
+    });
   }
 
   _writeSettings() {

@@ -7,8 +7,8 @@ export class Api extends BaseProvider.Api {
 
   // ```
   //   Requests to our REST API are rate limited to 300 requests per 5
-  //   minutes.  This counter refills continuously. If you are not logged in,
-  //   your ratelimit is 150/5minutes.
+  //   Minutes.  This counter refills continuously. If you are not logged in,
+  //   Your ratelimit is 150/5minutes.
   // ```
   interval = 10;
 
@@ -20,10 +20,11 @@ export class Api extends BaseProvider.Api {
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
     const row = BaseProvider.list(data)[0];
     const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
-    if (BaseProvider.field(row, "symbol") !== symbol)
+    if (BaseProvider.field(row, "symbol") !== symbol) {
       throw new Error(
         `expected symbol ${symbol}, get ${String(BaseProvider.field(row, "symbol"))}`,
       );
+    }
     return BaseProvider.field(row, "lastPrice");
   }
 

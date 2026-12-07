@@ -14,7 +14,9 @@ export class Api extends BaseProvider.Api {
 
   getLast(data: unknown, ticker: BaseProvider.Ticker): unknown {
     const record = BaseProvider.record(data);
-    if (!Object.hasOwn(record, ticker.quote)) BaseProvider.throwNoData("quote", ticker.quote);
+    if (!Object.hasOwn(record, ticker.quote)) {
+      BaseProvider.throwNoData("quote", ticker.quote);
+    }
     return record[ticker.quote];
   }
 

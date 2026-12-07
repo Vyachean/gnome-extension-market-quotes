@@ -1,4 +1,4 @@
-import * as BaseProvider from "./BaseProvider.js";
+import type * as BaseProvider from "./BaseProvider.js";
 
 export * as BaseProvider from "./BaseProvider.js";
 
@@ -49,7 +49,7 @@ export const Providers: Record<string, BaseProvider.Api> = {
   gate: new ProviderGate.Api(),
   hitbtc: new ProviderHitBTC.Api(),
   htx,
-  huobi: htx, // backward compat alias (Huobi rebranded to HTX)
+  huobi: htx, // Backward compat alias (Huobi rebranded to HTX)
   kraken: new ProviderKraken.Api(),
   kucoin: new ProviderKucoin.Api(),
   mexc: new ProviderMEXC.Api(),
@@ -61,6 +61,8 @@ export type ProviderKey = keyof typeof Providers;
 
 export function getProvider(name: ProviderKey): BaseProvider.Api {
   const provider = Object.hasOwn(Providers, name) ? Providers[name] : undefined;
-  if (provider !== undefined) return provider;
+  if (provider !== undefined) {
+    return provider;
+  }
   throw new Error(`unknown api ${name}`);
 }

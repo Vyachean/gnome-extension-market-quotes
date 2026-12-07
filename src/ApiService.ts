@@ -91,20 +91,24 @@ class PollLoop {
     this.userAgent = userAgent;
     const grouped = new Map<string, Target>();
     for (const subscriber of subscribers) {
-      const options = subscriber.options;
-      if (getProvider(options.api) !== this.provider) continue;
+      const { options } = subscriber;
+      if (getProvider(options.api) !== this.provider) {
+        continue;
+      }
       try {
         const url = this.provider.getUrl(options);
         const ticker = { base: options.base, quote: options.quote };
         const key = tickerKey(ticker);
         const existing = grouped.get(key);
         if (existing === undefined) {
-          grouped.set(key, { key, ticker, url, subscribers: [subscriber] });
+          grouped.set(key, { key, subscribers: [subscriber], ticker, url });
         } else {
           existing.subscribers.push(subscriber);
         }
       } catch (error: unknown) {
-        notify(subscriber, () => subscriber.onUpdateError(toError(error)));
+        notify(subscriber, () => {
+          subscriber.onUpdateError(toError(error));
+        });
       }
     }
 
@@ -117,11 +121,15 @@ class PollLoop {
       );
     this.targets = next;
     for (const key of this.history.keys()) {
-      if (!grouped.has(key)) this.history.delete(key);
+      if (!grouped.has(key)) {
+        this.history.delete(key);
+      }
     }
     const urls = new Set(next.map((target) => target.url));
     for (const url of this.attempts.keys()) {
-      if (!urls.has(url)) this.attempts.delete(url);
+      if (!urls.has(url)) {
+        this.attempts.delete(url);
+      }
     }
     if (next.length === 0) {
       this.cancel();
@@ -130,19 +138,27 @@ class PollLoop {
 
     for (const target of next) {
       const history = this.history.get(target.key);
-      if (history === undefined) continue;
+      if (history === undefined) {
+        continue;
+      }
       for (const subscriber of target.subscribers) {
         if (history.prices.length > 0) {
-          notify(subscriber, () => subscriber.onUpdatePriceData(history.prices));
+          notify(subscriber, () => {
+            subscriber.onUpdatePriceData(history.prices);
+          });
         }
-        const error = history.error;
+        const { error } = history;
         if (error !== undefined) {
-          notify(subscriber, () => subscriber.onUpdateError(error));
+          notify(subscriber, () => {
+            subscriber.onUpdateError(error);
+          });
         }
       }
     }
 
-    if (changed) this.cancel();
+    if (changed) {
+      this.cancel();
+    }
     if (this.cancellable === undefined) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
@@ -154,7 +170,9 @@ class PollLoop {
   }
 
   private schedule(cancellable: Gio.Cancellable): void {
-    if (this.cancellable !== cancellable || this.targets.length === 0) return;
+    if (this.cancellable !== cancellable || this.targets.length === 0) {
+      return;
+    }
     const interval = Math.max(5, this.provider.interval) * MILLISECONDS_PER_SECOND;
     const delay = Math.max(
       interval,
@@ -167,39 +185,51 @@ class PollLoop {
   }
 
   private reportError(target: Target, error: Error): void {
-    const history = this.history.get(target.key) ?? { prices: [], error: undefined };
+    const history = this.history.get(target.key) ?? { error: undefined, prices: [] };
     history.error = error;
     this.history.set(target.key, history);
     for (const subscriber of target.subscribers) {
-      notify(subscriber, () => subscriber.onUpdateError(error, { ticker: target.ticker }));
+      notify(subscriber, () => {
+        subscriber.onUpdateError(error, { ticker: target.ticker });
+      });
     }
   }
 
   private async run(cancellable: Gio.Cancellable): Promise<void> {
     try {
-      if (this.cancellable !== cancellable) return;
+      if (this.cancellable !== cancellable) {
+        return;
+      }
       if (this.blockedUntil > Date.now() || this.breaker.isOpen()) {
         const error = new Error(ERROR_MESSAGES.PROVIDER_DISABLED);
-        for (const target of this.targets) this.reportError(target, error);
+        for (const target of this.targets) {
+          this.reportError(target, error);
+        }
         return;
       }
       const urls = [...new Set(this.targets.map((target) => target.url))];
       urls.sort((left, right) => (this.attempts.get(left) ?? 0) - (this.attempts.get(right) ?? 0));
       const url = urls[0];
-      if (url === undefined) return;
+      if (url === undefined) {
+        return;
+      }
       this.attempts.set(url, Date.now());
       for (const target of this.targets.filter((entry) => entry.url === url)) {
         for (const subscriber of target.subscribers) {
-          notify(subscriber, () => subscriber.onUpdateStart());
+          notify(subscriber, () => {
+            subscriber.onUpdateStart();
+          });
         }
       }
 
       try {
         const data = await HTTP.getJSON(url, {
-          userAgent: this.userAgent,
           cancellable,
+          userAgent: this.userAgent,
         });
-        if (this.cancellable !== cancellable) return;
+        if (this.cancellable !== cancellable) {
+          return;
+        }
         const date = new Date();
         let valid = false;
         for (const target of this.targets.filter((entry) => entry.url === url)) {
@@ -207,10 +237,12 @@ class PollLoop {
             const value = this.provider.parseData(data, target.ticker);
             const previous = this.history.get(target.key)?.prices ?? [];
             const prices = [{ date, value }, ...previous].slice(0, MAX_HISTORY);
-            this.history.set(target.key, { prices, error: undefined });
+            this.history.set(target.key, { error: undefined, prices });
             valid = true;
             for (const subscriber of target.subscribers) {
-              notify(subscriber, () => subscriber.onUpdatePriceData(prices));
+              notify(subscriber, () => {
+                subscriber.onUpdatePriceData(prices);
+              });
             }
           } catch (error: unknown) {
             this.reportError(
@@ -219,13 +251,20 @@ class PollLoop {
             );
           }
         }
-        if (valid) this.breaker.recordSuccess();
-        else this.breaker.recordFailure();
+        if (valid) {
+          this.breaker.recordSuccess();
+        } else {
+          this.breaker.recordFailure();
+        }
       } catch (error: unknown) {
-        if (this.cancellable !== cancellable) return;
-        if (HTTP.isErrTooManyRequests(error))
+        if (this.cancellable !== cancellable) {
+          return;
+        }
+        if (HTTP.isErrTooManyRequests(error)) {
           this.blockedUntil = Date.now() + PERMANENT_ERROR_TIMEOUT;
-        else this.breaker.recordFailure();
+        } else {
+          this.breaker.recordFailure();
+        }
         const contextual = createContextualError(error, { provider: this.provider });
         for (const target of this.targets.filter((entry) => entry.url === url)) {
           this.reportError(target, contextual);
@@ -233,7 +272,9 @@ class PollLoop {
       }
     } catch (error: unknown) {
       if (this.cancellable === cancellable) {
-        for (const target of this.targets) this.reportError(target, toError(error));
+        for (const target of this.targets) {
+          this.reportError(target, toError(error));
+        }
       }
     } finally {
       this.schedule(cancellable);
@@ -251,12 +292,18 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
       getProvider(subscriber.options.api);
       valid.push(subscriber);
     } catch (error: unknown) {
-      notify(subscriber, () => subscriber.onUpdateError(toError(error)));
+      notify(subscriber, () => {
+        subscriber.onUpdateError(toError(error));
+      });
     }
   }
-  for (const loop of pollLoops) loop.setSubscribers(valid, userAgent);
+  for (const loop of pollLoops) {
+    loop.setSubscribers(valid, userAgent);
+  }
 }
 
 export function destroy(): void {
-  for (const loop of pollLoops) loop.destroy();
+  for (const loop of pollLoops) {
+    loop.destroy();
+  }
 }
