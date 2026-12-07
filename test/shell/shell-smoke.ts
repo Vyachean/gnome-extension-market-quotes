@@ -134,6 +134,33 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   await count(2);
 }
 
+async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
+  await toggle(false);
+  await count(0);
+  const legacy = JSON.stringify({
+    api: "coinbase",
+    coin: "BTC",
+    currency: "GEL",
+    show_base_currency: true,
+  });
+  settings.set_strv("indicators", [legacy, "invalid JSON"]);
+  settings.set_boolean("first-run", true);
+  await toggle(true);
+  await count(1);
+  await until(() => hasLabel(0, "BTC/GEL"), "migrated legacy settings");
+  assert(settings.get_strv("indicators")[0] === legacy, "Legacy settings overwritten");
+  assert(settings.get_strv("indicators")[1] === "invalid JSON", "Malformed legacy row removed");
+  assert(!settings.get_boolean("first-run"), "First-run completion not recorded");
+
+  await toggle(false);
+  settings.set_strv("indicators", []);
+  settings.set_boolean("first-run", true);
+  await toggle(true);
+  await count(0);
+  assert(settings.get_strv("indicators").length === 0, "Explicit empty configuration overwritten");
+  assert(!settings.get_boolean("first-run"), "Empty configuration did not finish first run");
+}
+
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -147,6 +174,7 @@ export async function run(): Promise<void> {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
       await checkCycle(settings, valid);
     }
+    await checkMigratedSettings(settings);
     print("MARKET_QUOTES_SHELL_SMOKE_OK");
   } finally {
     if (state() === states.active) {
