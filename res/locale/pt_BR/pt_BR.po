@@ -80,6 +80,12 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar e recarregar"
 
+msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgstr "Os indicadores salvos adicionais estão inativos. Remova entradas e aplique as alterações para exibi-los."
+
+msgid "Format preview (example)"
+msgstr "Prévia do formato (exemplo)"
+
 msgid "Format"
 msgstr "Formato"
 

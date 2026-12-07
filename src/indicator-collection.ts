@@ -10,6 +10,7 @@ import {
   parseIndicator,
   INDICATORS_KEY,
   FIRST_RUN_KEY,
+  MAX_ACTIVE_INDICATORS,
   type IndicatorOptions,
 } from "./settings.js";
 import { NewIndicatorDefaults } from "./defaults.js";
@@ -56,7 +57,11 @@ export class IndicatorCollection {
 
   private updateIndicators(): void {
     const arrOptions: IndicatorOptions[] = [];
-    for (const raw of this.settings.get_strv(INDICATORS_KEY)) {
+    const rawOptions = this.settings.get_strv(INDICATORS_KEY);
+    if (rawOptions.length > MAX_ACTIVE_INDICATORS) {
+      this.ext.getLogger().warn("Too many saved indicators; remaining entries are inactive");
+    }
+    for (const raw of rawOptions.slice(0, MAX_ACTIVE_INDICATORS)) {
       try {
         arrOptions.push(parseIndicator(raw));
       } catch (error: unknown) {

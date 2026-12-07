@@ -1,11 +1,15 @@
 import { Defaults } from "./defaults.js";
 import { formatTemplate } from "./format/template.js";
+import { format } from "./format/format.js";
 import { getProvider } from "./providers/index.js";
 import { field, parseSettingsJson, validateFormat, validateSymbol } from "./validation.js";
 
 export type IndicatorOptions = typeof Defaults;
 export const INDICATORS_KEY = "indicators";
 export const FIRST_RUN_KEY = "first-run";
+// Bound the work performed by Shell and preferences, not the stored settings.
+export const MAX_ACTIVE_INDICATORS = 32;
+const PREVIEW_PRICE = 123.45;
 
 /** Preserve legacy settings on disk; normalize and validate them before use. */
 export function parseIndicator(raw: string): IndicatorOptions {
@@ -34,4 +38,26 @@ export function parseIndicator(raw: string): IndicatorOptions {
   const format = validateFormat(read("format", legacyShowBase ? "{b}/{q} {v}" : Defaults.format));
   formatTemplate(format, {}, (text) => text);
   return { api, attribute, base, format, quote, show_change: showChange };
+}
+
+/** Strict checks for edited drafts; untouched legacy rows remain readable and preserved. */
+export function validateEditedIndicator(options: IndicatorOptions): IndicatorOptions {
+  const validated = parseIndicator(JSON.stringify(options));
+  const provider = getProvider(validated.api);
+  if (provider.retired) {
+    throw new Error("unsupported provider");
+  }
+  provider.getUrl(validated);
+  const remainder = validated.format.replaceAll(
+    /\{\{|\}\}|\{(?:0\.)?(?:b|bs|btc|q|qs|raw|moscow|(?:m|k|sat)?v[0-8]?)(?:!segment)?\}/gu,
+    "",
+  );
+  if (/[{}]/u.test(remainder) || format(PREVIEW_PRICE, validated).trim() === "") {
+    throw new Error("invalid or empty indicator format");
+  }
+  return validated;
+}
+
+export function previewIndicator(options: IndicatorOptions): string {
+  return format(PREVIEW_PRICE, validateEditedIndicator(options));
 }

@@ -4,7 +4,7 @@ import Gtk from "gi://Gtk";
 import { translateDocumentation } from "./documentation-labels.js";
 import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
-import { parseIndicator, type IndicatorOptions } from "../settings.js";
+import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
 
 export type Translate = (message: string) => string;
@@ -149,6 +149,10 @@ export function indicatorEditor(
     row.add_row(reset);
     return row;
   }
+  const preview = new Adw.ActionRow({
+    title: translate("Format preview (example)"),
+    use_markup: false,
+  });
   const help = new Adw.ActionRow({ title: translate("Help"), use_markup: false });
   const links = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER });
   let displayedProvider: string | undefined;
@@ -169,22 +173,29 @@ export function indicatorEditor(
     }
   };
   help.add_suffix(links);
+  const updatePreview = (): void => {
+    row.title = getProvider(options.api).getLabel(options);
+    updateProviderStatus(row, options, translate);
+    try {
+      preview.subtitle = previewIndicator(options);
+    } catch {
+      preview.subtitle = "";
+      if (!getProvider(options.api).retired) {
+        row.subtitle = translate("Check the indicator values and format.");
+        row.add_css_class("error");
+      }
+    }
+  };
   const changed = (): void => {
     updateLinks();
     draft.edited = true;
-    try {
-      const validated = parseIndicator(JSON.stringify(options));
-      row.title = getProvider(validated.api).getLabel(validated);
-      updateProviderStatus(row, validated, translate);
-    } catch {
-      row.subtitle = translate("Check the indicator values and format.");
-      row.add_css_class("error");
-    }
+    updatePreview();
     actions.changed();
   };
-  updateProviderStatus(row, options, translate);
   addFields(row, options, changed, translate);
+  updatePreview();
   updateLinks();
+  row.add_row(preview);
   row.add_row(help);
   return row;
 }
