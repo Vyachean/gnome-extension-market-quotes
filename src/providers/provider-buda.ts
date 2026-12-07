@@ -8,11 +8,8 @@ export const provider = BaseProvider.defineProvider({
 
   getDefaultTicker: (): Ticker => ({ base: "BTC", quote: "CLP" }),
 
-  getLast: (data: unknown): unknown => {
-    return BaseProvider.list(
-      BaseProvider.field(BaseProvider.field(data, "ticker"), "last_price"),
-    )[0];
-  },
+  getLast: (data: unknown): unknown =>
+    BaseProvider.list(BaseProvider.field(BaseProvider.field(data, "ticker"), "last_price"))[0],
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
     `https://www.buda.com/api/v2/markets/${base}-${quote}/ticker`,

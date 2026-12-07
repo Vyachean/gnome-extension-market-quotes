@@ -15,10 +15,9 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "price");
   },
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
-    return `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
-  },
+  // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
+    `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: 10,
 });
