@@ -77,6 +77,7 @@ async function checkEditing(
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
 
   quote(page).text = "USD&bad=1";
+  assert(!button(page, "Apply").sensitive, "Invalid draft enabled Apply");
   const saved = JSON.stringify(settings.get_strv("indicators"));
   button(page, "Apply").emit("clicked");
   assert(JSON.stringify(settings.get_strv("indicators")) === saved, "Invalid edit saved");

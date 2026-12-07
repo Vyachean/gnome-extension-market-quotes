@@ -153,8 +153,7 @@ await describe("Buda and CEX.IO response identity", async () => {
       /unexpected market identifier/u,
     );
     assert.throws(
-      () =>
-        provider.parseData({ ticker: { last_price: ["123", "USD"], market_id: "BTC-CLP" } }, ticker),
+      () => provider.parseData({ ticker: { last_price: ["123", "USD"], market_id: "BTC-CLP" } }, ticker),
       /unexpected quote currency/u,
     );
   });

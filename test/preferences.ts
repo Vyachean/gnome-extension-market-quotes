@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseIndicator } from "../src/settings.js";
+import { parseIndicator, previewIndicator } from "../src/settings.js";
 import {
+  canApplyDrafts,
   loadDrafts,
   moveDraft,
   newDraft,
@@ -38,6 +39,24 @@ await describe("preferences drafts", async () => {
     assert.throws(() => serializeDrafts([draft]), /invalid currency symbol/u);
     draft.options.quote = "GEL";
     assert.match(serializeDrafts([draft])[0] ?? "", /"quote":"GEL"/u);
+  });
+
+  await it("checks edited formats without rewriting untouched legacy entries", () => {
+    const legacy = '{"api":"coinbase","format":"{unknown}"}';
+    const drafts = loadDrafts([legacy]);
+    assert.equal(canApplyDrafts(drafts), true);
+    assert.deepEqual(serializeDrafts(drafts), [legacy]);
+    const draft = newDraft();
+    assert.ok(draft.options);
+    for (const format of ["{unknown}", "{v", "}", "{v!bad}", " "]) {
+      draft.options.format = format;
+      assert.equal(canApplyDrafts([draft]), false);
+    }
+    draft.options.format = "{{{b}}} {0.v}";
+    assert.equal(canApplyDrafts([draft]), true);
+    assert.match(previewIndicator(draft.options), /\{USD\}/u);
+    draft.options.api = "paymium";
+    assert.equal(canApplyDrafts([draft]), false);
   });
 
   await it("detects changes in order or values", () => {

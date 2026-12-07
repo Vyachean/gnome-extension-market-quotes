@@ -1,5 +1,5 @@
 import { NewIndicatorDefaults } from "../defaults.js";
-import { parseIndicator, type IndicatorOptions } from "../settings.js";
+import { parseIndicator, validateEditedIndicator, type IndicatorOptions } from "../settings.js";
 
 export const MOVE_UP = -1;
 export const MOVE_DOWN = 1;
@@ -48,7 +48,7 @@ export function serializeDrafts(drafts: readonly IndicatorDraft[]): string[] {
     if (draft.options === undefined) {
       throw new Error("Invalid indicator draft");
     }
-    return JSON.stringify(parseIndicator(JSON.stringify(draft.options)));
+    return JSON.stringify(validateEditedIndicator(draft.options));
   });
 }
 
@@ -62,4 +62,13 @@ export function moveDraft(drafts: IndicatorDraft[], index: number, offset: MoveD
   drafts[index] = second;
   drafts[destination] = first;
   return true;
+}
+
+export function canApplyDrafts(drafts: readonly IndicatorDraft[]): boolean {
+  try {
+    serializeDrafts(drafts);
+    return true;
+  } catch {
+    return false;
+  }
 }

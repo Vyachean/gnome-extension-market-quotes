@@ -80,6 +80,12 @@ msgstr "Verwerfen"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
+msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgstr "Zusätzlich gespeicherte Indikatoren sind inaktiv. Entfernen Sie Einträge und wenden Sie die Änderungen an, um sie anzuzeigen."
+
+msgid "Format preview (example)"
+msgstr "Formatvorschau (Beispiel)"
+
 msgid "Format"
 msgstr "Format"
 

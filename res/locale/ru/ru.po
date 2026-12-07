@@ -80,6 +80,12 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
+msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgstr "Дополнительные сохранённые индикаторы неактивны. Удалите записи и примените изменения, чтобы увидеть их."
+
+msgid "Format preview (example)"
+msgstr "Предпросмотр формата (пример)"
+
 msgid "Format"
 msgstr "Формат"
 
