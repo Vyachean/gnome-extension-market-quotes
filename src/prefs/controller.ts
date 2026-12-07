@@ -3,8 +3,9 @@ import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import type { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
-import { FIRST_RUN_KEY, INDICATORS_KEY } from "../settings.js";
+import { FIRST_RUN_KEY, INDICATORS_KEY, MAX_ACTIVE_INDICATORS } from "../settings.js";
 import {
+  canApplyDrafts,
   loadDrafts,
   moveDraft,
   newDraft,
@@ -22,9 +23,11 @@ export class PreferencesController {
   private readonly group: Adw.PreferencesGroup;
   private readonly status: Adw.ActionRow;
   private readonly saveButton: Gtk.Button;
+  private readonly addButton: Gtk.Button;
   private readonly rows = new Map<IndicatorDraft, Adw.ExpanderRow>();
   private baseline: string[];
   private drafts: IndicatorDraft[];
+  private overflow: string[];
   private dirty = false;
   private confirming = false;
 
@@ -32,7 +35,8 @@ export class PreferencesController {
     this.settings = settings;
     this.translate = translate;
     this.baseline = settings.get_strv(INDICATORS_KEY);
-    this.drafts = loadDrafts(this.baseline);
+    this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
+    this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
 
     const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
     this.status = new Adw.ActionRow({
@@ -61,28 +65,45 @@ export class PreferencesController {
     page.add(actions);
 
     this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
-    const add = new Gtk.Button({
+    this.addButton = new Gtk.Button({
       icon_name: "list-add-symbolic",
       tooltip_text: translate("Add indicator"),
     });
-    add.connect("clicked", () => {
+    this.addButton.connect("clicked", () => {
+      if (!this.canAdd()) {
+        return;
+      }
       const draft = newDraft();
       this.drafts.push(draft);
       this.markDirty();
       this.render(draft);
     });
-    this.group.set_header_suffix(add);
+    this.group.set_header_suffix(this.addButton);
     page.add(this.group);
     this.render();
   }
 
   private markDirty(): void {
     this.dirty = true;
-    this.saveButton.sensitive = true;
-    this.status.subtitle = this.translate("Unsaved changes");
+    const valid = canApplyDrafts(this.drafts);
+    this.saveButton.sensitive = valid;
+    this.status.subtitle = valid
+      ? this.translate("Unsaved changes")
+      : this.translate("Check the indicator values and format.");
+  }
+
+  private canAdd(): boolean {
+    return this.overflow.length === 0 && this.drafts.length < MAX_ACTIVE_INDICATORS;
   }
 
   private render(expand?: IndicatorDraft): void {
+    this.addButton.sensitive = this.canAdd();
+    this.group.description =
+      this.overflow.length === 0
+        ? ""
+        : this.translate(
+            "Extra saved indicators are inactive. Remove entries and apply to reveal them.",
+          );
     const expanded = new Set<IndicatorDraft>();
     for (const [draft, row] of this.rows) {
       if (row.expanded) {
@@ -128,7 +149,8 @@ export class PreferencesController {
 
   private reload(): void {
     this.baseline = this.settings.get_strv(INDICATORS_KEY);
-    this.drafts = loadDrafts(this.baseline);
+    this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
+    this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
     this.dirty = false;
     this.saveButton.sensitive = false;
     this.status.subtitle = this.translate("Configuration reloaded");
@@ -143,7 +165,7 @@ export class PreferencesController {
       return;
     }
     try {
-      const next = serializeDrafts(this.drafts);
+      const next = [...serializeDrafts(this.drafts), ...this.overflow];
       if (
         !this.settings.is_writable(INDICATORS_KEY) ||
         (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))
@@ -160,7 +182,7 @@ export class PreferencesController {
       ) {
         throw new Error("First-run setting is not writable");
       }
-      for (const [index, raw] of next.entries()) {
+      for (const [index, raw] of next.slice(0, this.drafts.length).entries()) {
         const draft = this.drafts[index];
         if (draft !== undefined) {
           draft.raw = raw;
@@ -170,6 +192,11 @@ export class PreferencesController {
       this.dirty = false;
       this.saveButton.sensitive = false;
       this.status.subtitle = this.translate("Changes applied");
+      if (this.overflow.length > 0 && this.drafts.length < MAX_ACTIVE_INDICATORS) {
+        this.drafts = loadDrafts(next.slice(0, MAX_ACTIVE_INDICATORS));
+        this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
+        this.render();
+      }
     } catch {
       this.status.subtitle = this.translate(
         "Cannot apply changes. Check the indicator values and format.",

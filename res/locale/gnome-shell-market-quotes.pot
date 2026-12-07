@@ -71,6 +71,12 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
+msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgstr ""
+
+msgid "Format preview (example)"
+msgstr ""
+
 msgid "Format"
 msgstr ""
 
