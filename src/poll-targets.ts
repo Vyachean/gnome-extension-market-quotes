@@ -1,0 +1,63 @@
+import { getProvider, type BaseProvider } from "./providers/index.js";
+import { toError } from "./api-service-utils.js";
+import type { Subscriber, Target } from "./poll-types.js";
+
+/** Subscriber failures must not interrupt another indicator or the polling loop. */
+export function notify(subscriber: Subscriber, callback: () => void): void {
+  try {
+    callback();
+  } catch (error: unknown) {
+    try {
+      subscriber.onUpdateError(toError(error));
+    } catch {
+      // The individual widget is no longer usable.
+    }
+  }
+}
+
+export function collectTargets(provider: BaseProvider.Api, subscribers: readonly Subscriber[]): Target[] {
+  const targets = new Map<string, Target>();
+  for (const subscriber of subscribers) {
+    const { options } = subscriber;
+    try {
+      if (getProvider(options.api) !== provider) {
+        continue;
+      }
+      const url = provider.getUrl(options);
+      const ticker = { base: options.base, quote: options.quote };
+      const key = JSON.stringify([ticker.base, ticker.quote]);
+      const existing = targets.get(key);
+      if (existing === undefined) {
+        targets.set(key, { key, subscribers: [subscriber], ticker, url });
+      } else {
+        existing.subscribers.push(subscriber);
+      }
+    } catch (error: unknown) {
+      notify(subscriber, () => {
+        subscriber.onUpdateError(toError(error));
+      });
+    }
+  }
+  return [...targets.values()];
+}
+
+export function sameTargets(left: readonly Target[], right: readonly Target[]): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  const keys = new Set(right.map((target) => JSON.stringify([target.key, target.url])));
+  return left.every((target) => keys.has(JSON.stringify([target.key, target.url])));
+}
+
+export function nextUrl(targets: readonly Target[], attempts: ReadonlyMap<string, number>): string | undefined {
+  let selected: string | undefined;
+  let oldest = Number.POSITIVE_INFINITY;
+  for (const { url } of targets) {
+    const time = attempts.get(url) ?? Number.NEGATIVE_INFINITY;
+    if (time < oldest) {
+      selected = url;
+      oldest = time;
+    }
+  }
+  return selected;
+}
