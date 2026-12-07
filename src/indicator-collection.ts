@@ -72,6 +72,7 @@ export class IndicatorCollection {
         }
       }
     } else {
+      ApiService.setSubscribers([]);
       this.removeAll();
       for (const [index, options] of arrOptions.entries()) {
         let view: MarketIndicator | undefined;

@@ -17,10 +17,7 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
-async function assertRejects(
-  operation: () => Promise<unknown>,
-  message: string,
-): Promise<void> {
+async function assertRejects(operation: () => Promise<unknown>, message: string): Promise<void> {
   try {
     await operation();
   } catch {
