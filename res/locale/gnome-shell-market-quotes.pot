@@ -181,3 +181,6 @@ msgstr ""
 
 msgid "raw value without additional formatting"
 msgstr ""
+
+msgid "Quote is outdated"
+msgstr ""

@@ -40,6 +40,8 @@ export class MarketIndicator implements Subscriber {
   private readonly popupStatus: PopupMenu.PopupMenuItem;
   private providerLabel: string;
   private lastUpdate: Date | undefined;
+  private stale = false;
+  private lastError: unknown;
 
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
@@ -112,12 +114,19 @@ export class MarketIndicator implements Subscriber {
     }
   }
 
+  public onUpdateStale(): void {
+    this.stale = true;
+    this.displayStatus(symbols.error);
+    this.updatePopup();
+  }
+
   public onUpdateError(error: unknown): void {
+    this.lastError = error;
     if (this.indicatorView.text === "") {
       this.indicatorView.text = "–";
     }
     this.displayStatus(symbols.error);
-    this.updatePopup(error);
+    this.updatePopup();
   }
 
   public onUpdatePriceData(priceData: PriceData[]): void {
@@ -136,6 +145,8 @@ export class MarketIndicator implements Subscriber {
 
     this.indicatorView.text = format(current.value, this.options);
     this.lastUpdate = current.date;
+    this.stale = false;
+    this.lastError = undefined;
     this.updatePopup();
   }
 
@@ -145,6 +156,8 @@ export class MarketIndicator implements Subscriber {
 
   private clearValue(): void {
     this.lastUpdate = undefined;
+    this.stale = false;
+    this.lastError = undefined;
     this.displayStatus(symbols.refresh);
     this.indicatorView.text = format(undefined, this.options);
     this.updatePopup();
@@ -155,10 +168,14 @@ export class MarketIndicator implements Subscriber {
     this.statusView.text = text;
   }
 
-  private updatePopup(error?: unknown): void {
+  private updatePopup(): void {
+    const error = this.lastError;
     let text = this.providerLabel;
     if (this.lastUpdate !== undefined) {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
+    }
+    if (this.stale) {
+      text += `\n${this.extension.gettext("Quote is outdated")}`;
     }
     if (error !== undefined) {
       let message = this.extension.gettext("Unknown error");

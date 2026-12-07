@@ -8,6 +8,7 @@ export interface PriceData {
 export interface Subscriber {
   readonly options: BaseProvider.Options;
   readonly onUpdateStart: () => void;
+  readonly onUpdateStale?: () => void;
   readonly onUpdateError: (error: Error, opts?: { ticker: BaseProvider.Ticker }) => void;
   readonly onUpdatePriceData: (priceData: PriceData[]) => void;
 }

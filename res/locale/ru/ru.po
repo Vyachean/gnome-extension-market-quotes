@@ -190,3 +190,6 @@ msgstr "значение по умолчанию, умноженное на "
 
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
+
+msgid "Quote is outdated"
+msgstr "Котировка устарела"

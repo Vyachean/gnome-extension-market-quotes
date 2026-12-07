@@ -126,6 +126,25 @@ function updateProviderStatus(
   }
 }
 
+function updatePreview(
+  row: Adw.ExpanderRow,
+  preview: Adw.ActionRow,
+  options: IndicatorOptions,
+  translate: Translate,
+): void {
+  row.title = getProvider(options.api).getLabel(options);
+  updateProviderStatus(row, options, translate);
+  try {
+    preview.subtitle = previewIndicator(options);
+  } catch {
+    preview.subtitle = "";
+    if (!getProvider(options.api).retired) {
+      row.subtitle = translate("Check the indicator values and format.");
+      row.add_css_class("error");
+    }
+  }
+}
+
 export function indicatorEditor(
   draft: IndicatorDraft,
   index: number,
@@ -173,27 +192,14 @@ export function indicatorEditor(
     }
   };
   help.add_suffix(links);
-  const updatePreview = (): void => {
-    row.title = getProvider(options.api).getLabel(options);
-    updateProviderStatus(row, options, translate);
-    try {
-      preview.subtitle = previewIndicator(options);
-    } catch {
-      preview.subtitle = "";
-      if (!getProvider(options.api).retired) {
-        row.subtitle = translate("Check the indicator values and format.");
-        row.add_css_class("error");
-      }
-    }
-  };
   const changed = (): void => {
     updateLinks();
     draft.edited = true;
-    updatePreview();
+    updatePreview(row, preview, options, translate);
     actions.changed();
   };
   addFields(row, options, changed, translate);
-  updatePreview();
+  updatePreview(row, preview, options, translate);
   updateLinks();
   row.add_row(preview);
   row.add_row(help);

@@ -190,3 +190,6 @@ msgstr "valor con formato predeterminado, multiplicado por "
 
 msgid "raw value without additional formatting"
 msgstr "valor original sin formato adicional"
+
+msgid "Quote is outdated"
+msgstr "La cotización está desactualizada"

@@ -1,6 +1,6 @@
 import { Defaults } from "./defaults.js";
 import { formatTemplate } from "./format/template.js";
-import { format } from "./format/format.js";
+import { format as formatQuote } from "./format/format.js";
 import { getProvider } from "./providers/index.js";
 import { field, parseSettingsJson, validateFormat, validateSymbol } from "./validation.js";
 
@@ -52,12 +52,12 @@ export function validateEditedIndicator(options: IndicatorOptions): IndicatorOpt
     /\{\{|\}\}|\{(?:0\.)?(?:b|bs|btc|q|qs|raw|moscow|(?:m|k|sat)?v[0-8]?)(?:!segment)?\}/gu,
     "",
   );
-  if (/[{}]/u.test(remainder) || format(PREVIEW_PRICE, validated).trim() === "") {
+  if (/[{}]/u.test(remainder) || formatQuote(PREVIEW_PRICE, validated).trim() === "") {
     throw new Error("invalid or empty indicator format");
   }
   return validated;
 }
 
 export function previewIndicator(options: IndicatorOptions): string {
-  return format(PREVIEW_PRICE, validateEditedIndicator(options));
+  return formatQuote(PREVIEW_PRICE, validateEditedIndicator(options));
 }
