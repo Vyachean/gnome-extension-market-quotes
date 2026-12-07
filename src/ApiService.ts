@@ -1,6 +1,5 @@
 import Gio from "gi://Gio";
 import * as Config from "resource:///org/gnome/shell/misc/config.js";
-import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
 import * as HTTP from "./HTTP.js";
 import { getProvider, Providers, type BaseProvider } from "./providers/index.js";
@@ -61,6 +60,7 @@ class PollLoop {
   private source: number | undefined;
   private cancellable: Gio.Cancellable | undefined;
   private blockedUntil = 0;
+  private userAgent = HTTP.getDefaultUserAgent(undefined, Config.PACKAGE_VERSION);
 
   constructor(private readonly provider: BaseProvider.Api) {}
 
@@ -82,7 +82,8 @@ class PollLoop {
     this.breaker.recordSuccess();
   }
 
-  setSubscribers(subscribers: Subscriber[]): void {
+  setSubscribers(subscribers: Subscriber[], userAgent: string): void {
+    this.userAgent = userAgent;
     const grouped = new Map<string, Target>();
     for (const subscriber of subscribers) {
       const options = subscriber.options;
@@ -182,10 +183,8 @@ class PollLoop {
       }
 
       try {
-        const extension = Extension.lookupByURL(import.meta.url);
-        if (extension === null || extension === undefined) throw new Error("Unable to find extension");
         const data = await HTTP.getJSON(url, {
-          userAgent: HTTP.getDefaultUserAgent(extension.metadata, Config.PACKAGE_VERSION),
+          userAgent: this.userAgent,
           cancellable,
         });
         if (this.cancellable !== cancellable) return;
@@ -228,7 +227,8 @@ class PollLoop {
 
 const pollLoops = [...new Set(Object.values(Providers))].map((provider) => new PollLoop(provider));
 
-export function setSubscribers(subscribers: Subscriber[]): void {
+export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): void {
+  const userAgent = HTTP.getDefaultUserAgent(metadata, Config.PACKAGE_VERSION);
   const valid: Subscriber[] = [];
   for (const subscriber of subscribers) {
     try {
@@ -238,7 +238,7 @@ export function setSubscribers(subscribers: Subscriber[]): void {
       notify(subscriber, () => subscriber.onUpdateError(toError(error)));
     }
   }
-  for (const loop of pollLoops) loop.setSubscribers(valid);
+  for (const loop of pollLoops) loop.setSubscribers(valid, userAgent);
 }
 
 export function destroy(): void {

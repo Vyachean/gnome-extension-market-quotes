@@ -25,6 +25,8 @@ export function parseIndicator(raw: string): IndicatorOptions {
   if (attribute !== Defaults.attribute) {
     throw new Error("unsupported price attribute");
   }
-  const format = validateFormat(read("format", field(value, "show_base_currency") === true ? "{b}/{q} {v}" : Defaults.format));
+  const legacyShowBase = read("show_base_currency", false);
+  if (typeof legacyShowBase !== "boolean") throw new Error("invalid legacy base display setting");
+  const format = validateFormat(read("format", legacyShowBase ? "{b}/{q} {v}" : Defaults.format));
   return { api, base, quote, show_change: showChange, attribute, format };
 }

@@ -5,44 +5,38 @@ import { registerGObjectClass } from "../gjs.js";
 
 import { getProvider } from "../providers/index.js";
 import { Defaults } from "../defaults.js";
+import { parseIndicator, type IndicatorOptions } from "../settings.js";
 
 const INDICATORS_KEY = "indicators";
 
 export class ConfigModel {
-  private attributes: Record<string, unknown>;
+  private attributes: IndicatorOptions;
 
   constructor(
     private listStore: Gtk.ListStore,
     private iter: Gtk.TreeIter,
     private column = 1,
   ) {
-    this.attributes = JSON.parse(String(this.listStore.get_value(iter, this.column)));
+    this.attributes = parseIndicator(String(this.listStore.get_value(iter, this.column)));
   }
 
-  set(key: string, value: unknown) {
-    this.attributes[key] = value;
-    this.listStore.set(this.iter, [this.column], [JSON.stringify(this.attributes)]);
+  set<K extends keyof IndicatorOptions>(key: K, value: IndicatorOptions[K]): void {
+    const candidate = parseIndicator(JSON.stringify({ ...this.attributes, [key]: value }));
+    this.listStore.set_value(this.iter, this.column, JSON.stringify(candidate));
+    this.attributes = candidate;
   }
 
-  get(key: string) {
-    if (key in this.attributes) {
-      return this.attributes[key];
-    }
-    return Defaults[key];
+  get<K extends keyof IndicatorOptions>(key: K): IndicatorOptions[K] {
+    return this.attributes[key];
   }
 }
 
 export class IndicatorCollectionModel extends Gtk.ListStore {
   private _settings: Gio.Settings;
-  private Columns: Record<string, number> = {};
+  private readonly Columns = { LABEL: 0, CONFIG: 1 };
 
   constructor(settings: Gio.Settings) {
     super();
-
-    this.Columns = {
-      LABEL: 0,
-      CONFIG: 1,
-    };
 
     this.set_column_types([GObject.TYPE_STRING, GObject.TYPE_STRING]);
 
@@ -50,35 +44,36 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
 
     this._reloadFromSettings();
 
-    let flag;
-
-    const mutex = (func: (...args: any[]) => void) =>
-      function (...args: any[]) {
-        if (!flag) {
-          flag = true;
-          func(...args);
-          flag = false;
-        }
-      };
-
-    this.connect("row-changed", mutex(this._onRowChanged.bind(this)));
-
-    this.connect("row-inserted", mutex(this._onRowInserted.bind(this)));
-
-    this.connect("row-deleted", mutex(this._onRowDeleted.bind(this)));
+    this.connect("row-changed", (_self, _path, iter) => this.withLock(() => this._onRowChanged(iter)));
+    this.connect("row-inserted", (_self, _path, iter) => this.withLock(() => this._onRowInserted(iter)));
+    this.connect("row-deleted", () => this.withLock(() => this._writeSettings()));
+    this.connect("rows-reordered", () => this.withLock(() => this._writeSettings()));
   }
 
-  getConfig(iter) {
+  private locked = false;
+
+  private withLock(callback: () => void): void {
+    if (this.locked) return;
+    this.locked = true;
+    try { callback(); } finally { this.locked = false; }
+  }
+
+  getConfig(iter: Gtk.TreeIter) {
     return new ConfigModel(this, iter, this.Columns.CONFIG);
   }
 
-  _getLabel(config) {
+  _getLabel(raw: string): string {
     try {
+      const config = parseIndicator(raw);
       return getProvider(config.api).getLabel(config);
-    } catch (e) {
-      console.log(e);
-      return `[unsupported: ${config.api}]`;
+    } catch {
+      return "Invalid indicator configuration";
     }
+  }
+
+  private writeRow(iter: Gtk.TreeIter, raw: string): void {
+    this.set_value(iter, this.Columns.LABEL, this._getLabel(raw));
+    this.set_value(iter, this.Columns.CONFIG, raw);
   }
 
   _reloadFromSettings() {
@@ -86,20 +81,12 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
 
     const configs = this._settings.get_strv(INDICATORS_KEY);
 
-    configs.forEach((json) => {
-      try {
-        const label = this._getLabel(JSON.parse(json));
-        this.set(this.append(), [this.Columns.LABEL, this.Columns.CONFIG], [label, json]);
-      } catch (e) {
-        console.log("error loading indicator config");
-        console.error(e);
-      }
-    });
+    configs.forEach((json) => this.writeRow(this.append(), json));
   }
 
   _writeSettings() {
-    // eslint-disable-next-line
-    let [res, iter] = this.get_iter_first();
+    const [first, iter] = this.get_iter_first();
+    let res = first;
     const configs: string[] = [];
 
     while (res) {
@@ -110,27 +97,14 @@ export class IndicatorCollectionModel extends Gtk.ListStore {
     this._settings.set_strv(INDICATORS_KEY, configs);
   }
 
-  _onRowChanged(self, path, iter) {
+  _onRowChanged(iter: Gtk.TreeIter): void {
     const config = String(this.get_value(iter, this.Columns.CONFIG));
-
-    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], [
-      this._getLabel(JSON.parse(config)),
-      config,
-    ] as unknown as GObject.Value[]);
-
+    this.set_value(iter, this.Columns.LABEL, this._getLabel(config));
     this._writeSettings();
   }
 
-  _onRowInserted(self, path, iter) {
-    this.set(iter, [this.Columns.LABEL, this.Columns.CONFIG], [
-      this._getLabel(Defaults),
-      JSON.stringify(Defaults),
-    ] as unknown as GObject.Value[]);
-
-    this._writeSettings();
-  }
-
-  _onRowDeleted(_self, _path, _iter) {
+  _onRowInserted(iter: Gtk.TreeIter): void {
+    this.writeRow(iter, JSON.stringify(Defaults));
     this._writeSettings();
   }
 }

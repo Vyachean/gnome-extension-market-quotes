@@ -262,16 +262,20 @@ class IndicatorCollection {
       });
     } else {
       this._removeAll();
-      const indicators = arrOptions.map((options) => {
-        return new RegisteredMarketIndicatorView(this.ext, options);
-      });
-      indicators.forEach((view, i) => {
-        Main.panel.addToStatusArea(`bitcoin-market-indicator-${i}`, view);
-      });
-      this._indicators = indicators;
+      for (const [index, options] of arrOptions.entries()) {
+        let view: InstanceType<typeof RegisteredMarketIndicatorView> | undefined;
+        try {
+          view = new RegisteredMarketIndicatorView(this.ext, options);
+          Main.panel.addToStatusArea(`bitcoin-market-indicator-${index}`, view);
+          this._indicators.push(view);
+        } catch (error: unknown) {
+          view?.destroy();
+          this.ext.getLogger().warn("Unable to create indicator", error);
+        }
+      }
     }
 
-    ApiService.setSubscribers(this._indicators.filter(hasOptions));
+    ApiService.setSubscribers(this._indicators.filter(hasOptions), this.ext.metadata);
   }
 
   _removeAll() {

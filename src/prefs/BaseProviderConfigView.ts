@@ -1,13 +1,12 @@
 import Gtk from "gi://Gtk";
-import GObject from "gi://GObject";
 import GLib from "gi://GLib";
-import { registerGObjectClassWithMetaInfo } from "../gjs.js";
 
 import * as BaseProvider from "../providers/BaseProvider.js";
 import { getProvider } from "../providers/index.js";
+import { validateSymbol } from "../validation.js";
 
-import { ComboBoxOptions } from "./prefs.js";
-import { ConfigModel } from "./IndicatorCollectionModel.js";
+import type { ComboBoxOptions } from "./prefs.js";
+import type { ConfigModel } from "./IndicatorCollectionModel.js";
 
 export function makeConfigRow(description: string, widget: Gtk.Widget): Gtk.Widget {
   const box = new Gtk.Box({
@@ -41,8 +40,8 @@ function debounce(
         GLib.source_remove(tag);
       }
       tag = GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
-        func();
         tag = null;
+        func();
         return GLib.SOURCE_REMOVE;
       });
     },
@@ -50,74 +49,32 @@ function debounce(
       if (tag !== null) {
         GLib.source_remove(tag);
         tag = null;
+        func();
       }
     },
   };
 }
 
-export class ComboBoxView extends GObject.Object {
-  static metaInfo: GObject.MetaInfo<Record<string, never>, Record<string, never>, unknown> = {
-    GTypeName: "ComboBoxView",
-    Signals: {
-      changed: {
-        param_types: [GObject.TYPE_STRING],
-        accumulator: 0,
-      },
-    },
-  };
+export class ComboBoxView {
+  readonly widget: Gtk.DropDown;
+  private readonly options: ComboBoxOptions[];
 
-  Columns = { LABEL: 0, VALUE: 1 };
-
-  public widget: Gtk.ComboBox;
-  public model: Gtk.ListStore;
-  private _options?: ComboBoxOptions[];
-
-  constructor(options) {
-    super();
-    const model = new Gtk.ListStore();
-    model.set_column_types([GObject.TYPE_STRING]);
-
-    const comboBox = new Gtk.ComboBox({ model });
-    const renderer = new Gtk.CellRendererText();
-
-    comboBox.pack_start(renderer, true);
-    comboBox.add_attribute(renderer, "text", 0);
-
-    this.widget = comboBox;
-    this.model = model;
-    this.setOptions(options);
-
-    comboBox.connect("changed", (_entry) => {
-      const i = comboBox.get_active();
-      if (!this._options) {
-        throw new Error();
-      }
-      if (i in this._options) {
-        this.emit("changed", this._options[i].value);
-      }
-    });
+  constructor(options: ComboBoxOptions[]) {
+    this.options = options;
+    this.widget = Gtk.DropDown.new_from_strings(options.map((option) => option.label));
+    const selected = options.findIndex((option) => option.active);
+    if (selected >= 0) this.widget.set_selected(selected);
   }
 
-  setOptions(options: ComboBoxOptions[]) {
-    this.model.clear();
-    this._options = options || [];
-
-    this._options.forEach((o) => {
-      let iter;
-
-      this.model.set((iter = this.model.append()), [this.Columns.LABEL], [o.label]);
-
-      if (o.active) {
-        this.widget.set_active_iter(iter);
-      }
+  connect(callback: (api: string) => void): void {
+    this.widget.connect("notify::selected", () => {
+      const option = this.options[this.widget.get_selected()];
+      if (option !== undefined) callback(option.value);
     });
   }
 }
 
-export const RegisteredComboBoxView = registerGObjectClassWithMetaInfo(
-  ComboBoxView.metaInfo,
-  ComboBoxView,
-);
+export const RegisteredComboBoxView = ComboBoxView;
 
 type GettextFunc = (s: string) => string;
 
@@ -154,22 +111,22 @@ export class BaseProviderConfigView {
     this._addHelp();
   }
 
-  _setDefaults(config) {
+  _setDefaults(config: ConfigModel) {
     config.set("show_change", config.get("show_change") !== false);
   }
 
-  _setApiDefaults(config) {
+  _setApiDefaults(config: ConfigModel) {
     if (config.get("api") !== this._api) {
       config.set("api", this._api);
     }
   }
 
-  _addConfigWidget(w) {
+  _addConfigWidget(w: Gtk.Widget) {
     this._configWidget.append(w);
     this._widgets.push(w);
   }
 
-  _addRow(label, widget) {
+  _addRow(label: string, widget: Gtk.Widget) {
     const rowWidget = makeConfigRow(label, widget);
     this._addConfigWidget(rowWidget);
     return rowWidget;
@@ -183,18 +140,18 @@ export class BaseProviderConfigView {
     return this._addSymbolEntry(this.gettext("Quote"), "quote", "USD");
   }
 
-  _addSymbolEntry(label, key, defaultValue) {
+  _addSymbolEntry(label: string, key: "base" | "quote", defaultValue: string) {
     const entry = new Gtk.Entry({
       text: this._indicatorConfig.get(key) || defaultValue,
     });
     const { callback, cancel } = debounce(500, () => {
-      if (!entry.text) {
-        throw new Error();
+      try {
+        const symbol = validateSymbol(entry.text.trim());
+        this._indicatorConfig.set(key, symbol.toUpperCase());
+        entry.remove_css_class("error");
+      } catch {
+        entry.add_css_class("error");
       }
-      if (entry.text.length < 1) {
-        return;
-      }
-      this._indicatorConfig.set(key, entry.text.toUpperCase());
     });
     entry.connect("changed", callback);
     this._debounceCancels.push(cancel);
