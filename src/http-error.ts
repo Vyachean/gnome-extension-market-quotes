@@ -20,7 +20,16 @@ export function isErrTooManyRequests(error: unknown): error is HTTPError {
 }
 
 // These client errors describe a request/market, not the provider's availability.
-const PAIR_ERROR_STATUSES = new Set([400, 404, 410, 422]);
+const STATUS_BAD_REQUEST = 400;
+const STATUS_NOT_FOUND = 404;
+const STATUS_GONE = 410;
+const STATUS_UNPROCESSABLE_CONTENT = 422;
+const PAIR_ERROR_STATUSES = new Set([
+  STATUS_BAD_REQUEST,
+  STATUS_NOT_FOUND,
+  STATUS_GONE,
+  STATUS_UNPROCESSABLE_CONTENT,
+]);
 
 export function isPairRequestError(error: unknown): boolean {
   return error instanceof HTTPError && PAIR_ERROR_STATUSES.has(error.statusCode);

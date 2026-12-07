@@ -2,6 +2,7 @@ import { HTTPError, isErrTooManyRequests } from "./http-error.js";
 
 const FAILURE_THRESHOLD = 5;
 const RECOVERY_TIMEOUT_MS = 60_000;
+const MAX_DIAGNOSTIC_LENGTH = 200;
 
 export const ERROR_MESSAGES = {
   INVALID_RESPONSE: "Exchange returned invalid data. This may be temporary.",
@@ -31,7 +32,7 @@ export function createContextualError(
   const error = new Error(ERROR_MESSAGES.UNKNOWN_ERROR);
 
   // Determine error type and message
-  // Check for rate limit (429) - supports both HTTPError (soupMessage.status_code) and test/generic errors
+  // Only structured HTTP failures can indicate rate limiting.
   const isRateLimit = isErrTooManyRequests(originalError);
 
   if (isRateLimit) {
@@ -43,7 +44,7 @@ export function createContextualError(
   } else if (originalError.message.includes("JSON") || originalError.message.includes("parse")) {
     error.message = ERROR_MESSAGES.INVALID_RESPONSE;
   } else {
-    error.message = `${ERROR_MESSAGES.UNKNOWN_ERROR} ${originalError.message.slice(0, 200)}`;
+    error.message = `${ERROR_MESSAGES.UNKNOWN_ERROR} ${originalError.message.slice(0, MAX_DIAGNOSTIC_LENGTH)}`;
   }
 
   // Add context information

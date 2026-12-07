@@ -5,7 +5,7 @@ export const provider = BaseProvider.defineProvider({
   apiDocs: [
     [
       "API Docs",
-      "https://binance-docs.github.io/apidocs/futures/en/#24hr-ticker-price-change-statistics-market_data",
+      "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Symbol-Price-Ticker-v2",
     ],
   ],
 
@@ -22,7 +22,7 @@ export const provider = BaseProvider.defineProvider({
   },
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
-    `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
+    `https://fapi.binance.com/fapi/v2/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: ProviderIntervals.CAUTIOUS,
 });

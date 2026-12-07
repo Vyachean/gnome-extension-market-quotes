@@ -2,7 +2,7 @@ import * as BaseProvider from "./base-provider.js";
 import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiDocs: [["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"]],
+  apiDocs: [["API Docs", "https://developers.binance.com/en/docs/products/spot/rest-api"]],
 
   apiName: "Binance",
 
@@ -17,7 +17,7 @@ export const provider = BaseProvider.defineProvider({
   },
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
-    `https://api.binance.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
+    `https://data-api.binance.vision/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: ProviderIntervals.CAUTIOUS,
 });

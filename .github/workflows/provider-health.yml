@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: '23 4 * * 1'
   workflow_dispatch:
+  pull_request:
+    branches: [master]
 
 permissions:
   contents: read
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   probe:
-    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets'
+    if: github.repository == 'Vyachean/gnome-shell-bitcoin-markets' && (github.event_name != 'pull_request' || (github.head_ref == 'chore/modern-toolchain' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
