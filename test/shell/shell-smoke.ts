@@ -4,6 +4,7 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
+import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -134,6 +135,29 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   await count(2);
 }
 
+async function checkCapacity(
+  settings: Gio.Settings,
+  valid: readonly [string, string],
+): Promise<void> {
+  const [first, second] = valid;
+  const start = GLib.get_monotonic_time();
+  const raw = [...Array<string>(MAX_ACTIVE_INDICATORS).fill(first), second];
+  settings.set_strv("indicators", raw);
+  await count(MAX_ACTIVE_INDICATORS);
+  const populated = GLib.get_monotonic_time();
+  assert(settings.get_strv("indicators").length === raw.length, "Overflow settings were deleted");
+  assert(settings.get_strv("indicators").at(-1) === second, "Overflow settings were modified");
+  settings.set_strv("indicators", [...valid]);
+  await count(valid.length);
+  const restored = GLib.get_monotonic_time();
+  // Report elapsed time, not CPU time; keep these observations out of pass/fail thresholds.
+  print(`MARKET_QUOTES_CAPACITY_METRICS ${JSON.stringify({
+    activateMicroseconds: populated - start,
+    activeIndicators: MAX_ACTIVE_INDICATORS,
+    restoreMicroseconds: restored - populated,
+  })}`);
+}
+
 async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
   await toggle(false);
   await count(0);
@@ -170,7 +194,8 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     await checkSettings(settings, valid);
-    for (let cycle = 0; cycle < 3; cycle += 1) {
+    await checkCapacity(settings, valid);
+    for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
       await checkCycle(settings, valid);
     }
