@@ -47,10 +47,7 @@ export class IndicatorCollection {
   }
 
   private initDefaults(): void {
-    this.settings.set_strv(
-      INDICATORS_KEY,
-      [JSON.stringify(NewIndicatorDefaults)],
-    );
+    this.settings.set_strv(INDICATORS_KEY, [JSON.stringify(NewIndicatorDefaults)]);
   }
 
   private updateIndicators(): void {
