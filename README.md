@@ -4,51 +4,30 @@
 
 Displays Bitcoin and Altcoin market information in the Gnome Shell.
 
-Available APIs:
+## Compatibility and providers
 
-- BTCMarkets
-- Binance
-- Binance Futures
-- Bit2C
-- BitMEX
-- BitPay
-- Bitfinex
-- Bitso
-- Bitstamp
-- Buda
-- Bybit
-- Bybit Perpetual
-- CEX.IO
-- CoinGecko
-- Coinbase
-- CryptoCompare
-- Gate.io
-- HitBTC
-- Huobi
-- Kraken
-- Kucoin
-- MEXC
-- Paymium
+GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports BTC/USD, ETH/USD, USD/GEL, BTC/GEL and ETH/GEL. Previously saved unsupported provider configurations are preserved for editing.
 
 ## Installation
 
-### Via extensions.gnome.org
+Download `bitcoin-markets-update.py` from the [published release](https://github.com/Vyachean/gnome-shell-bitcoin-markets/releases). Run as your desktop user (not root):
 
-The latest reviewed version can be found at
-https://extensions.gnome.org/extension/648/bitcoin-markets/
+```sh
+python3 bitcoin-markets-update.py install
+python3 bitcoin-markets-update.py check
+python3 bitcoin-markets-update.py update
+python3 bitcoin-markets-update.py rollback
+```
 
-### Via github.com
+The updater downloads the latest published stable release from this fork, verifies the ZIP checksum and GNOME compatibility, and retains the previous installation. It does not modify GSettings. Log out and back in after installation, update or rollback; enable with `gnome-extensions enable bitcoin-markets@ottoallmendinger.github.com` if necessary.
 
-The latest development version can be installed manually with these commands
+For manual installation or an explicit older release, download the archive and checksum from the intended release and use:
 
-        git clone https://github.com/rossigee/gnome-shell-bitcoin-markets.git
-        cd gnome-shell-bitcoin-markets
-        npm install
-        make
-        make install
+```sh
+python3 bitcoin-markets-update.py install-local gnome-shell-bitcoin-markets.zip gnome-shell-bitcoin-markets.zip.sha256 --tag v1.0.0
+```
 
-Then go to https://extensions.gnome.org/local/ to turn on the extension or use
-gnome-tweak-tool.
+Replace the example tag with the downloaded release tag. The checksum detects corrupted downloads; it is not an independent signature.
 
 ## Format options
 
@@ -96,7 +75,7 @@ gnome-tweak-tool.
 
 ## Development
 
-With `make restart` the gnome-shell can be restarted during development iterations.
+Use Node.js 24+, GJS, gettext, GLib schema tools and Python 3. Run `npm ci --ignore-scripts` and `npm run check`. Build archives with `npm run build && npm run package`. GNOME Shell 51 integration tests run in CI.
 
 On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log output from this (and other) extensions.
 

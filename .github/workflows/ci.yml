@@ -40,6 +40,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3 gjs gir1.2-soup-3.0
 
+      - name: Installer transaction tests
+        run: python3 -m unittest discover -s test -p 'test_updater.py' -v
+
       - name: Typecheck
         run: npm run typecheck
 
