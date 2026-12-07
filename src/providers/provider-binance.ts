@@ -4,9 +4,7 @@ import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 export const provider = BaseProvider.defineProvider({
   apiName: "Binance",
 
-  apiDocs: [
-    ["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"],
-  ],
+  apiDocs: [["API Docs", "https://binance-docs.github.io/apidocs/spot/en/#symbol-price-ticker"]],
 
   interval: ProviderIntervals.CAUTIOUS,
 

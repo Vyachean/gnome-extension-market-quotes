@@ -66,6 +66,7 @@ export function defineProvider(definition: ProviderDefinition): Api {
     getTicker: (options: Options): Ticker => checkedTicker(options),
     getUrl: (ticker: Ticker): string => definition.getUrl(checkedTicker(ticker)),
     interval: definition.interval,
-    parseData: (data: unknown, ticker: Ticker): number => positivePrice(definition.getLast(data, checkedTicker(ticker))),
+    parseData: (data: unknown, ticker: Ticker): number =>
+      positivePrice(definition.getLast(data, checkedTicker(ticker))),
   });
 }
