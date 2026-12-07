@@ -264,7 +264,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
   _onSelectionChanged() {
     const [isSelected, , iter] = this._selection!.get_selected();
 
-    if (isSelected) {
+    if (isSelected && iter !== null) {
       try {
         this._showIndicatorConfig(this._store.getConfig(iter));
       } catch {
@@ -311,11 +311,7 @@ class BitcoinMarketsSettingsWidget extends Gtk.Box {
   _delClicked() {
     const [isSelected, , iter] = this._selection!.get_selected();
 
-    if (!iter) {
-      throw new Error();
-    }
-
-    if (isSelected) {
+    if (isSelected && iter !== null) {
       this._store!.remove(iter);
     }
 

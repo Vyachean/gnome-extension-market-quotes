@@ -40,8 +40,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3
 
-      - name: Validate and package
-        run: npm run check
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+        if: ${{ !cancelled() }}
+
+      - name: Check formatting
+        run: npm run format:check
+        if: ${{ !cancelled() }}
+
+      - name: Build and test
+        run: npm run build && npm test
+        if: ${{ !cancelled() }}
+
+      - name: Package and verify
+        run: npm run package
+
+      - name: Verify reproducibility
+        run: |
+          cp dist/gnome-shell-bitcoin-markets.zip.sha256 "$RUNNER_TEMP/extension.sha256"
+          npm run package
+          (cd dist && sha256sum -c "$RUNNER_TEMP/extension.sha256")
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
