@@ -27,15 +27,21 @@ const htx = ProviderHTX.provider;
 
 export const Providers: Record<string, BaseProvider.Api> = {
   binance: ProviderBinance.provider,
+  binanceFutures: RetiredProviders.binanceFutures,
+  bit2c: RetiredProviders.bit2c,
   bitfinex: ProviderBitfinex.provider,
+  bitmex: RetiredProviders.bitmex,
   bitpay: ProviderBitPay.provider,
   bitso: ProviderBitso.provider,
   bitstamp: ProviderBitstamp.provider,
   btcmarkets: ProviderBTCMarkets.provider,
   buda: ProviderBuda.provider,
+  bybit: RetiredProviders.bybit,
+  bybitPerpetual: RetiredProviders.bybitPerpetual,
   cexio: ProviderCexio.provider,
   coinbase: ProviderCoinbase.provider,
   coingecko: ProviderCoinGecko.provider,
+  cryptocompare: RetiredProviders.cryptocompare,
   gate: ProviderGate.provider,
   hitbtc: ProviderHitBTC.provider,
   htx,
@@ -46,12 +52,6 @@ export const Providers: Record<string, BaseProvider.Api> = {
   mexc: ProviderMEXC.provider,
   paymium: ProviderPaymium.provider,
   poloniex: ProviderPoloniex.provider,
-  binanceFutures: RetiredProviders.binanceFutures,
-  bit2c: RetiredProviders.bit2c,
-  bitmex: RetiredProviders.bitmex,
-  bybit: RetiredProviders.bybit,
-  bybitPerpetual: RetiredProviders.bybitPerpetual,
-  cryptocompare: RetiredProviders.cryptocompare,
 };
 
 export type ProviderKey = keyof typeof Providers;

@@ -13,4 +13,9 @@ unzip -q "$archive" -d "$directory/src"
 cp /opt/bitcoin-test/compiled/*.js "$directory/test/shell/"
 export GSETTINGS_SCHEMA_DIR="$directory/src/schemas"
 timeout --kill-after=5s 45s dbus-run-session -- env LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a gjs -m "$directory/test/shell/prefs-smoke.js"
+for spec in 'ru:Индикаторы' 'de:Indikatoren' 'es:Indicadores' 'pt_BR:Indicadores'; do
+  language="${spec%%:*}"
+  expected="${spec#*:}"
+  timeout --kill-after=5s 30s dbus-run-session -- env LC_ALL=en_US.UTF-8 LANGUAGE="$language" GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a gjs -m "$directory/test/shell/locale-smoke.js" "$directory/src/locale" "$expected"
+done
 timeout --kill-after=10s 120s dbus-run-session -- env GSETTINGS_BACKEND=memory gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/shell-smoke.js"
