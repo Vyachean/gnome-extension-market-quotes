@@ -1,23 +1,15 @@
 import * as BaseProvider from "./base-provider.js";
-import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
+function unavailable(): never {
+  throw new Error("CryptoCompare public API requires authentication. Select another provider.");
+}
+
+// Keep the legacy key so existing configurations can be edited without data loss.
 export const provider = BaseProvider.defineProvider({
-  apiDocs: [["API Docs", "https://min-api.cryptocompare.com/documentation"]],
-
-  apiName: "CryptoCompare",
-
-  getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
-
-  getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
-    const record = BaseProvider.record(data);
-    if (!Object.hasOwn(record, ticker.quote)) {
-      BaseProvider.throwNoData("quote", ticker.quote);
-    }
-    return record[ticker.quote];
-  },
-
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
-    `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`,
-
-  interval: ProviderIntervals.CAUTIOUS,
+  apiDocs: [["API Docs", "https://developers.coindesk.com/documentation/data-api/introduction"]],
+  apiName: "CryptoCompare (retired)",
+  getLast: unavailable,
+  getUrl: unavailable,
+  interval: 60,
+  retired: true,
 });

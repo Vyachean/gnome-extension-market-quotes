@@ -9,9 +9,11 @@ export const provider = BaseProvider.defineProvider({
   getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
-    const rates = BaseProvider.record(
-      BaseProvider.field(BaseProvider.field(data, "data"), "rates"),
-    );
+    const payload = BaseProvider.field(data, "data");
+    if (BaseProvider.field(payload, "currency") !== ticker.base.toUpperCase()) {
+      throw new Error("unexpected base currency");
+    }
+    const rates = BaseProvider.record(BaseProvider.field(payload, "rates"));
     const quote = ticker.quote.toUpperCase();
     if (!Object.hasOwn(rates, quote)) {
       BaseProvider.throwNoData("quote", ticker.quote);

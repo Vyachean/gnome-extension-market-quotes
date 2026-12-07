@@ -3,7 +3,7 @@ import * as BaseProvider from "./base-provider.js";
 const SUCCESS_CODE = 200_000;
 
 export const provider = BaseProvider.defineProvider({
-  apiDocs: [["API Docs", "https://docs.kucoin.com/"]],
+  apiDocs: [["API Docs", "https://www.kucoin.com/docs-new/api-3470160"]],
 
   apiName: "Kucoin",
 
@@ -18,7 +18,7 @@ export const provider = BaseProvider.defineProvider({
   },
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
-    `https://openapi-v2.kucoin.com/api/v1/market/orderbook/level1?symbol=${`${base}-${quote}`.toUpperCase()}`,
+    `https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=${`${base}-${quote}`.toUpperCase()}`,
 
   interval: 15,
 });

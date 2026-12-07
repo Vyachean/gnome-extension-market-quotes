@@ -34,7 +34,9 @@ function providerRow(
   translate: Translate,
   changed: () => void,
 ): Adw.ComboRow {
-  const keys = Object.keys(Providers).filter((key) => key !== "huobi" || options.api === key);
+  const keys = Object.keys(Providers).filter(
+    (key) => options.api === key || (key !== "huobi" && !getProvider(key).retired),
+  );
   const row = new Adw.ComboRow({
     model: Gtk.StringList.new(keys.map((key) => getProvider(key).apiName)),
     selected: keys.indexOf(options.api),

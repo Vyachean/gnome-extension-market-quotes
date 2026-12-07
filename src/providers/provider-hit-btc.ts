@@ -8,7 +8,7 @@ export const provider = BaseProvider.defineProvider({
   getLast: (data: unknown): unknown => BaseProvider.field(data, "last"),
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
-    `https://api.hitbtc.com/api/2/public/ticker/${BaseProvider.formatSymbol(base, quote)}`,
+    `https://api.hitbtc.com/api/3/public/ticker/${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: 15,
 });

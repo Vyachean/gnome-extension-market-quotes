@@ -2,7 +2,7 @@ import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
-    ["API Docs", "https://www.coingecko.com/api/docs/v3#/coins/get_coins_list"],
+    ["API Docs", "https://docs.coingecko.com/reference/coins-id-tickers"],
     ["Coins List (JSON)", "https://api.coingecko.com/api/v3/coins/list"],
   ],
 
@@ -13,7 +13,11 @@ export const provider = BaseProvider.defineProvider({
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const quote = ticker.quote.toUpperCase();
     const row = BaseProvider.list(BaseProvider.field(data, "tickers")).find(
-      (item) => BaseProvider.field(item, "target") === quote,
+      (item) =>
+        BaseProvider.field(item, "coin_id") === ticker.base.toLowerCase() &&
+        BaseProvider.field(item, "target") === quote &&
+        BaseProvider.field(item, "is_stale") === false &&
+        BaseProvider.field(item, "is_anomaly") === false,
     );
     if (row === undefined) {
       throw new Error(`no quote currency ${quote}`);
@@ -24,10 +28,5 @@ export const provider = BaseProvider.defineProvider({
   getUrl: ({ base }: BaseProvider.Ticker): string =>
     `https://api.coingecko.com/api/v3/coins/${base}/tickers`.toLowerCase(),
 
-  // ```
-  //   7 Dec 2018= Due to the overwhelming requests we are receiving, we are
-  //   Updating our api limit from 10/second to 300/minute, that is 13
-  //   Million requests/month!
-  // ```
-  interval: 10,
+  interval: 60,
 });

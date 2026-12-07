@@ -43,6 +43,7 @@ interface ProviderDefinition {
   readonly getUrl: (ticker: Ticker) => string;
   readonly getLast: (data: unknown, ticker: Ticker) => unknown;
   readonly getDefaultTicker?: () => Ticker;
+  readonly retired?: boolean;
 }
 
 export interface Api extends Required<ProviderDefinition> {
@@ -69,5 +70,6 @@ export function defineProvider(definition: ProviderDefinition): Api {
     interval: definition.interval,
     parseData: (data: unknown, ticker: Ticker): number =>
       positivePrice(definition.getLast(data, checkedTicker(ticker))),
+    retired: definition.retired ?? false,
   });
 }

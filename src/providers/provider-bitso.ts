@@ -2,14 +2,23 @@ import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
-    ["API Docs", "https://bitso.com/api_info#http-api-responses"],
+    ["API Docs", "https://docs.bitso.com/bitso-api/docs/ticker"],
     ["Books (JSON)", "https://api.bitso.com/v3/available_books"],
   ],
 
   apiName: "Bitso",
 
-  getLast: (data: unknown): unknown =>
-    BaseProvider.field(BaseProvider.field(data, "payload"), "last"),
+  getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
+    if (BaseProvider.field(data, "success") !== true) {
+      throw new Error("unsuccessful ticker response");
+    }
+    const payload = BaseProvider.field(data, "payload");
+    const pair = `${ticker.base}_${ticker.quote}`.toLowerCase();
+    if (BaseProvider.field(payload, "book") !== pair) {
+      throw new Error("unexpected order book");
+    }
+    return BaseProvider.field(payload, "last");
+  },
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
     `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase(),

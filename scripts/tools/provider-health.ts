@@ -9,11 +9,9 @@ interface Probe {
 }
 
 function probes(): Probe[] {
-  const defaults = Object.entries(Providers).map(([key, provider]) => ({
-    key,
-    provider,
-    ticker: provider.getDefaultTicker(),
-  }));
+  const defaults = Object.entries(Providers)
+    .filter(([, provider]) => !provider.retired)
+    .map(([key, provider]) => ({ key, provider, ticker: provider.getDefaultTicker() }));
   const coinbase = getProvider("coinbase");
   return [
     ...defaults,
@@ -40,11 +38,15 @@ async function readBounded(response: Response): Promise<unknown> {
       if (chunk.done) {
         break;
       }
-      total += chunk.value.byteLength;
+      const bytes: unknown = chunk.value;
+      if (!(bytes instanceof Uint8Array)) {
+        throw new TypeError("Invalid response chunk");
+      }
+      total += bytes.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
         throw new Error("Response too large");
       }
-      text += decoder.decode(chunk.value, { stream: true });
+      text += decoder.decode(bytes, { stream: true });
     }
     text += decoder.decode();
     return parseJson(text);
@@ -59,7 +61,10 @@ async function main(): Promise<void> {
   const tested = new Set<string>();
   console.log("## Public provider probes");
   console.log("");
-  console.log("Default pairs plus BTC/ETH/GEL; runner location, credentials and rate limits may affect results.");
+  console.log(
+    "Default pairs plus BTC/ETH/GEL; runner location, credentials and rate limits may affect results.",
+  );
+  console.log("- RETIRED: cryptocompare (authentication required)");
   console.log("");
   for (const { key, provider, ticker } of probes()) {
     const label = `${key} (${ticker.base}/${ticker.quote})`;
