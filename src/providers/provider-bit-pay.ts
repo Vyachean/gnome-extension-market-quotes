@@ -2,15 +2,11 @@ import * as BaseProvider from "./base-provider.js";
 import { DefaultTickers } from "../defaults.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "BitPay",
-
   apiDocs: [["API Docs", "https://bitpay.com/api"]],
 
-  interval: 60,
+  apiName: "BitPay",
 
-  getUrl: ({ base }: BaseProvider.Ticker): string => {
-    return `https://bitpay.com/api/rates/${base}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const result = BaseProvider.list(data).find(
@@ -22,7 +18,7 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(result, "rate");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return DefaultTickers.BTC_USD;
-  },
+  getUrl: ({ base }: BaseProvider.Ticker): string => `https://bitpay.com/api/rates/${base}`,
+
+  interval: 60,
 });

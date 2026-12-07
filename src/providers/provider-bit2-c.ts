@@ -1,15 +1,11 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Bit2C",
-
   apiDocs: [["API Docs", "https://bit2c.co.il/home/api"]],
 
-  interval: 10,
+  apiName: "Bit2C",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "NIS" }),
 
   getLast: (data: unknown): unknown => {
     const error = BaseProvider.field(data, "error");
@@ -19,7 +15,7 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "ll");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return { base: "BTC", quote: "NIS" };
-  },
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://bit2c.co.il/Exchanges/${base}${quote}/Ticker.json`,
+
+  interval: 10,
 });

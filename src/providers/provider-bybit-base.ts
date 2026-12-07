@@ -9,21 +9,14 @@ export function defineBybitProvider(
   category: "spot" | "linear",
 ): BaseProvider.Api {
   return BaseProvider.defineProvider({
-    apiName,
     apiDocs: [
       ["API Docs", "https://bybit-exchange.github.io/docs/v5/market/tickers"],
       ["Symbols", "https://bybit-exchange.github.io/docs/v5/enum#symbol"],
     ],
 
-    /* Quote https://bybit-exchange.github.io/docs/v5/rate-limit
-     * `No more than 120 requests are allowed in any 5-second window.`
-     */
-    interval: 10,
+    apiName,
 
-    getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-      const symbol = BaseProvider.formatSymbol(base, quote);
-      return `https://api.bybit.com/v5/market/tickers?category=${category}&symbol=${symbol}`;
-    },
+    getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
     getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
       if (BaseProvider.field(data, "retCode") !== 0) {
@@ -42,8 +35,14 @@ export function defineBybitProvider(
       return BaseProvider.field(matching[0], "lastPrice");
     },
 
-    getDefaultTicker: (): BaseProvider.Ticker => {
-      return { base: "BTC", quote: "USDT" };
+    getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
+      const symbol = BaseProvider.formatSymbol(base, quote);
+      return `https://api.bybit.com/v5/market/tickers?category=${category}&symbol=${symbol}`;
     },
+
+    /* Quote https://bybit-exchange.github.io/docs/v5/rate-limit
+     * `No more than 120 requests are allowed in any 5-second window.`
+     */
+    interval: 10,
   });
 }

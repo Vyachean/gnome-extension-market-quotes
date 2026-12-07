@@ -1,16 +1,11 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "MEXC",
-
   apiDocs: [["API Docs", "https://mexcdevelop.github.io/apidocs/spot_v3_en"]],
 
-  interval: 10,
+  apiName: "MEXC",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
-    return `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
@@ -20,7 +15,10 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "price");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return { base: "BTC", quote: "USDT" };
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
+    // https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker
+    return `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
   },
+
+  interval: 10,
 });

@@ -1,18 +1,14 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Poloniex",
-
   apiDocs: [
     ["API Docs", "https://api-docs.poloniex.com/"],
     ["Market Data", "https://api-docs.poloniex.com/spot/api/public/market-data"],
   ],
 
-  interval: 10,
+  apiName: "Poloniex",
 
-  getUrl: (_options: BaseProvider.Ticker): string => {
-    return "https://api.poloniex.com/markets/ticker24h";
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const pair = `${ticker.base}_${ticker.quote}`;
@@ -23,7 +19,7 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(row, "close");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return { base: "BTC", quote: "USDT" };
-  },
+  getUrl: (_options: BaseProvider.Ticker): string => "https://api.poloniex.com/markets/ticker24h",
+
+  interval: 10,
 });

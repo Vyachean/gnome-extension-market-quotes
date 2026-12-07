@@ -2,15 +2,11 @@ import * as BaseProvider from "./base-provider.js";
 import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "CryptoCompare",
-
   apiDocs: [["API Docs", "https://min-api.cryptocompare.com/documentation"]],
 
-  interval: ProviderIntervals.CAUTIOUS,
+  apiName: "CryptoCompare",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const record = BaseProvider.record(data);
@@ -20,7 +16,7 @@ export const provider = BaseProvider.defineProvider({
     return record[ticker.quote];
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return DefaultTickers.BTC_USD;
-  },
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=${quote}`,
+
+  interval: ProviderIntervals.CAUTIOUS,
 });

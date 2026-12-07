@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { Providers } from "../../src/providers/index.js";
 
 async function main(): Promise<void> {
@@ -21,29 +22,33 @@ async function main(): Promise<void> {
         continue;
       }
       tested.add(identity);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- intentionally probe providers sequentially
       const response = await fetch(url, {
         headers: {
           Accept: "application/json",
           "User-Agent": "gnome-shell-bitcoin-markets-provider-health",
         },
         redirect: "error",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const price = provider.parseData(await response.json(), ticker);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- complete each probe before the next request
+      const payload: unknown = await response.json();
+      const price = provider.parseData(payload, ticker);
       if (!Number.isFinite(price) || price <= 0) {
         throw new Error("Invalid price");
       }
       console.log(`- PASS: ${key} (${ticker.base}/${ticker.quote})`);
     } catch (error: unknown) {
-      failures++;
+      failures += 1;
       const reason = error instanceof Error ? `${error.name}: ${error.message}` : "Unknown error";
       // Keep each result on one line; never log arbitrary response bodies.
-      console.log(`- FAIL: ${key} — ${reason.replaceAll(/[\r\n]/g, " ").slice(0, 200)}`);
+      console.log(`- FAIL: ${key} — ${reason.replaceAll(/[\r\n]/gu, " ").slice(0, 200)}`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // oxlint-disable-next-line eslint/no-await-in-loop -- pace public API requests
+    await delay(500);
   }
   console.log("");
   console.log(`${failures} failed probe(s).`);
@@ -52,7 +57,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   console.error(error);
   process.exitCode = 1;
-});
+}

@@ -2,8 +2,6 @@ import * as BaseProvider from "./base-provider.js";
 import { ProviderIntervals, DefaultTickers } from "../defaults.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Binance Futures",
-
   apiDocs: [
     [
       "API Docs",
@@ -11,11 +9,9 @@ export const provider = BaseProvider.defineProvider({
     ],
   ],
 
-  interval: ProviderIntervals.CAUTIOUS,
+  apiName: "Binance Futures",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USDT,
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const symbol = BaseProvider.formatSymbol(ticker.base, ticker.quote);
@@ -25,7 +21,7 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(data, "price");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return DefaultTickers.BTC_USDT;
-  },
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
+
+  interval: ProviderIntervals.CAUTIOUS,
 });

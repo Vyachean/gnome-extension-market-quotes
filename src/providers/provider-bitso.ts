@@ -1,12 +1,16 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Bitso",
-
   apiDocs: [
     ["API Docs", "https://bitso.com/api_info#http-api-responses"],
     ["Books (JSON)", "https://api.bitso.com/v3/available_books"],
   ],
+
+  apiName: "Bitso",
+
+  getLast: (data: unknown): unknown => BaseProvider.field(BaseProvider.field(data, "payload"), "last"),
+
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase(),
 
   /* Quote https://bitso.com/api_info#rate-limits
    *
@@ -14,12 +18,4 @@ export const provider = BaseProvider.defineProvider({
    * > requests in a minute, you get locked out for one minute.
    */
   interval: 10,
-
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://api.bitso.com/v3/ticker?book=${base}_${quote}`.toLowerCase();
-  },
-
-  getLast: (data: unknown): unknown => {
-    return BaseProvider.field(BaseProvider.field(data, "payload"), "last");
-  },
 });

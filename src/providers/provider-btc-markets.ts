@@ -1,18 +1,14 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "BTCMarkets",
-
   apiDocs: [
     ["API Docs", "https://github.com/BTCMarkets/API/wiki/Market-data-API"],
     ["Active Markets (JSON)", "https://api.btcmarkets.net/v2/market/active"],
   ],
 
-  interval: 10,
+  apiName: "BTCMarkets",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://api.btcmarkets.net/market/${base}/${quote}/tick`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "AUD" }),
 
   getLast: (data: unknown): unknown => {
     const record = BaseProvider.record(data);
@@ -22,7 +18,7 @@ export const provider = BaseProvider.defineProvider({
     return record["lastPrice"];
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return { base: "BTC", quote: "AUD" };
-  },
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.btcmarkets.net/market/${base}/${quote}/tick`,
+
+  interval: 10,
 });

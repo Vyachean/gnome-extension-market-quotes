@@ -1,15 +1,11 @@
 import * as BaseProvider from "./base-provider.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Gate.io",
-
   apiDocs: [["API Docs", "https://www.gate.io/docs/developers/apiv4"]],
 
-  interval: 60,
+  apiName: "Gate.io",
 
-  getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    return `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${base}_${quote}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
   getLast: (data: unknown): unknown => {
     const rows = BaseProvider.list(data);
@@ -19,7 +15,7 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(rows[0], "last");
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return { base: "BTC", quote: "USDT" };
-  },
+  getUrl: ({ base, quote }: BaseProvider.Ticker): string => `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${base}_${quote}`,
+
+  interval: 60,
 });

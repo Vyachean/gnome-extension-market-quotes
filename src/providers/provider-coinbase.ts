@@ -2,15 +2,11 @@ import * as BaseProvider from "./base-provider.js";
 import { DefaultTickers } from "../defaults.js";
 
 export const provider = BaseProvider.defineProvider({
-  apiName: "Coinbase",
-
   apiDocs: [["API Docs", "https://developers.coinbase.com/api/v2#exchange-rates"]],
 
-  interval: 60,
+  apiName: "Coinbase",
 
-  getUrl: ({ base }: BaseProvider.Ticker): string => {
-    return `https://api.coinbase.com/v2/exchange-rates?currency=${base.toUpperCase()}`;
-  },
+  getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const rates = BaseProvider.record(
@@ -23,7 +19,7 @@ export const provider = BaseProvider.defineProvider({
     return rates[quote];
   },
 
-  getDefaultTicker: (): BaseProvider.Ticker => {
-    return DefaultTickers.BTC_USD;
-  },
+  getUrl: ({ base }: BaseProvider.Ticker): string => `https://api.coinbase.com/v2/exchange-rates?currency=${base.toUpperCase()}`,
+
+  interval: 60,
 });
