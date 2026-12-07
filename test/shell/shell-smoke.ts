@@ -73,7 +73,10 @@ function config(base: string, quote: string): string {
   return JSON.stringify({ api: "coinbase", base, format: "{b}/{q} {v}", quote });
 }
 
-async function checkSettings(settings: Gio.Settings, valid: readonly [string, string]): Promise<void> {
+async function checkSettings(
+  settings: Gio.Settings,
+  valid: readonly [string, string],
+): Promise<void> {
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
