@@ -22,7 +22,7 @@ export class PreferencesController {
   private readonly group: Adw.PreferencesGroup;
   private readonly status: Adw.ActionRow;
   private readonly saveButton: Gtk.Button;
-  private rows: Adw.ExpanderRow[] = [];
+  private readonly rows = new Map<IndicatorDraft, Adw.ExpanderRow>();
   private baseline: string[];
   private drafts: IndicatorDraft[];
   private dirty = false;
@@ -66,9 +66,10 @@ export class PreferencesController {
       tooltip_text: translate("Add indicator"),
     });
     add.connect("clicked", () => {
-      this.drafts.push(newDraft());
+      const draft = newDraft();
+      this.drafts.push(draft);
       this.markDirty();
-      this.render();
+      this.render(draft);
     });
     this.group.set_header_suffix(add);
     page.add(this.group);
@@ -81,11 +82,15 @@ export class PreferencesController {
     this.status.subtitle = this.translate("Unsaved changes");
   }
 
-  private render(): void {
-    for (const row of this.rows) {
+  private render(expand?: IndicatorDraft): void {
+    const expanded = new Set<IndicatorDraft>();
+    for (const [draft, row] of this.rows) {
+      if (row.expanded) {
+        expanded.add(draft);
+      }
       this.group.remove(row);
     }
-    this.rows = [];
+    this.rows.clear();
     for (const [index, draft] of this.drafts.entries()) {
       const row = indicatorEditor(
         draft,
@@ -107,15 +112,17 @@ export class PreferencesController {
             this.render();
           },
           reset: () => {
-            this.drafts[index] = newDraft();
+            const replacement = newDraft();
+            this.drafts[index] = replacement;
             this.markDirty();
-            this.render();
+            this.render(replacement);
           },
         },
         this.translate,
       );
-      this.rows.push(row);
+      this.rows.set(draft, row);
       this.group.add(row);
+      row.expanded = draft === expand || expanded.has(draft);
     }
   }
 
@@ -153,11 +160,16 @@ export class PreferencesController {
       ) {
         throw new Error("First-run setting is not writable");
       }
-      this.drafts = loadDrafts(next);
+      for (const [index, raw] of next.entries()) {
+        const draft = this.drafts[index];
+        if (draft !== undefined) {
+          draft.raw = raw;
+          draft.edited = false;
+        }
+      }
       this.dirty = false;
       this.saveButton.sensitive = false;
       this.status.subtitle = this.translate("Changes applied");
-      this.render();
     } catch {
       this.status.subtitle = this.translate(
         "Cannot apply changes. Check the indicator values and format.",
