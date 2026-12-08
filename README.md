@@ -2,32 +2,37 @@
 
 Display compact, configurable market quotes directly in the GNOME Shell panel. Track fiat exchange rates and cryptocurrency prices; available instruments depend on the provider.
 
-## Compatibility and providers
-
-GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
-
 ## Installation and updates
 
 Market Quotes is an independently maintained successor to the original Bitcoin Markets extension. Its UUID is `market-quotes@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.
 
-[Extstream](https://github.com/Vyachean/extstream) is the recommended external extension manager. Use Extstream 1.0 or later. Once the first stable release of this fork has been published, register the source and inspect the installation plan:
+### Recommended: Extstream
+
+Install or upgrade to [Extstream 1.1.0 or later](https://github.com/Vyachean/extstream#install). In a running GNOME 51 Wayland session, run:
 
 ```sh
-extstream add https://github.com/Vyachean/gnome-extension-market-quotes 51
-extstream install market-quotes@vyachean.github.io --dry-run
-extstream check
+extstream install https://github.com/Vyachean/gnome-extension-market-quotes
 ```
 
-Registration verifies the selected package, including UUID, digest, compatibility and catalog eligibility. To apply an installation or update, follow [Extstream's offline installation instructions](https://github.com/Vyachean/extstream#offline-mutation-cli): log out completely, use a local text console as the same non-root user, and confirm the requested operation. Updates and rollback are handled by Extstream, not this extension. Do not assume registration or installation works before the stable release and actual verification.
+Review the source and select `y` for update notifications (recommended), or `a` to authorize automatic delivery. Enter cancels. Log out and back in to let GNOME discover the extension, then enable Market Quotes in the Extensions app.
 
-Alternatively, download the intended ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases):
+To update manually from your desktop session:
 
 ```sh
-sha256sum -c market-quotes.shell-extension.zip.sha256
-gnome-extensions install --force market-quotes.shell-extension.zip
+extstream update market-quotes@vyachean.github.io
 ```
 
-Log out and back in to load the extension, and enable it if necessary. The checksum detects corruption, not publisher authenticity.
+GNOME applies delivered updates at a later Shell startup. Extstream does not enable extensions or change their settings. Existing files require explicit adoption; see the [Extstream user guide](https://github.com/Vyachean/extstream/blob/v1.1.0/docs/user-guide.md) for adoption, periodic checks and recovery. Native updates do not create a new rollback backup.
+
+### Manual installation
+
+Download the ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases/latest), then run:
+
+```sh
+sha256sum -c market-quotes.shell-extension.zip.sha256 && gnome-extensions install market-quotes.shell-extension.zip
+```
+
+Log out and back in, then enable Market Quotes in the Extensions app. The checksum detects corruption, not publisher authenticity.
 
 ### Migrating from the original extension
 
@@ -46,6 +51,10 @@ dconf load /org/gnome/shell/extensions/market-quotes/ < bitcoin-markets-original
 ```
 
 This copies saved indicator data without modifying the original path. Unsupported providers and malformed indicators remain available for explicit repair in preferences. The original extension can remain installed but should be disabled to avoid duplicate panel indicators.
+
+## Compatibility and providers
+
+GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
 
 ## Quote refresh and freshness
 
