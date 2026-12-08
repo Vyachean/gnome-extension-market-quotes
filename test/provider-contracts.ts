@@ -152,10 +152,8 @@ await describe("Buda and CEX.IO response identity", async () => {
       () => provider.parseData(payload, { base: "ETH", quote: "CLP" }),
       /unexpected market identifier/u,
     );
-    assert.throws(
-      () => provider.parseData({ ticker: { last_price: ["123", "USD"], market_id: "BTC-CLP" } }, ticker),
-      /unexpected quote currency/u,
-    );
+    const wrongCurrency = { ticker: { last_price: ["123", "USD"], market_id: "BTC-CLP" } };
+    assert.throws(() => provider.parseData(wrongCurrency, ticker), /unexpected quote currency/u);
   });
 
   await it("checks CEX.IO pair and uses uppercase REST symbols", () => {
