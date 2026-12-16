@@ -32,9 +32,12 @@ jobs:
     steps:
       - id: validate
         env:
-          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.source_sha }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == workflow_call ]]; then SOURCE_SHA="$INPUT_SHA"; else SOURCE_SHA="$EVENT_SHA"; fi
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 

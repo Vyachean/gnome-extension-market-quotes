@@ -40,6 +40,8 @@ jobs:
           current="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           next="$(python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import next_version; print(next_version(sys.argv[1], sys.argv[2]))' "$current" "$BUMP")"
           python3 scripts/tools/check_version.py
+          prs="$(gh pr list --state open --base master --json number,headRefName,title,url)"
+          python3 -c 'import json,sys; candidates=[p for p in json.load(sys.stdin) if p.get("headRefName","").startswith("release/version-")]; other=[p for p in candidates if p["headRefName"] != "release/version-"+sys.argv[1]]; other and sys.exit("Another version PR is open: "+", ".join(p["headRefName"] for p in other))' "$next" <<<"$prs"
           python3 - "$next" <<'PY'
           import json, subprocess, sys
           from scripts.tools.release_automation import version_tuple

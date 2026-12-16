@@ -56,6 +56,7 @@ jobs:
           SOURCE_SHA: ${{ needs.input.outputs.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch origin master --tags
@@ -72,23 +73,12 @@ jobs:
             test "$BEFORE_SHA" =~ ^[0-9a-f]{40}$
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
           fi
-          # Same-version package/lockfile edits are a successful no-op and need no release API lookup.
-          action="$(python3 - "$old_version" "$version" "$retry" <<'PY'
-          import sys
-          from scripts.tools.release_automation import release_action
-          old, version, retry = sys.argv[1:]
-          print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=False, tag_sha_matches=False, release_state='error', ci_success=True, source_is_current_master=True))
-          PY
-          )"
+          # Same-version package/lockfile edits are a successful no-op; real release gates run after lookup.
+          action=gate
+          if [[ "$retry" == false && -n "$old_version" && "$old_version" == "$version" ]]; then action=noop; fi
           if [[ "$action" != noop ]]; then
-            endpoint="repos/$GH_REPO/releases/tags/$tag"
-            response="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
-            http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$response" | tail -1)"
-            if [[ "$http_status" == 404 ]]; then release_state=absent
-            elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then
-              release_json="$(gh api "$endpoint")"
-              release_state="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print("published" if not x.get("draft") else "draft")' <<<"$release_json")"
-            else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+            releases="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+            release_state="$(python3 -c 'import json,sys; pages=json.load(sys.stdin); rows=[r for page in pages for r in page if r.get("tag_name")==sys.argv[1]]; len(rows)>1 and sys.exit("Duplicate release records for tag"); print("absent" if not rows else ("draft" if rows[0].get("draft") is True else "published"))' "$tag" <<<"$releases")"
             action="$(python3 - "$old_version" "$version" "$retry" "$([[ -n "$tag_sha" ]] && echo true || echo false)" "$([[ "$tag_sha" == "$SOURCE_SHA" ]] && echo true || echo false)" "$release_state" <<'PY'
           import sys
           from scripts.tools.release_automation import release_action
@@ -109,6 +99,21 @@ jobs:
               try: existing.append(version_tuple(tag.removeprefix('v')))
               except ValueError: pass
           if existing and candidate <= max(existing): raise SystemExit('Release version must exceed every existing stable tag')
+          PY
+          fi
+          if [[ "$action" == retry ]]; then
+            parent="$(git rev-parse "$SOURCE_SHA^1")"
+            python3 scripts/tools/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
+            python3 - "$version" <<'PY'
+          import subprocess, sys
+          from scripts.tools.release_automation import version_tuple
+          candidate=version_tuple(sys.argv[1])
+          versions=[]
+          for tag in subprocess.check_output(['git','tag','--list','v*'], text=True).splitlines():
+              if tag == 'v' + sys.argv[1]: continue
+              try: versions.append(version_tuple(tag.removeprefix('v')))
+              except ValueError: pass
+          if versions and candidate <= max(versions): raise SystemExit('Retry version must exceed every existing stable tag')
           PY
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -152,21 +157,15 @@ jobs:
           test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           python3 scripts/tools/check_version.py "$TAG"
-          endpoint="repos/$GH_REPO/releases/tags/$TAG"
-          probe="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
-          http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$probe" | tail -1)"
-          if [[ "$http_status" == 404 ]]; then :
-          elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then
-            release_json="$(gh api "$endpoint")"
-            draft="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("draft"))).lower())' <<<"$release_json")"
-            [[ "$draft" == true && "$ACTION" == retry ]] || { echo 'Release exists and cannot be safely resumed' >&2; exit 1; }
-          else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+          releases="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+          python3 -c 'import json,sys; rows=[r for page in json.load(sys.stdin) for r in page if r.get("tag_name")==sys.argv[1]]; len(rows)>1 and sys.exit("Duplicate release records for tag"); rows and not (rows[0].get("draft") is True and sys.argv[2]=="retry") and sys.exit("Release exists and cannot be safely resumed")' "$TAG" "$ACTION" <<<"$releases"
       - name: Create or verify immutable tag
         env:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
           SHA: ${{ needs.validate.outputs.sha }}
           ACTION: ${{ needs.validate.outputs.action }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch origin master --tags
@@ -184,6 +183,7 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           endpoint="repos/$GH_REPO/releases/tags/$TAG"
