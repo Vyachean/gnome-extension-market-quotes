@@ -29,7 +29,7 @@ jobs:
           ref: master
           fetch-depth: 0
           persist-credentials: false
-      - name: Calculate and apply version
+      - name: Calculate version
         id: version
         env:
           BUMP: ${{ inputs.bump }}
@@ -40,8 +40,8 @@ jobs:
           current="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           next="$(python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import next_version; print(next_version(sys.argv[1], sys.argv[2]))' "$current" "$BUMP")"
           python3 scripts/tools/check_version.py
-          prs="$(gh pr list --state open --base master --json number,headRefName,title,url)"
-          python3 -c 'import json,sys; candidates=[p for p in json.load(sys.stdin) if p.get("headRefName","").startswith("release/version-")]; other=[p for p in candidates if p["headRefName"] != "release/version-"+sys.argv[1]]; other and sys.exit("Another version PR is open: "+", ".join(p["headRefName"] for p in other))' "$next" <<<"$prs"
+          prs="$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=open&base=master&per_page=100")"
+          python3 -c 'import json,sys; pages=json.load(sys.stdin); rows=[p for page in pages for p in page]; candidates=[p for p in rows if p.get("base",{}).get("ref")=="master" and p.get("head",{}).get("ref","").startswith("release/version-")]; other=[p for p in candidates if p["head"]["ref"] != "release/version-"+sys.argv[1]]; other and sys.exit("Another version PR is open: "+", ".join(p["head"]["ref"] for p in other))' "$next" <<<"$prs"
           python3 - "$next" <<'PY'
           import json, subprocess, sys
           from scripts.tools.release_automation import version_tuple
@@ -61,7 +61,6 @@ jobs:
           if [[ "$http_status" == 404 ]]; then :
           elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then echo "Release already exists" >&2; exit 1
           else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
-          python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import update_versions; update_versions(Path("."), sys.argv[1])' "$next"
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "branch=release/version-$next" >> "$GITHUB_OUTPUT"
       - name: Reuse or create the matching review PR
@@ -72,13 +71,13 @@ jobs:
           BRANCH: ${{ steps.version.outputs.branch }}
         run: |
           set -euo pipefail
-          prs="$(gh pr list --state open --base master --json headRefName,title,url)"
+          prs="$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=open&base=master&per_page=100")"
           while IFS= read -r open_branch; do
             [[ -z "$open_branch" ]] && continue
             [[ "$open_branch" == release/version-* ]] || continue
             [[ "$open_branch" == "$BRANCH" ]] || { echo "Another version PR is open: $open_branch" >&2; exit 1; }
-          done < <(python3 -c 'import json,sys; print("\n".join(p["headRefName"] for p in json.load(sys.stdin)))' <<<"$prs")
-          existing="$(python3 -c 'import json,sys; print(next((p["headRefName"] for p in json.load(sys.stdin) if p["headRefName"] == sys.argv[1]), ""))' "$BRANCH" <<<"$prs")"
+          done < <(python3 -c 'import json,sys; pages=json.load(sys.stdin); print("\n".join(p["head"]["ref"] for page in pages for p in page if p.get("base",{}).get("ref")=="master"))' <<<"$prs")
+          existing="$(python3 -c 'import json,sys; pages=json.load(sys.stdin); print(next((p["head"]["ref"] for page in pages for p in page if p.get("base",{}).get("ref")=="master" and p["head"]["ref"] == sys.argv[1]), ""))' "$BRANCH" <<<"$prs")"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh auth setup-git
@@ -91,6 +90,7 @@ jobs:
             git switch -C "$BRANCH" FETCH_HEAD
           else
             git switch -c "$BRANCH"
+            python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import update_versions; update_versions(Path("."), sys.argv[1])' "$VERSION"
             git add package.json package-lock.json
             git commit -m "chore: prepare v$VERSION"
           fi

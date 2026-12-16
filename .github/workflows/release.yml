@@ -5,6 +5,11 @@ on:
     branches: [master]
     paths: [package.json, package-lock.json]
   workflow_dispatch:
+    inputs:
+      retry_sha:
+        description: Exact historical version-bump commit SHA to retry
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -23,10 +28,13 @@ jobs:
       - id: validate
         env:
           EVENT_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          RETRY_SHA: ${{ inputs.retry_sha }}
         run: |
           set -euo pipefail
           sha="$EVENT_SHA"
           sha_pattern='^[0-9a-f]{40}$'
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$RETRY_SHA"; fi
           [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -55,15 +63,19 @@ jobs:
           set -euo pipefail
           git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Source is no longer current master' >&2; exit 1; }
+          retry=false
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            retry=true
+            git merge-base --is-ancestor "$SOURCE_SHA" origin/master || { echo 'Retry SHA must be an ancestor of current master' >&2; exit 1; }
+          else
+            test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Source is no longer current master' >&2; exit 1; }
+          fi
           python3 scripts/tools/check_version.py
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           tag="v$version"
           tag_sha="$(git rev-list -n1 "$tag" 2>/dev/null || true)"
-          retry=false
           old_version=''
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then retry=true
-          else
+          if [[ "$EVENT_NAME" != workflow_dispatch ]]; then
             sha_pattern='^[0-9a-f]{40}$'
             [[ "$BEFORE_SHA" =~ $sha_pattern ]]
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
@@ -77,7 +89,7 @@ jobs:
           import sys
           from scripts.tools.release_automation import release_action
           old, version, retry, tag, match, state = sys.argv[1:]
-          print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=tag == 'true', tag_sha_matches=match == 'true', release_state=state, ci_success=True, source_is_current_master=True))
+          print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=tag == 'true', tag_sha_matches=match == 'true', release_state=state, ci_success=True, source_is_current_master=retry != 'true'))
           PY
           )"
           fi
@@ -148,7 +160,8 @@ jobs:
           set -euo pipefail
           git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }
+          if [[ "$ACTION" != retry ]]; then test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }; fi
+          git merge-base --is-ancestor "$EXPECTED_SHA" origin/master || { echo 'Source is no longer an ancestor of master' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           python3 scripts/tools/check_version.py "$TAG"
           python3 scripts/tools/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
@@ -162,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin master --tags
-          test "$(git rev-parse origin/master)" = "$SHA" || { echo 'Master advanced before tag creation' >&2; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/master || { echo 'Source is no longer an ancestor of master' >&2; exit 1; }
           existing="$(git ls-remote --tags origin "refs/tags/$TAG" | awk 'NR==1 {print $1}')"
           if [[ -n "$existing" ]]; then
             test "$existing" = "$SHA" || { echo 'Existing tag points elsewhere' >&2; exit 1; }

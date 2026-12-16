@@ -37,9 +37,6 @@ Thumbs.db
 *.mo
 gschemas.compiled
 
-# Python bytecode
-__pycache__/
-*.py[cod]
 
 # Python bytecode
 __pycache__/

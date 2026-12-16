@@ -59,7 +59,7 @@ def release_action(*, old_version: str | None, version: str, retry: bool, tag_ex
                    source_is_current_master: bool) -> str:
     """Workflow decision gate; release_state is absent, draft, published, or error."""
     version_tuple(version)
-    if not ci_success or not source_is_current_master:
+    if not ci_success or (not retry and not source_is_current_master):
         raise ValueError("CI must pass for the exact current master commit")
     if not retry and old_version is not None and version_tuple(version) == version_tuple(old_version):
         return "noop"

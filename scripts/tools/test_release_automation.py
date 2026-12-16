@@ -151,6 +151,44 @@ raise SystemExit('unexpected gh command')
             with self.assertRaises(subprocess.CalledProcessError):
                 subprocess.run(["python3", str(script), "verify-version-only", before, edited], cwd=root, check=True, capture_output=True)
 
+    def test_prepare_branch_reuse_and_pushed_branch_recovery_with_real_git(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            remote, work = root / "remote.git", root / "work"
+            subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+            subprocess.run(["git", "clone", "-q", str(remote), str(work)], check=True)
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(work), *args], text=True).strip()
+            git("config", "user.email", "test@example.invalid")
+            git("config", "user.name", "test")
+            (work / "package.json").write_text('{"version":"1.0.0"}\n')
+            (work / "package-lock.json").write_text('{"version":"1.0.0","packages":{"":{"version":"1.0.0"}}}\n')
+            git("add", "."); git("commit", "-qm", "base"); git("branch", "-M", "master"); git("push", "-u", "origin", "master")
+            git("switch", "-c", "release/version-1.0.1")
+            (work / "package.json").write_text('{"version":"1.0.1"}\n')
+            (work / "package-lock.json").write_text('{"version":"1.0.1","packages":{"":{"version":"1.0.1"}}}\n')
+            git("add", "."); git("commit", "-qm", "version"); git("push", "-u", "origin", "release/version-1.0.1")
+            # Advance master and return with a clean checkout, as the workflow does before reusing a PR branch.
+            git("switch", "master")
+            (work / "README.md").write_text("master advance\n")
+            git("add", "README.md"); git("commit", "-qm", "advance"); git("push", "origin", "master")
+            git("fetch", "origin", "master"); git("fetch", "origin", "release/version-1.0.1")
+            git("switch", "-C", "release/version-1.0.1", "FETCH_HEAD")
+            self.assertEqual(git("status", "--porcelain"), "")
+            git("rebase", "origin/master")
+            self.assertEqual(git("status", "--porcelain"), "")
+            # Simulate a fresh runner recovering a pushed branch whose PR creation failed.
+            recovery = root / "recovery"
+            subprocess.run(["git", "clone", "-q", str(remote), str(recovery)], check=True)
+            def recover(*args):
+                return subprocess.check_output(["git", "-C", str(recovery), *args], text=True).strip()
+            recover("config", "user.email", "test@example.invalid"); recover("config", "user.name", "test")
+            recover("fetch", "origin", "master"); recover("fetch", "origin", "release/version-1.0.1")
+            recover("switch", "-C", "release/version-1.0.1", "FETCH_HEAD")
+            self.assertEqual(recover("status", "--porcelain"), "")
+            recover("rebase", "origin/master")
+            self.assertEqual(recover("status", "--porcelain"), "")
+
     def test_workflow_source_sha_is_explicit(self):
         ci = Path(".github/workflows/ci.yml").read_text()
         release = Path(".github/workflows/release.yml").read_text()
@@ -164,7 +202,9 @@ raise SystemExit('unexpected gh command')
         self.assertIn('sha="$EVENT_SHA"', release)
         prepare = Path(".github/workflows/prepare-version.yml").read_text()
         self.assertIn("gh auth setup-git", prepare)
-        self.assertIn("--base master --json headRefName", prepare)
+        self.assertIn("gh api --paginate --slurp", prepare)
+        self.assertNotIn("Calculate and apply version", prepare)
+        self.assertIn("retry_sha", release)
 
 
 if __name__ == "__main__":
