@@ -1,5 +1,5 @@
 import { renderTemplate } from "./template.js";
-import { getCurrencyInfo } from "./currency-data.js";
+import { getCurrencyInfo, getCurrencySymbol } from "./currency-data.js";
 import { getMoscowTime, SATOSHIS_PER_BITCOIN, toSegmentStr } from "./moscow-time.js";
 
 const DEFAULT_DIGITS = 2;
@@ -41,7 +41,7 @@ function resolveValue(key: string, value: number | undefined, options: FormatOpt
       return base;
     }
     case "bs": {
-      return getCurrencyInfo(base)?.symbol_native ?? base;
+      return getCurrencySymbol(base);
     }
     case "btc": {
       return "₿";
@@ -53,7 +53,7 @@ function resolveValue(key: string, value: number | undefined, options: FormatOpt
       return quote;
     }
     case "qs": {
-      return getCurrencyInfo(quote)?.symbol_native ?? quote;
+      return getCurrencySymbol(quote);
     }
     case "raw": {
       return value === undefined ? "undefined" : String(value);

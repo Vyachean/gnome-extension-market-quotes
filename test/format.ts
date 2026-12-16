@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { formatTemplate } from "../src/format/template.js";
 import { toSegmentStr } from "../src/format/moscow-time.js";
 import { format } from "../src/format/format.js";
+import { getCurrencySymbol } from "../src/format/currency-data.js";
 
 await describe("indicator templates", async () => {
   const fields = { b: "BTC", moscow: "10:00", q: "USD", raw: 10, v: "10.00" };
@@ -38,6 +39,26 @@ await describe("indicator templates", async () => {
       format(123.45, { base: "BTC", format: "{v}", quote: "jpy" }),
       format(123.45, { base: "BTC", format: "{v0}", quote: "JPY" }),
     );
+  });
+  await it("uses locale currency symbols while keeping crypto and unknown codes readable", () => {
+    assert.equal(getCurrencySymbol("USD", "en-US"), "$");
+    assert.equal(getCurrencySymbol("EUR", "en-US"), "€");
+    assert.equal(getCurrencySymbol("RUB", "en-US"), "₽");
+    assert.equal(getCurrencySymbol("GEL", "en-US"), "₾");
+    assert.equal(getCurrencySymbol("TRY", "en-US"), "₺");
+    assert.equal(getCurrencySymbol("AZN", "en-US"), "₼");
+    assert.equal(getCurrencySymbol("BYN", "en-US"), "BYN");
+    assert.equal(getCurrencySymbol("BYN", "tr-TR"), "р.");
+    assert.equal(format(10, { base: "BTC", format: "{bs}/{qs}", quote: "ETH" }), "BTC/ETH");
+    assert.equal(format(10, { base: "UNKNOWN", format: "{bs}/{qs}", quote: "USD" }), "UNKNOWN/$");
+    assert.equal(getCurrencySymbol("XXX", "en-US"), "XXX");
+    assert.equal(getCurrencySymbol("not-a-code"), "not-a-code");
+  });
+  await it("preserves legacy default precision independently of currency symbols", () => {
+    assert.equal(format(12.345, { base: "BTC", format: "{v}", quote: "BTC" }), "12.35");
+    assert.equal(format(12.345, { base: "BTC", format: "{v}", quote: "BYR" }), "12");
+    assert.equal(format(12.345, { base: "BTC", format: "{v}", quote: "BYN" }), "12.35");
+    assert.equal(format(12.3456789, { base: "BTC", format: "{v8}", quote: "JPY" }), "12.34567890");
   });
   await it("does not display infinite scaled values", () => {
     assert.equal(format(Number.MAX_VALUE, { base: "BTC", format: "{satv0}", quote: "USD" }), "–");
