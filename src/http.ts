@@ -30,6 +30,13 @@ export function destroy(): void {
   rateLimiter.clear();
 }
 
+/** Retire pooled connections after a network transition without resetting request budgets. */
+export function refreshTransport(): void {
+  const active = session;
+  session = null;
+  active?.abort();
+}
+
 function requestMessage(url: string): Soup.Message {
   const uri = GLib.Uri.parse(url, GLib.UriFlags.NONE);
   const host = uri.get_host();

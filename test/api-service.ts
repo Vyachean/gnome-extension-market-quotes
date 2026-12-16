@@ -2,7 +2,12 @@ import { describe, it, beforeEach } from "node:test";
 import * as assert from "node:assert";
 
 import { HTTPError, isPairRequestError } from "../src/http-error.js";
-import { CircuitBreaker, createContextualError, ERROR_MESSAGES } from "../src/api-service-utils.js";
+import {
+  CircuitBreaker,
+  createContextualError,
+  ERROR_MESSAGES,
+  toError,
+} from "../src/api-service-utils.js";
 
 await describe("CircuitBreaker", async () => {
   let breaker: CircuitBreaker;
@@ -60,6 +65,17 @@ await describe("CircuitBreaker", async () => {
 });
 
 await describe("Error Context Wrapping", async () => {
+  await it("retains bounded Gio style error details", () => {
+    const converted = toError({
+      code: 19,
+      domain: "g-io-error-quark",
+      message: "Host unreachable",
+    });
+    assert.match(converted.message, /Host unreachable/u);
+    assert.match(converted.message, /g-io-error-quark/u);
+    assert.match(converted.message, /code 19/u);
+  });
+
   await it("wraps network errors", () => {
     const originalError = new Error("fetch failed");
     const wrapped = createContextualError(originalError, {});

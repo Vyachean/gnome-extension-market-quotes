@@ -46,6 +46,7 @@ export class PollLoop {
   private failures = 0;
   private blockedError: Error | undefined;
   private userAgent = "";
+  private online = true;
 
   public constructor(provider: BaseProvider.Api, request = HTTP.getJSON, now = monotonicTime) {
     this.provider = provider;
@@ -105,7 +106,24 @@ export class PollLoop {
     if (this.blockedError !== undefined && this.blockedUntil > this.now()) {
       this.reportAll(this.blockedError);
     }
-    if (this.cancellable === undefined) {
+    if (this.online && this.cancellable === undefined) {
+      const cancellable = new Gio.Cancellable();
+      this.cancellable = cancellable;
+      this.schedule(cancellable);
+    }
+  }
+
+  /** NetworkMonitor changes are shared across provider loops; do not poll while offline. */
+  public setNetworkAvailable(available: boolean): void {
+    if (this.online === available) {
+      return;
+    }
+    this.online = available;
+    if (!available) {
+      this.cancel();
+      return;
+    }
+    if (this.targets.length > 0 && this.cancellable === undefined) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
       this.schedule(cancellable);
@@ -122,7 +140,7 @@ export class PollLoop {
   }
 
   private schedule(cancellable: Gio.Cancellable): void {
-    if (this.cancellable !== cancellable || this.targets.length === 0) {
+    if (this.cancellable !== cancellable || this.targets.length === 0 || !this.online) {
       return;
     }
     const delay = Math.ceil(
