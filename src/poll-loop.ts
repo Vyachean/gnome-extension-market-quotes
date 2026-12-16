@@ -10,7 +10,7 @@ import {
 import type { BaseProvider } from "./providers/index.js";
 import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
 import type { Subscriber, Target } from "./poll-types.js";
-import { collectTargets, nextUrl, notify } from "./poll-targets.js";
+import { collectTargets, nextUrl, notify, startUpdates } from "./poll-targets.js";
 import { QuoteHistory } from "./quote-history.js";
 import { retryDelay } from "./retry-policy.js";
 import * as PollConstants from "./poll-constants.js";
@@ -35,6 +35,7 @@ export class PollLoop {
   private blockedError: Error | undefined;
   private userAgent = "";
   private online = true;
+  private preferredUrl: string | undefined;
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,
@@ -47,6 +48,9 @@ export class PollLoop {
       Math.max(PollConstants.MINIMUM_INTERVAL_SECONDS, provider.interval) *
       PollConstants.MILLISECONDS_PER_SECOND;
     this.breaker = new CircuitBreaker(now);
+  }
+  public owns(provider: BaseProvider.Api): boolean {
+    return this.provider === provider;
   }
   private cancelRequest(): void {
     if (this.source !== undefined) {
@@ -115,6 +119,33 @@ export class PollLoop {
       this.cancelRequest();
     }
   }
+  public requestRefresh(subscriber: Subscriber): void {
+    const target = this.targets.find((candidate) => candidate.subscribers.includes(subscriber));
+    if (target === undefined || !this.online) {
+      return;
+    }
+    if (this.activeUrl === target.url) {
+      notify(subscriber, () => subscriber.onRefreshQueued?.("loading"));
+      return;
+    }
+    this.preferredUrl = target.url;
+    const deadline = Math.max(
+      this.nextAllowed,
+      this.blockedUntil,
+      this.rateLimitUntil,
+      this.serverBlockedUntil,
+    );
+    for (const candidate of this.forUrl(target.url)) {
+      for (const item of candidate.subscribers) {
+        notify(item, () => item.onRefreshQueued?.(deadline > this.now() ? "cooldown" : "queued"));
+      }
+    }
+    if (this.cancellable !== undefined && this.source !== undefined) {
+      timeoutRemove(this.source);
+      this.source = undefined;
+      this.schedule(this.cancellable);
+    }
+  }
   public invalidateTransport(): void {
     this.cancelRequest();
     this.resumeAfterTransportChange();
@@ -168,15 +199,6 @@ export class PollLoop {
   }
   private forUrl(url: string): Target[] {
     return this.targets.filter((target) => target.url === url);
-  }
-  private startUpdates(url: string): void {
-    for (const target of this.forUrl(url)) {
-      for (const subscriber of target.subscribers) {
-        notify(subscriber, () => {
-          subscriber.onUpdateStart();
-        });
-      }
-    }
   }
   private resetRecovery(): void {
     this.failures = 0;
@@ -267,14 +289,19 @@ export class PollLoop {
         this.blockedUntil = this.now() + this.interval;
         return;
       }
-      const url = nextUrl(this.targets, this.attempts);
+      const { preferredUrl } = this;
+      const url =
+        preferredUrl !== undefined && this.targets.some((target) => target.url === preferredUrl)
+          ? preferredUrl
+          : nextUrl(this.targets, this.attempts);
       if (url === undefined) {
         return;
       }
+      this.preferredUrl = undefined;
       this.attempts.set(url, this.now());
       this.activeUrl = url;
       this.nextAllowed = this.now() + this.interval;
-      this.startUpdates(url);
+      startUpdates(this.targets, url);
       if (this.cancellable !== cancellable) {
         return;
       }

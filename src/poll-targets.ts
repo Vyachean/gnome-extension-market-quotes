@@ -67,3 +67,16 @@ export function nextUrl(
   }
   return selected;
 }
+
+export function startUpdates(targets: readonly Target[], url: string): void {
+  for (const target of targets) {
+    if (target.url !== url) {
+      continue;
+    }
+    for (const subscriber of target.subscribers) {
+      notify(subscriber, () => {
+        subscriber.onUpdateStart();
+      });
+    }
+  }
+}

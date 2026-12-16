@@ -5,6 +5,7 @@ import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import type { PriceData, Subscriber } from "./api-service.js";
+import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
 import { HTTPError } from "./http.js";
 import { getProvider } from "./providers/index.js";
@@ -42,6 +43,7 @@ export class MarketIndicator implements Subscriber {
   private lastUpdate: Date | undefined;
   private stale = false;
   private lastError: unknown;
+  private refreshState: "queued" | "cooldown" | "loading" | "idle" = "idle";
 
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
@@ -77,6 +79,12 @@ export class MarketIndicator implements Subscriber {
       menu.addMenuItem(this.popupStatus);
       menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
+      const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh"));
+      refresh.connect("activate", () => {
+        ApiService.requestRefresh(this);
+      });
+      menu.addMenuItem(refresh);
+
       const settings = new PopupMenu.PopupMenuItem(extension.gettext("Settings"));
       settings.connect("activate", () => {
         try {
@@ -109,9 +117,18 @@ export class MarketIndicator implements Subscriber {
   }
 
   public onUpdateStart(): void {
+    if (this.refreshState !== "idle") {
+      this.refreshState = "loading";
+      this.updatePopup();
+    }
     if (this.lastUpdate === undefined) {
       this.displayStatus(symbols.refresh);
     }
+  }
+
+  public onRefreshQueued(state: "queued" | "cooldown" | "loading" | "idle"): void {
+    this.refreshState = state;
+    this.updatePopup();
   }
 
   public onUpdateStale(): void {
@@ -121,6 +138,7 @@ export class MarketIndicator implements Subscriber {
   }
 
   public onUpdateError(error: unknown): void {
+    this.refreshState = "idle";
     this.lastError = error;
     if (this.indicatorView.text === "") {
       this.indicatorView.text = "–";
@@ -130,6 +148,7 @@ export class MarketIndicator implements Subscriber {
   }
 
   public onUpdatePriceData(priceData: PriceData[]): void {
+    this.refreshState = "idle";
     const [current, previous] = priceData;
     if (current === undefined) {
       return;
@@ -171,6 +190,15 @@ export class MarketIndicator implements Subscriber {
   private updatePopup(): void {
     const error = this.lastError;
     let text = this.providerLabel;
+    if (this.refreshState === "queued") {
+      text += `\n${this.extension.gettext("Refresh queued")}`;
+    }
+    if (this.refreshState === "cooldown") {
+      text += `\n${this.extension.gettext("Refresh waiting for request cooldown")}`;
+    }
+    if (this.refreshState === "loading") {
+      text += `\n${this.extension.gettext("Refreshing quote")}`;
+    }
     if (this.lastUpdate !== undefined) {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
