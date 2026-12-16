@@ -195,34 +195,34 @@ msgid "Quote is outdated"
 msgstr "Котировка устарела"
 
 msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr ""
+msgstr "Каталог недоступен. Введите валюты вручную и примените изменения обычным способом."
 
 msgid "Load markets"
-msgstr ""
+msgstr "Загрузить рынки"
 
 msgid "Loading provider markets…"
-msgstr ""
+msgstr "Загрузка рынков поставщика…"
 
 msgid "Market discovery is unavailable; enter currencies manually."
-msgstr ""
+msgstr "Поиск рынков недоступен. Введите валюты вручную."
 
 msgid "Market suggestions"
-msgstr ""
+msgstr "Предложения рынков"
 
 msgid "Provider changed. Load markets for the selected provider."
-msgstr ""
+msgstr "Поставщик изменён. Загрузите рынки выбранного поставщика."
 
 msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr ""
+msgstr "Показаны устаревшие предложения из кэша; валюты по-прежнему можно вводить вручную"
 
 msgid "Suggested base"
-msgstr ""
+msgstr "Предлагаемая базовая валюта"
 
 msgid "Suggested quote"
-msgstr ""
+msgstr "Предлагаемая валюта котировки"
 
 msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr ""
+msgstr "Загружен неполный каталог поставщика; валюты по-прежнему можно вводить вручную"
 
 msgid "Provider catalog loaded"
-msgstr ""
+msgstr "Каталог поставщика загружен"

@@ -7,6 +7,7 @@ import { showMarketChoices } from "../../src/prefs/market-selector.js";
 import type { MarketCatalog } from "../../src/providers/base-provider.js";
 import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
+import { checkCatalogRequestLifecycle } from "./prefs-catalog-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -234,6 +235,7 @@ async function main(): Promise<void> {
   try {
     await settle();
     assert(window.get_mapped(), "Preferences not mapped");
+    await checkCatalogRequestLifecycle();
     await checkCatalogSelection(page, settings, initial);
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);

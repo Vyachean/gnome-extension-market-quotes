@@ -17,6 +17,17 @@ interface SharedRequest {
   subscribers: number;
 }
 const pending = new Map<string, SharedRequest>();
+let fetchCatalog = getJSON;
+
+// Allows deterministic offline coverage of the shared-request lifecycle.
+export function setCatalogFetcherForTests(fetcher: typeof getJSON | undefined): void {
+  fetchCatalog = fetcher ?? getJSON;
+  cache.clear();
+  for (const request of pending.values()) {
+    request.cancellable.cancel();
+  }
+  pending.clear();
+}
 
 export interface CatalogResult {
   readonly catalog: MarketCatalog;
@@ -26,7 +37,7 @@ export interface CatalogResult {
 function createSharedRequest(key: string, provider: ReturnType<typeof getProvider>): SharedRequest {
   const cancellable = new Gio.Cancellable();
   const promise = (async (): Promise<MarketCatalog> => {
-    const raw = await getJSON(provider.catalogUrl?.() ?? "", {
+    const raw = await fetchCatalog(provider.catalogUrl?.() ?? "", {
       cancellable,
       userAgent: "gnome-shell-market-quotes/preferences",
     });
@@ -36,9 +47,6 @@ function createSharedRequest(key: string, provider: ReturnType<typeof getProvide
     const validated = provider.loadCatalog?.(raw);
     if (validated === undefined || validated.pairs.length > MAX_CATALOG_PAIRS) {
       throw new Error("Invalid market catalog");
-    }
-    if (cancellable.is_cancelled()) {
-      throw new Error("Catalog request cancelled");
     }
     if (cancellable.is_cancelled()) {
       throw new Error("Catalog request cancelled");
