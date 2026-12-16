@@ -1,14 +1,11 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
-import { ERROR_MESSAGES } from "../../src/api-service-utils.js";
-import { HTTPError } from "../../src/http-error.js";
-import { PollLoop } from "../../src/poll-loop.js";
-import type { Subscriber } from "../../src/poll-types.js";
-import { getProvider } from "../../src/providers/index.js";
 import { createDeadline } from "../../src/request-deadline.js";
 import { readJson } from "../../src/response-stream.js";
-import { removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
+import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
 import { field, MAX_RESPONSE_BYTES } from "../../src/validation.js";
+import { checkCooldowns } from "./network-cooldown-smoke.js";
+import { checkPollingLifecycle } from "./network-poll-smoke.js";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -106,143 +103,12 @@ async function checkResponses(): Promise<void> {
   );
 }
 
-async function checkProviderCooldown(): Promise<void> {
-  const errors = new Map<string, string>();
-  const values = new Map<string, number>();
-  const requests: string[] = [];
-  let priceReady: (() => void) | undefined;
-  let errorReady: (() => void) | undefined;
-  let cooldownReady: (() => void) | undefined;
-  const makeSubscriber = (base: string): Subscriber => ({
-    onUpdateError: (error) => {
-      errors.set(base, error.message);
-      if (base === "ETH") {
-        errorReady?.();
-      }
-      if (base === "USD") {
-        cooldownReady?.();
-      }
-    },
-    onUpdatePriceData: (prices) => {
-      const [price] = prices;
-      if (price !== undefined) {
-        values.set(base, price.value);
-        priceReady?.();
-      }
-    },
-    onUpdateStart: () => {
-      // No UI is needed in this fixture.
-    },
-    options: { api: "coinbase", attribute: "last", base, format: "{v}", quote: "GEL" },
-  });
-  const provider = getProvider("coinbase");
-  let now = 0;
-  const loop = new PollLoop(
-    provider,
-    (url) => {
-      requests.push(url);
-      if (requests.length === 1) {
-        return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "100" } } });
-      }
-      return Promise.reject(new HTTPError("Too many requests", 429));
-    },
-    () => now,
-  );
-  const btc = makeSubscriber("BTC");
-  const eth = makeSubscriber("ETH");
-  const usd = makeSubscriber("USD");
-  try {
-    await new Promise<void>((resolve) => {
-      priceReady = resolve;
-      loop.setSubscribers([btc], "test");
-    });
-    await new Promise<void>((resolve) => {
-      errorReady = resolve;
-      loop.setSubscribers([], "test");
-      now += 60_000;
-      loop.setSubscribers([btc, eth], "test");
-    });
-    assert(errors.get("BTC") === ERROR_MESSAGES.RATE_LIMITED, "Other quote was not marked stale");
-    assert(errors.get("ETH") === ERROR_MESSAGES.RATE_LIMITED, "Rate limit was not displayed");
-    assert(values.get("BTC") === 100, "Last valid quote was lost");
-    await new Promise<void>((resolve) => {
-      cooldownReady = resolve;
-      loop.setSubscribers([btc, eth, usd], "test");
-    });
-    assert(errors.get("USD") === ERROR_MESSAGES.RATE_LIMITED, "New quote ignored cooldown");
-    assert(requests.length === 2, "Reconfiguration bypassed provider cooldown");
-  } finally {
-    loop.destroy();
-  }
-}
-
-async function checkPollCancellation(): Promise<void> {
-  let started: (() => void) | undefined;
-  let freshQuote: (() => void) | undefined;
-  let finishOld: ((value: unknown) => void) | undefined;
-  let oldCancellable: Gio.Cancellable | null | undefined;
-  const values: number[] = [];
-  const errors: Error[] = [];
-  let requests = 0;
-  const subscriber: Subscriber = {
-    onUpdateError: (error) => {
-      errors.push(error);
-    },
-    onUpdatePriceData: (prices) => {
-      const [price] = prices;
-      if (price !== undefined) {
-        values.push(price.value);
-        freshQuote?.();
-      }
-    },
-    onUpdateStart: () => {
-      // No UI is needed in this fixture.
-    },
-    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote: "GEL" },
-  };
-  let now = 0;
-  const loop = new PollLoop(
-    getProvider("coinbase"),
-    (_url, { cancellable }) => {
-      requests += 1;
-      if (requests === 1) {
-        oldCancellable = cancellable;
-        return new Promise<unknown>((resolve) => {
-          finishOld = resolve;
-          started?.();
-        });
-      }
-      return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "200" } } });
-    },
-    () => now,
-  );
-  try {
-    await new Promise<void>((resolve) => {
-      started = resolve;
-      loop.setSubscribers([subscriber], "test");
-    });
-    loop.destroy();
-    assert(oldCancellable?.is_cancelled() === true, "Disabled loop did not cancel its request");
-    await new Promise<void>((resolve) => {
-      freshQuote = resolve;
-      now += 60_000;
-      loop.setSubscribers([subscriber], "test");
-    });
-    finishOld?.({ data: { currency: "BTC", rates: { GEL: "100" } } });
-    await wait(10);
-    assert(values.length === 1 && values[0] === 200, "Cancelled response replaced the new quote");
-    assert(errors.length === 0, "Cancelled request reported an error after restart");
-    assert(requests === 2, "Duplicate poll requests started");
-  } finally {
-    loop.destroy();
-  }
-}
-
 try {
   await checkDeadlines();
   await checkResponses();
-  await checkProviderCooldown();
-  await checkPollCancellation();
+  await checkCooldowns();
+  await checkPollingLifecycle();
+  assert(activeSourceCount() === 0, "Extension left GLib sources running");
   console.log("GJS_NETWORK_SMOKE_OK");
 } finally {
   removeAllTimeouts();

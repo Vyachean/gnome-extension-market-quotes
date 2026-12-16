@@ -56,3 +56,8 @@ export function removeAllTimeouts(): void {
     sourceRemove(sourceId);
   }
 }
+
+/** Diagnostic count of owned GLib sources, including one-shot callbacks. */
+export function activeSourceCount(): number {
+  return sourceIds.size;
+}
