@@ -6,6 +6,9 @@ import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
+import Gio from "gi://Gio";
+import { cancelProviderCatalogRequest, loadProviderCatalog } from "./provider-catalog.js";
+import { hideMarketChoices, showMarketChoices } from "./market-selector.js";
 
 export type Translate = (message: string) => string;
 
@@ -34,6 +37,7 @@ function providerRow(
   options: IndicatorOptions,
   translate: Translate,
   changed: () => void,
+  providerChanged: (previous: string) => void,
 ): Adw.ComboRow {
   const keys = Object.keys(Providers).filter(
     (key) => options.api === key || (key !== "huobi" && !getProvider(key).retired),
@@ -46,7 +50,9 @@ function providerRow(
   row.connect("notify::selected", () => {
     const selected = keys[row.selected];
     if (selected !== undefined) {
+      const previous = options.api;
       options.api = selected;
+      providerChanged(previous);
       changed();
     }
   });
@@ -76,25 +82,82 @@ function controls(
   return row;
 }
 
+function addCatalogFields(
+  row: Adw.ExpanderRow,
+  options: IndicatorOptions,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  translate: Translate,
+): void {
+  const catalogStatus = new Adw.ActionRow({ title: translate("Market suggestions") });
+  const loadMarkets = button(translate("Load markets"), () => {
+    loadMarkets.sensitive = false;
+    catalogStatus.subtitle = translate("Loading provider markets…");
+    const key = options.api;
+    const cancellable = new Gio.Cancellable();
+    loadProviderCatalog(key, cancellable)
+      .then(({ catalog, stale }) => {
+        if (options.api !== key) {
+          return;
+        }
+        showMarketChoices(
+          row,
+          catalog,
+          stale,
+          options,
+          baseEntry,
+          quoteEntry,
+          changed,
+          catalogStatus,
+          translate,
+        );
+      })
+      .catch(() => {
+        if (options.api === key) {
+          catalogStatus.subtitle = translate(
+            "Catalog unavailable. Enter currencies manually and apply normally.",
+          );
+        }
+      })
+      .finally(() => {
+        loadMarkets.sensitive = true;
+      });
+  });
+  const activeProvider = getProvider(options.api);
+  loadMarkets.sensitive = activeProvider.catalogUrl !== undefined;
+  if (!loadMarkets.sensitive) {
+    catalogStatus.subtitle = translate(
+      "Market discovery is unavailable; enter currencies manually.",
+    );
+  }
+  catalogStatus.add_suffix(loadMarkets);
+  row.add_row(catalogStatus);
+}
+
 function addFields(
   row: Adw.ExpanderRow,
   options: IndicatorOptions,
   changed: () => void,
   translate: Translate,
 ): void {
-  row.add_row(providerRow(options, translate, changed));
   row.add_row(
-    entry(translate("Base"), options.base, (text) => {
-      options.base = text.trim();
-      changed();
+    providerRow(options, translate, changed, (previous) => {
+      cancelProviderCatalogRequest(previous);
+      hideMarketChoices(options, translate);
     }),
   );
-  row.add_row(
-    entry(translate("Quote"), options.quote, (text) => {
-      options.quote = text.trim();
-      changed();
-    }),
-  );
+  const baseEntry = entry(translate("Base"), options.base, (text) => {
+    options.base = text.trim();
+    changed();
+  });
+  row.add_row(baseEntry);
+  const quoteEntry = entry(translate("Quote"), options.quote, (text) => {
+    options.quote = text.trim();
+    changed();
+  });
+  row.add_row(quoteEntry);
+  addCatalogFields(row, options, baseEntry, quoteEntry, changed, translate);
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;
     changed();

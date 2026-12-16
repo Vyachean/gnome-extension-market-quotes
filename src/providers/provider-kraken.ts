@@ -1,5 +1,6 @@
 import * as BaseProvider from "./base-provider.js";
 import { ProviderIntervals } from "../defaults.js";
+import { parseKrakenCatalog } from "./catalog.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -8,6 +9,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "Kraken",
+
+  getCatalog: (): string => "https://api.kraken.com/0/public/AssetPairs",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "XXBT", quote: "ZUSD" }),
 
@@ -28,4 +31,6 @@ export const provider = BaseProvider.defineProvider({
     `https://api.kraken.com/0/public/Ticker?pair=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: ProviderIntervals.STANDARD,
+
+  parseCatalog: parseKrakenCatalog,
 });

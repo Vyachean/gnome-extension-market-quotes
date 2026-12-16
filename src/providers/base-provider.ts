@@ -27,6 +27,17 @@ export interface Ticker {
   quote: string;
 }
 
+export interface MarketPair extends Ticker {
+  readonly baseName?: string;
+  readonly quoteName?: string;
+}
+
+export interface MarketCatalog {
+  readonly pairs: readonly MarketPair[];
+  /** Public exchange catalogs may omit markets, so they are hints rather than validation. */
+  readonly exhaustive: boolean;
+}
+
 export interface Options extends Ticker {
   api: string;
   base: string;
@@ -43,13 +54,17 @@ interface ProviderDefinition {
   readonly getUrl: (ticker: Ticker) => string;
   readonly getLast: (data: unknown, ticker: Ticker) => unknown;
   readonly getDefaultTicker?: () => Ticker;
+  readonly getCatalog?: () => string;
+  readonly parseCatalog?: (data: unknown) => MarketCatalog;
   readonly retired?: boolean;
 }
 
-export interface Api extends Required<ProviderDefinition> {
+export interface Api extends Omit<Required<ProviderDefinition>, "getCatalog" | "parseCatalog"> {
   readonly getLabel: (ticker: Ticker) => string;
   readonly getTicker: (options: Options) => Ticker;
   readonly parseData: (data: unknown, ticker: Ticker) => number;
+  readonly loadCatalog: ((data: unknown) => MarketCatalog) | undefined;
+  readonly catalogUrl: (() => string) | undefined;
 }
 
 function checkedTicker(ticker: Ticker): Ticker {
@@ -61,6 +76,7 @@ export function defineProvider(definition: ProviderDefinition): Api {
   return Object.freeze({
     apiDocs: definition.apiDocs,
     apiName: definition.apiName,
+    catalogUrl: definition.getCatalog,
     getDefaultTicker: (): Ticker => checkedTicker(getDefaultTicker()),
     getLabel: ({ base, quote }: Ticker): string => `${definition.apiName} ${base}/${quote}`,
     getLast: (data: unknown, ticker: Ticker): unknown =>
@@ -68,6 +84,7 @@ export function defineProvider(definition: ProviderDefinition): Api {
     getTicker: (options: Options): Ticker => checkedTicker(options),
     getUrl: (ticker: Ticker): string => definition.getUrl(checkedTicker(ticker)),
     interval: definition.interval,
+    loadCatalog: definition.parseCatalog,
     parseData: (data: unknown, ticker: Ticker): number =>
       positivePrice(definition.getLast(data, checkedTicker(ticker))),
     retired: definition.retired ?? false,
