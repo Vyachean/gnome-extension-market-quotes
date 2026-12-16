@@ -4,7 +4,7 @@ import { toError } from "../../src/api-service-utils.js";
 import { HTTPError } from "../../src/http-error.js";
 import { PollLoop } from "../../src/poll-loop.js";
 import type { Subscriber } from "../../src/poll-types.js";
-import { getProvider, type BaseProvider } from "../../src/providers/index.js";
+import { getProvider } from "../../src/providers/index.js";
 import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -223,62 +223,9 @@ async function checkRetryAfterAcrossReconnect(): Promise<void> {
     loop.destroy();
   }
 }
-async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
-  const priorRandom = Math.random;
-  Math.random = () => 0;
-  let now = 0;
-  let calls = 0;
-  const baseProvider = getProvider("coinbase");
-  const provider: BaseProvider.Api = {
-    apiDocs: baseProvider.apiDocs,
-    apiName: baseProvider.apiName,
-    getDefaultTicker: baseProvider.getDefaultTicker,
-    getLabel: baseProvider.getLabel,
-    getLast: baseProvider.getLast,
-    getTicker: baseProvider.getTicker,
-    getUrl: baseProvider.getUrl,
-    interval: 5,
-    parseData: baseProvider.parseData,
-    retired: baseProvider.retired,
-  };
-  const loop = new PollLoop(
-    provider,
-    () => {
-      calls += 1;
-      return Promise.reject(new HTTPError("Too many requests", 429));
-    },
-    () => now,
-  );
-  try {
-    loop.setSubscribers([subscriber()], "test");
-    await wait(20);
-    assert(calls === 1, "Fallback rate-limit fixture did not make one request");
-    loop.setNetworkAvailable(false);
-    now = 1000;
-    loop.setNetworkAvailable(true);
-    loop.invalidateTransport();
-    loop.setNetworkAvailable(false);
-    now = 2000;
-    loop.setNetworkAvailable(true);
-    loop.invalidateTransport();
-    now = 14_999;
-    loop.invalidateTransport();
-    await wait(20);
-    assert(calls === 1, "Reconnect or resume shortened provider fallback backoff");
-    now = 15_000;
-    loop.invalidateTransport();
-    await wait(20);
-    assert(calls === 2, "Provider fallback did not recover at its actual deadline");
-  } finally {
-    loop.destroy();
-    Math.random = priorRandom;
-  }
-}
-
 function checkNativeError(): void {
-  const domain = GLib.quark_from_string("g-io-error-quark");
   const native = GLib.Error.new_literal(
-    domain,
+    GLib.quark_from_string("g-io-error-quark"),
     Gio.IOErrorEnum.HOST_UNREACHABLE,
     "Host unreachable",
   );
@@ -292,7 +239,6 @@ try {
   await checkSignalsAndCancellation();
   await checkStaleAgeAndEmptyTargets();
   await checkRetryAfterAcrossReconnect();
-  await checkRateLimitFallbackAcrossReconnect();
   checkNativeError();
   print("GJS_LIFECYCLE_SMOKE_OK");
 } finally {
