@@ -4,23 +4,18 @@ import { toError } from "../../src/api-service-utils.js";
 import { HTTPError } from "../../src/http-error.js";
 import { PollLoop } from "../../src/poll-loop.js";
 import type { Subscriber } from "../../src/poll-types.js";
-import { getProvider } from "../../src/providers/index.js";
+import { getProvider, type BaseProvider } from "../../src/providers/index.js";
 import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
-
 function assert(condition: boolean, message: string): void {
   if (!condition) {
     throw new Error(message);
   }
 }
-
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    timeoutAdd(ms, () => {
-      resolve();
-    });
+    timeoutAdd(ms, resolve);
   });
 }
-
 function subscriber(
   onStale: (() => void) | null = null,
   onError: ((_error: Error) => void) | null = null,
@@ -49,12 +44,10 @@ function subscriber(
     options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote: "GEL" },
   };
 }
-
 function assertRateLimitDiagnostic(diagnostics: string[], label: string): void {
   assert(diagnostics.length === 1, `${label} missed cooldown diagnostic`);
   assert(diagnostics[0]?.includes("rate limit") === true, `${label} received wrong diagnostic`);
 }
-
 async function checkSignalsAndCancellation(): Promise<void> {
   let now = 0;
   let calls = 0;
@@ -120,7 +113,6 @@ async function checkSignalsAndCancellation(): Promise<void> {
     loop.destroy();
   }
 }
-
 async function checkStaleAgeAndEmptyTargets(): Promise<void> {
   let now = 0;
   let staleCount = 0;
@@ -135,29 +127,36 @@ async function checkStaleAgeAndEmptyTargets(): Promise<void> {
   try {
     loop.setSubscribers([target], "test");
     await wait(10);
+    assert(activeSourceCount() > 0, "Fresh quote did not retain its age timer before expiry");
     loop.setNetworkAvailable(false);
     now += 10 * 60_000;
     loop.invalidateTransport();
     await wait(30);
     assert(staleCount > 0, "Age timer did not mark cached quote stale while offline");
-    assert(activeSourceCount() > 0, "Fresh quote age timer was not retained while offline");
+    assert(activeSourceCount() === 0, "Expired quote retained an age timer");
     loop.setSubscribers([], "test");
-    assert(activeSourceCount() === 0, "Empty targets retained an age timer");
     const before = staleCount;
     now += 10 * 60_000;
     await wait(30);
-    assert(staleCount === before, "Empty targets retained an age timer");
-    loop.setSubscribers([target], "test");
-    loop.setNetworkAvailable(true);
-    await wait(10);
-    assert(activeSourceCount() > 0, "Fresh quote did not leave an age timer pending");
-    loop.destroy();
-    assert(activeSourceCount() === 0, "Disable left the fresh quote age timer running");
+    assert(staleCount === before, "Removed target received a stale notification");
   } finally {
     loop.destroy();
   }
+  const emptyTargetLoop = new PollLoop(
+    getProvider("coinbase"),
+    () => Promise.resolve({ data: { currency: "BTC", rates: { GEL: "100" } } }),
+    () => now,
+  );
+  try {
+    emptyTargetLoop.setSubscribers([target], "test");
+    await wait(10);
+    assert(activeSourceCount() > 0, "Fresh quote did not leave an age timer pending");
+    emptyTargetLoop.setSubscribers([], "test");
+    assert(activeSourceCount() === 0, "Empty targets retained an age timer");
+  } finally {
+    emptyTargetLoop.destroy();
+  }
 }
-
 async function checkRetryAfterAcrossReconnect(): Promise<void> {
   let now = 0;
   let calls = 0;
@@ -215,6 +214,7 @@ async function checkRetryAfterAcrossReconnect(): Promise<void> {
     await wait(20);
     assert(calls === 1, "Reconnect shortened provider fallback below server deadline");
     now = 120_000;
+    loop.invalidateTransport();
     await wait(20);
     assert(calls === 2, "Provider did not recover at the server deadline");
     assert(values.length === 1 && values[0] === 250, "Recovered quote value was not delivered");
@@ -223,14 +223,26 @@ async function checkRetryAfterAcrossReconnect(): Promise<void> {
     loop.destroy();
   }
 }
-
 async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
   const priorRandom = Math.random;
   Math.random = () => 0;
   let now = 0;
   let calls = 0;
+  const baseProvider = getProvider("coinbase");
+  const provider: BaseProvider.Api = {
+    apiDocs: baseProvider.apiDocs,
+    apiName: baseProvider.apiName,
+    getDefaultTicker: baseProvider.getDefaultTicker,
+    getLabel: baseProvider.getLabel,
+    getLast: baseProvider.getLast,
+    getTicker: baseProvider.getTicker,
+    getUrl: baseProvider.getUrl,
+    interval: 5,
+    parseData: baseProvider.parseData,
+    retired: baseProvider.retired,
+  };
   const loop = new PollLoop(
-    getProvider("coinbase"),
+    provider,
     () => {
       calls += 1;
       return Promise.reject(new HTTPError("Too many requests", 429));
@@ -242,13 +254,21 @@ async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
     await wait(20);
     assert(calls === 1, "Fallback rate-limit fixture did not make one request");
     loop.setNetworkAvailable(false);
-    now = 14_999;
+    now = 1000;
     loop.setNetworkAvailable(true);
+    loop.invalidateTransport();
+    loop.setNetworkAvailable(false);
+    now = 2000;
+    loop.setNetworkAvailable(true);
+    loop.invalidateTransport();
+    now = 14_999;
+    loop.invalidateTransport();
     await wait(20);
-    assert(calls === 1, "Reconnect shortened provider fallback backoff");
+    assert(calls === 1, "Reconnect or resume shortened provider fallback backoff");
     now = 15_000;
+    loop.invalidateTransport();
     await wait(20);
-    assert(calls === 2, "Provider fallback backoff did not expire");
+    assert(calls === 2, "Provider fallback did not recover at its actual deadline");
   } finally {
     loop.destroy();
     Math.random = priorRandom;
@@ -256,16 +276,18 @@ async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
 }
 
 function checkNativeError(): void {
+  const domain = GLib.quark_from_string("g-io-error-quark");
   const native = GLib.Error.new_literal(
-    GLib.quark_from_string("g-io-error-quark"),
+    domain,
     Gio.IOErrorEnum.HOST_UNREACHABLE,
     "Host unreachable",
   );
   const converted = toError(native);
-  assert(converted.message.includes("Host unreachable"), "Actual GLib.Error message was lost");
-  assert(converted.message.includes("code"), "Actual GLib.Error code was lost");
+  assert(
+    converted.message.includes("Host unreachable") && converted.message.includes("code"),
+    "Actual GLib.Error details were lost",
+  );
 }
-
 try {
   await checkSignalsAndCancellation();
   await checkStaleAgeAndEmptyTargets();

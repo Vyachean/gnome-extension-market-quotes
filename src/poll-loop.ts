@@ -29,6 +29,7 @@ export class PollLoop {
   private activeUrl: string | undefined;
   private nextAllowed = 0;
   private blockedUntil = 0;
+  private rateLimitUntil = 0;
   private serverBlockedUntil = 0;
   private failures = 0;
   private blockedError: Error | undefined;
@@ -62,10 +63,8 @@ export class PollLoop {
   }
   public destroy(): void {
     this.cancelRequest();
-    if (this.ageSource !== undefined) {
-      timeoutRemove(this.ageSource);
-      this.ageSource = undefined;
-    }
+    timeoutRemove(this.ageSource);
+    this.ageSource = undefined;
     this.targets = [];
     this.history.clear();
     this.attempts.clear();
@@ -85,17 +84,18 @@ export class PollLoop {
       this.cancelRequest();
     }
     if (next.length === 0) {
-      if (this.ageSource !== undefined) {
-        timeoutRemove(this.ageSource);
-        this.ageSource = undefined;
-      }
+      timeoutRemove(this.ageSource);
+      this.ageSource = undefined;
       return;
     }
     for (const target of next) {
       this.history.replay(target);
     }
     this.checkAge();
-    if (this.blockedError && Math.max(this.blockedUntil, this.serverBlockedUntil) > this.now()) {
+    if (
+      this.blockedError &&
+      Math.max(this.blockedUntil, this.rateLimitUntil, this.serverBlockedUntil) > this.now()
+    ) {
       this.reportAll(this.blockedError);
     }
     if (this.online && this.cancellable === undefined) {
@@ -109,41 +109,15 @@ export class PollLoop {
       return;
     }
     this.online = available;
-    if (!available) {
+    if (available) {
+      this.resumeAfterTransportChange();
+    } else {
       this.cancelRequest();
-      return;
-    }
-    if (this.targets.length > 0) {
-      this.checkAge();
-    }
-    if (this.blockedError?.message !== ERROR_MESSAGES.RATE_LIMITED) {
-      this.blockedUntil = 0;
-    }
-    if (this.serverBlockedUntil <= this.now()) {
-      this.blockedError = undefined;
-    }
-    if (this.targets.length > 0 && this.cancellable === undefined) {
-      const cancellable = new Gio.Cancellable();
-      this.cancellable = cancellable;
-      this.schedule(cancellable);
     }
   }
   public invalidateTransport(): void {
     this.cancelRequest();
-    if (this.targets.length > 0) {
-      this.checkAge();
-    }
-    if (this.blockedError?.message !== ERROR_MESSAGES.RATE_LIMITED) {
-      this.blockedUntil = 0;
-    }
-    if (this.serverBlockedUntil <= this.now()) {
-      this.blockedError = undefined;
-    }
-    if (this.online && this.targets.length > 0) {
-      const cancellable = new Gio.Cancellable();
-      this.cancellable = cancellable;
-      this.schedule(cancellable);
-    }
+    this.resumeAfterTransportChange();
   }
   private start(cancellable: Gio.Cancellable): void {
     this.source = undefined;
@@ -161,6 +135,7 @@ export class PollLoop {
       this.now(),
       this.nextAllowed,
       this.blockedUntil,
+      this.rateLimitUntil,
       this.serverBlockedUntil,
     );
     const callback = (): void => {
@@ -206,8 +181,25 @@ export class PollLoop {
   private resetRecovery(): void {
     this.failures = 0;
     this.blockedUntil = 0;
+    this.rateLimitUntil = 0;
     this.blockedError = undefined;
     this.breaker.recordSuccess();
+  }
+  private resumeAfterTransportChange(): void {
+    if (this.targets.length > 0) {
+      this.checkAge();
+    }
+    this.blockedUntil =
+      this.blockedError?.message === ERROR_MESSAGES.RATE_LIMITED ? this.blockedUntil : 0;
+    this.blockedError =
+      this.rateLimitUntil <= this.now() && this.serverBlockedUntil <= this.now()
+        ? undefined
+        : this.blockedError;
+    if (this.online && this.targets.length > 0 && this.cancellable === undefined) {
+      const cancellable = new Gio.Cancellable();
+      this.cancellable = cancellable;
+      this.schedule(cancellable);
+    }
   }
   private receive(url: string, data: unknown): void {
     const date = new Date();
@@ -236,6 +228,13 @@ export class PollLoop {
           this.now() + error.retryAfterMs,
         );
       }
+      if (rateLimited) {
+        this.rateLimitUntil = Math.max(
+          this.rateLimitUntil,
+          this.blockedUntil,
+          this.serverBlockedUntil,
+        );
+      }
       if (rateLimited || open) {
         this.blockedError = new Error(
           rateLimited ? ERROR_MESSAGES.RATE_LIMITED : ERROR_MESSAGES.PROVIDER_DISABLED,
@@ -258,6 +257,7 @@ export class PollLoop {
       }
       if (
         this.blockedUntil > this.now() ||
+        this.rateLimitUntil > this.now() ||
         this.serverBlockedUntil > this.now() ||
         this.nextAllowed > this.now()
       ) {
