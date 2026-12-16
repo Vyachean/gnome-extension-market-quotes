@@ -40,6 +40,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3 gjs gir1.2-soup-3.0
 
+      - name: Verify version identity
+        run: |
+          python3 scripts/tools/check_version.py
+          python3 -m unittest discover -s scripts/tools -p 'test_*.py'
+
       - name: Typecheck
         run: npm run typecheck
 
