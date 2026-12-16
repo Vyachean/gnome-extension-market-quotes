@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact master commit to safely retry after a partial failure
+        description: Exact current master SHA to safely resume release preparation
         required: true
         type: string
 
@@ -19,60 +19,112 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && (github.event_name == 'push' && github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+  input:
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
     outputs:
-      sha: ${{ steps.identity.outputs.sha }}
+      sha: ${{ steps.validate.outputs.sha }}
+    steps:
+      - id: validate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.source_sha }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$INPUT_SHA"; else sha="$EVENT_SHA"; fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: input
+    runs-on: ubuntu-26.04
+    outputs:
+      sha: ${{ needs.input.outputs.sha }}
       tag: ${{ steps.identity.outputs.tag }}
       action: ${{ steps.identity.outputs.action }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.source_sha || github.sha }}
+          ref: ${{ needs.input.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate intentional version change and immutable state
+      - name: Validate version intent and immutable state
         id: identity
         env:
           EVENT_NAME: ${{ github.event_name }}
-          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          SOURCE_SHA: ${{ needs.input.outputs.sha }}
           BEFORE_SHA: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           git fetch origin master --tags
-          git merge-base --is-ancestor "$SOURCE_SHA" origin/master
-          test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Refusing stale source commit; retry from current master only' >&2; exit 1; }
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Source is no longer current master' >&2; exit 1; }
           python3 scripts/tools/check_version.py
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           tag="v$version"
-          action=prepare
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-            git show-ref --verify --quiet "refs/tags/$tag" || { echo 'Retry requires the immutable tag to exist' >&2; exit 1; }
-            test "$(git rev-list -n1 "$tag")" = "$SOURCE_SHA"
-            action=retry
+          tag_sha="$(git rev-list -n1 "$tag" 2>/dev/null || true)"
+          retry=false
+          old_version=''
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then retry=true
           else
-            test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
-            old="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
-            test "$old" != "$version"
-            if git show-ref --verify --quiet "refs/tags/$tag"; then echo 'Refusing existing tag' >&2; exit 1; fi
+            test "$BEFORE_SHA" =~ ^[0-9a-f]{40}$
+            old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
           fi
-          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing mutation' >&2; exit 1; fi
-          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          # Same-version package/lockfile edits are a successful no-op and need no release API lookup.
+          action="$(python3 - "$old_version" "$version" "$retry" <<'PY'
+          import sys
+          from scripts.tools.release_automation import release_action
+          old, version, retry = sys.argv[1:]
+          print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=False, tag_sha_matches=False, release_state='error', ci_success=True, source_is_current_master=True))
+          PY
+          )"
+          if [[ "$action" != noop ]]; then
+            endpoint="repos/$GH_REPO/releases/tags/$tag"
+            response="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
+            http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$response" | tail -1)"
+            if [[ "$http_status" == 404 ]]; then release_state=absent
+            elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then
+              release_json="$(gh api "$endpoint")"
+              release_state="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print("published" if not x.get("draft") else "draft")' <<<"$release_json")"
+            else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+            action="$(python3 - "$old_version" "$version" "$retry" "$([[ -n "$tag_sha" ]] && echo true || echo false)" "$([[ "$tag_sha" == "$SOURCE_SHA" ]] && echo true || echo false)" "$release_state" <<'PY'
+          import sys
+          from scripts.tools.release_automation import release_action
+          old, version, retry, tag, match, state = sys.argv[1:]
+          print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=tag == 'true', tag_sha_matches=match == 'true', release_state=state, ci_success=True, source_is_current_master=True))
+          PY
+          )"
+          fi
+          if [[ "$action" == prepare ]]; then
+            test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
+            python3 scripts/tools/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
+            python3 - "$version" <<'PY'
+          import subprocess, sys
+          from scripts.tools.release_automation import version_tuple
+          candidate = version_tuple(sys.argv[1])
+          existing = []
+          for tag in subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines():
+              try: existing.append(version_tuple(tag.removeprefix('v')))
+              except ValueError: pass
+          if existing and candidate <= max(existing): raise SystemExit('Release version must exceed every existing stable tag')
+          PY
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "action=$action" >> "$GITHUB_OUTPUT"
 
   checks:
-    needs: validate
+    needs: [input, validate]
     uses: ./.github/workflows/ci.yml
+    with:
+      source_sha: ${{ needs.input.outputs.sha }}
     permissions:
       contents: read
 
   draft:
-    needs: [validate, checks]
+    needs: [input, validate, checks]
+    if: needs.validate.outputs.action != 'noop'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -80,44 +132,70 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.validate.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: extension-build
           path: dist
-      - name: Verify exact-source artifact
+      - name: Verify artifact and recheck current master
         env:
           EXPECTED_SHA: ${{ needs.validate.outputs.sha }}
           TAG: ${{ needs.validate.outputs.tag }}
+          ACTION: ${{ needs.validate.outputs.action }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           python3 scripts/tools/check_version.py "$TAG"
-      - name: Create immutable tag if absent
+          endpoint="repos/$GH_REPO/releases/tags/$TAG"
+          probe="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
+          http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$probe" | tail -1)"
+          if [[ "$http_status" == 404 ]]; then :
+          elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then
+            release_json="$(gh api "$endpoint")"
+            draft="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("draft"))).lower())' <<<"$release_json")"
+            [[ "$draft" == true && "$ACTION" == retry ]] || { echo 'Release exists and cannot be safely resumed' >&2; exit 1; }
+          else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+      - name: Create or verify immutable tag
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
           SHA: ${{ needs.validate.outputs.sha }}
           ACTION: ${{ needs.validate.outputs.action }}
         run: |
           set -euo pipefail
+          git fetch origin master --tags
+          test "$(git rev-parse origin/master)" = "$SHA" || { echo 'Master advanced before tag creation' >&2; exit 1; }
           existing="$(git ls-remote --tags origin "refs/tags/$TAG" | awk 'NR==1 {print $1}')"
           if [[ -n "$existing" ]]; then
             test "$existing" = "$SHA" || { echo 'Existing tag points elsewhere' >&2; exit 1; }
           else
-            test "$ACTION" = prepare || { echo 'Retry cannot create a missing tag' >&2; exit 1; }
-            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "$SHA:refs/tags/$TAG"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            gh auth setup-git
+            git push origin "$SHA:refs/tags/$TAG"
           fi
-      - name: Create draft GitHub release
+      - name: Create or resume draft and upload verified assets
         env:
-          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then echo 'Release already exists; refusing duplicate or mutation' >&2; exit 1; fi
-          flags=()
-          [[ "$TAG" != *-* ]] || flags+=(--prerelease)
-          gh release create "$TAG" "${flags[@]}" --verify-tag --draft --generate-notes --title "$TAG" \
-            dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
+          endpoint="repos/$GH_REPO/releases/tags/$TAG"
+          probe="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
+          http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$probe" | tail -1)"
+          if [[ "$http_status" == 404 ]]; then
+            flags=()
+            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}" --verify-tag --draft --generate-notes --title "$TAG"
+          elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then :
+          else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+          response="$(gh api "$endpoint")"
+          draft="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("draft"))).lower())' <<<"$response")"
+          [[ "$draft" == true ]] || { echo 'Published release is immutable; refusing mutation' >&2; exit 1; }
+          gh release upload "$TAG" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256 --clobber
