@@ -141,7 +141,7 @@ async function checkCapacity(
 ): Promise<void> {
   const [first, second] = valid;
   const start = GLib.get_monotonic_time();
-  const raw = [...Array<string>(MAX_ACTIVE_INDICATORS).fill(first), second];
+  const raw = [...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => first), second];
   settings.set_strv("indicators", raw);
   await count(MAX_ACTIVE_INDICATORS);
   const populated = GLib.get_monotonic_time();
@@ -151,11 +151,13 @@ async function checkCapacity(
   await count(valid.length);
   const restored = GLib.get_monotonic_time();
   // Report elapsed time, not CPU time; keep these observations out of pass/fail thresholds.
-  print(`MARKET_QUOTES_CAPACITY_METRICS ${JSON.stringify({
-    activateMicroseconds: populated - start,
-    activeIndicators: MAX_ACTIVE_INDICATORS,
-    restoreMicroseconds: restored - populated,
-  })}`);
+  print(
+    `MARKET_QUOTES_CAPACITY_METRICS ${JSON.stringify({
+      activateMicroseconds: populated - start,
+      activeIndicators: MAX_ACTIVE_INDICATORS,
+      restoreMicroseconds: restored - populated,
+    })}`,
+  );
 }
 
 async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {

@@ -121,7 +121,7 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
 
 function checkOverflow(page: Adw.PreferencesPage, settings: Gio.Settings, initial: string): void {
   const extra = '{"api":"coinbase","base":"ETH","quote":"GEL","format":"{v}","marker":"overflow"}';
-  const original = [...Array<string>(MAX_ACTIVE_INDICATORS).fill(initial), extra];
+  const original = [...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => initial), extra];
   settings.set_strv("indicators", original);
   button(page, "Discard and reload").emit("clicked");
   assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Preferences exceeded the row cap");
