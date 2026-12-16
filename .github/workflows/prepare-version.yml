@@ -79,20 +79,30 @@ jobs:
             [[ "$open_branch" == "$BRANCH" ]] || { echo "Another version PR is open: $open_branch" >&2; exit 1; }
           done < <(python3 -c 'import json,sys; print("\n".join(p["headRefName"] for p in json.load(sys.stdin)))' <<<"$prs")
           existing="$(python3 -c 'import json,sys; print(next((p["headRefName"] for p in json.load(sys.stdin) if p["headRefName"] == sys.argv[1]), ""))' "$BRANCH" <<<"$prs")"
-          if [[ "$existing" == "$BRANCH" ]]; then
-            gh pr checkout "$BRANCH"
-            git fetch origin master
-            python3 scripts/tools/release_automation.py verify-version-only "$(git rev-parse origin/master)" "$(git rev-parse HEAD)"
-            test "$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')" = "$VERSION"
-            python3 scripts/tools/check_version.py
-            echo "Reused existing matching PR for v$VERSION"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$BRANCH"
-          git add package.json package-lock.json
-          git commit -m "chore: prepare v$VERSION"
           gh auth setup-git
-          git push origin "HEAD:refs/heads/$BRANCH"
-          gh pr create --base master --head "$BRANCH" --title "chore: prepare v$VERSION" --body "Automated version preparation for v$VERSION. Review the version-only diff and required PR checks before merging. The GITHUB_TOKEN-created PR checks may require maintainer approval in Actions."
+          git fetch origin master
+          if [[ "$existing" == "$BRANCH" ]]; then
+            gh pr checkout "$BRANCH"
+          elif [[ -n "$(git ls-remote --heads origin "$BRANCH")" ]]; then
+            # Recover a successful branch push whose preceding PR creation failed.
+            git fetch origin "$BRANCH"
+            git switch -C "$BRANCH" FETCH_HEAD
+          else
+            git switch -c "$BRANCH"
+            git add package.json package-lock.json
+            git commit -m "chore: prepare v$VERSION"
+          fi
+          # Rebase the single version intent onto current master so unrelated master advances
+          # do not strand a matching PR. The exact version-only check rejects other edits.
+          git rebase origin/master
+          python3 scripts/tools/release_automation.py verify-version-only "$(git rev-parse origin/master)" "$(git rev-parse HEAD)"
+          test "$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')" = "$VERSION"
+          python3 scripts/tools/check_version.py
+          git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          if [[ "$existing" == "$BRANCH" ]]; then
+            echo "Reused existing matching PR for v$VERSION"
+          else
+            gh pr create --base master --head "$BRANCH" --title "chore: prepare v$VERSION" --body "Automated version preparation for v$VERSION. Review the version-only diff and required PR checks before merging. The GITHUB_TOKEN-created PR checks may require maintainer approval in Actions."
+          fi

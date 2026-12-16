@@ -1,13 +1,81 @@
 import json
+import os
+import stat
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from release_automation import next_version, release_action, update_versions, validate_sha, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
+    def test_invoked_release_cli_uses_paginated_exact_lookup_and_refuses_published_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log = root / "calls"
+            state = root / "state.json"
+            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": True}], []]))
+            gh = root / "gh"
+            gh.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+log=pathlib.Path(os.environ['GH_LOG']); log.open('a').write(json.dumps(sys.argv[1:])+'\\n')
+if sys.argv[1:3] == ['api','--paginate']:
+ print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
+if sys.argv[1:3] == ['release','create']:
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True}]])); raise SystemExit
+if sys.argv[1:3] == ['release','upload']: raise SystemExit(0)
+raise SystemExit('unexpected gh command: '+repr(sys.argv[1:]))
+""")
+            gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GH_LOG=str(log), GH_STATE=str(state))
+            script = Path(__file__).with_name("release_automation.py")
+            common = ["python3", str(script)]
+            lookup = subprocess.run([*common, "lookup-release", "owner/repo", "v1.2.4"], env=env, text=True, capture_output=True)
+            self.assertEqual((lookup.returncode, lookup.stdout.strip()), (0, "draft"))
+            resume = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", "one.zip"], env=env, text=True, capture_output=True)
+            self.assertEqual(resume.returncode, 0, resume.stderr)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 3)
+            self.assertEqual(calls[-1], ["release", "upload", "v1.2.4", "one.zip", "--clobber"])
+            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": False}]]))
+            failed = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", "one.zip"], env=env, text=True, capture_output=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertEqual(len(log.read_text().splitlines()), 5)
+
+    def test_invoked_release_cli_creates_missing_draft_then_uploads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log, state = root / "calls", root / "state.json"
+            state.write_text("[[]]")
+            gh = root / "gh"
+            gh.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+pathlib.Path(os.environ['GH_LOG']).open('a').write(json.dumps(sys.argv[1:])+'\\n')
+if sys.argv[1:3] == ['api','--paginate']:
+ print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
+if sys.argv[1:3] == ['release','create']:
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True}]])); raise SystemExit
+if sys.argv[1:3] == ['release','upload']: raise SystemExit(0)
+raise SystemExit('unexpected gh command')
+""")
+            gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GH_LOG=str(log), GH_STATE=str(state))
+            script = Path(__file__).with_name("release_automation.py")
+            result = subprocess.run(["python3", str(script), "resume-release", "owner/repo", "v1.2.4", "prepare", "zip", "sha"], env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(calls[1][:4], ["release", "create", "v1.2.4", "--verify-tag"])
+            self.assertEqual(calls[-1], ["release", "upload", "v1.2.4", "zip", "sha", "--clobber"])
+
+    def test_release_lookup_rejects_duplicates_and_bad_records(self):
+        with mock.patch("release_automation.subprocess.check_output", return_value=json.dumps([[{"id": 1, "tag_name": "v1.2.4", "draft": True}], [{"id": 2, "tag_name": "v1.2.4", "draft": True}]])):
+            from release_automation import exact_release
+            with self.assertRaises(ValueError): exact_release("owner/repo", "v1.2.4")
+        with mock.patch("release_automation.subprocess.check_output", return_value=json.dumps([[{"id": "1", "tag_name": "v9.9.9", "draft": False}]])):
+            with self.assertRaises(ValueError): exact_release("owner/repo", "v1.2.4")
+
     def test_bumps_and_rejects_invalid_or_prerelease(self):
         self.assertEqual(next_version("1.2.3", "patch"), "1.2.4")
         self.assertEqual(next_version("1.2.3", "minor"), "1.3.0")
@@ -86,12 +154,14 @@ class ReleaseAutomationTests(unittest.TestCase):
     def test_workflow_source_sha_is_explicit(self):
         ci = Path(".github/workflows/ci.yml").read_text()
         release = Path(".github/workflows/release.yml").read_text()
-        self.assertIn("source_sha:", ci)
+        self.assertIn("workflow_call:\n    inputs:\n      source_sha:", ci)
+        self.assertNotIn("workflow_dispatch:\n    inputs:\n      source_sha:", ci)
         self.assertIn("ref: ${{ needs.source.outputs.sha }}", ci)
         self.assertIn("with:\n      source_sha: ${{ needs.input.outputs.sha }}", release)
         self.assertIn("from scripts.tools.release_automation import release_action", release)
         self.assertIn("verify-version-only", release)
-        self.assertIn("gh api -i", release)
+        self.assertNotIn("workflow_dispatch:\n    inputs:\n      source_sha:", release)
+        self.assertIn('sha="$EVENT_SHA"', release)
         prepare = Path(".github/workflows/prepare-version.yml").read_text()
         self.assertIn("gh auth setup-git", prepare)
         self.assertIn("--base master --json headRefName", prepare)

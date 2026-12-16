@@ -5,11 +5,6 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
-    inputs:
-      source_sha:
-        description: Exact commit to check (defaults to event commit)
-        required: false
-        type: string
   workflow_call:
     inputs:
       source_sha:
@@ -32,12 +27,11 @@ jobs:
     steps:
       - id: validate
         env:
-          EVENT_NAME: ${{ github.event_name }}
           INPUT_SHA: ${{ inputs.source_sha }}
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == workflow_call ]]; then SOURCE_SHA="$INPUT_SHA"; else SOURCE_SHA="$EVENT_SHA"; fi
+          SOURCE_SHA="${INPUT_SHA:-$EVENT_SHA}"
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
@@ -72,6 +66,9 @@ jobs:
         run: |
           python3 scripts/tools/check_version.py
           python3 -m unittest discover -s scripts/tools -p 'test_*.py'
+
+      - name: Lint GitHub workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
 
       - name: Typecheck
         run: npm run typecheck

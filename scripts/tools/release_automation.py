@@ -116,8 +116,84 @@ def verify_version_only(before: str, after: str, root: Path = Path(".")) -> None
         raise ValueError("Release version must increase monotonically")
 
 
+def exact_release(repo: str, tag: str) -> dict | None:
+    """Return the one exact tag release from the authenticated paginated API."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v[0-9A-Za-z.+-]+", tag):
+        raise ValueError("Invalid repository or release tag")
+    raw = subprocess.check_output(
+        ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"], text=True
+    )
+    pages = json.loads(raw)
+    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+        raise ValueError("Malformed paginated release response")
+    rows = []
+    for page in pages:
+        for row in page:
+            if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0:
+                raise ValueError("Malformed release record")
+            if not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool:
+                raise ValueError("Malformed release record")
+            if row["tag_name"] == tag:
+                rows.append(row)
+    if len(rows) > 1:
+        raise ValueError("Duplicate release records for tag")
+    if not rows:
+        return None
+    row = rows[0]
+    return row
+
+
+def release_state(repo: str, tag: str) -> str:
+    row = exact_release(repo, tag)
+    return "absent" if row is None else ("draft" if row["draft"] else "published")
+
+
+def verify_release(repo: str, tag: str, action: str) -> dict | None:
+    row = exact_release(repo, tag)
+    if row is None:
+        return None
+    if action != "retry" or row["draft"] is not True:
+        raise ValueError("Release exists and cannot be safely resumed")
+    return row
+
+
+def resume_release(repo: str, tag: str, action: str, assets: list[str]) -> None:
+    row = verify_release(repo, tag, action)
+    if row is None:
+        args = ["gh", "release", "create", tag]
+        if "-" in tag:
+            args.append("--prerelease")
+        args.extend(["--verify-tag", "--draft", "--generate-notes", "--title", tag])
+        subprocess.run(args, check=True)
+        row = exact_release(repo, tag)
+    if row is None or row["draft"] is not True:
+        raise ValueError("Draft release was not created or is no longer mutable")
+    # Re-resolve the exact record immediately before upload; a published release is immutable.
+    current = exact_release(repo, tag)
+    if current is None or current["id"] != row["id"] or current["tag_name"] != tag or current["draft"] is not True:
+        raise ValueError("Release identity changed; refusing upload")
+    subprocess.run(["gh", "release", "upload", tag, *assets, "--clobber"], check=True)
+
+
+def cli() -> None:
+    try:
+        command, repo, tag, *args = sys.argv[1:]
+        if command == "lookup-release" and not args:
+            print(release_state(repo, tag))
+        elif command == "verify-release" and len(args) == 1:
+            verify_release(repo, tag, args[0])
+        elif command == "resume-release" and len(args) >= 2:
+            resume_release(repo, tag, args[0], args[1:])
+        else:
+            raise ValueError("Usage: release_automation.py lookup-release|verify-release|resume-release REPO TAG [ACTION [ASSET...]]")
+    except (ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        raise SystemExit(str(exc)) from exc
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "verify-version-only":
+    if len(sys.argv) >= 2 and sys.argv[1] in {"lookup-release", "verify-release", "resume-release"}:
+        cli()
+    elif len(sys.argv) == 4 and sys.argv[1] == "verify-version-only":
         try:
             verify_version_only(sys.argv[2], sys.argv[3])
         except (ValueError, subprocess.CalledProcessError) as exc:

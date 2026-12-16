@@ -5,11 +5,6 @@ on:
     branches: [master]
     paths: [package.json, package-lock.json]
   workflow_dispatch:
-    inputs:
-      source_sha:
-        description: Exact current master SHA to safely resume release preparation
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -27,12 +22,10 @@ jobs:
     steps:
       - id: validate
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_SHA: ${{ inputs.source_sha }}
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$INPUT_SHA"; else sha="$EVENT_SHA"; fi
+          sha="$EVENT_SHA"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -77,8 +70,7 @@ jobs:
           action=gate
           if [[ "$retry" == false && -n "$old_version" && "$old_version" == "$version" ]]; then action=noop; fi
           if [[ "$action" != noop ]]; then
-            releases="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-            release_state="$(python3 -c 'import json,sys; pages=json.load(sys.stdin); rows=[r for page in pages for r in page if r.get("tag_name")==sys.argv[1]]; len(rows)>1 and sys.exit("Duplicate release records for tag"); print("absent" if not rows else ("draft" if rows[0].get("draft") is True else "published"))' "$tag" <<<"$releases")"
+            release_state="$(python3 scripts/tools/release_automation.py lookup-release "$GH_REPO" "$tag")"
             action="$(python3 - "$old_version" "$version" "$retry" "$([[ -n "$tag_sha" ]] && echo true || echo false)" "$([[ "$tag_sha" == "$SOURCE_SHA" ]] && echo true || echo false)" "$release_state" <<'PY'
           import sys
           from scripts.tools.release_automation import release_action
@@ -157,8 +149,7 @@ jobs:
           test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           python3 scripts/tools/check_version.py "$TAG"
-          releases="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          python3 -c 'import json,sys; rows=[r for page in json.load(sys.stdin) for r in page if r.get("tag_name")==sys.argv[1]]; len(rows)>1 and sys.exit("Duplicate release records for tag"); rows and not (rows[0].get("draft") is True and sys.argv[2]=="retry") and sys.exit("Release exists and cannot be safely resumed")' "$TAG" "$ACTION" <<<"$releases"
+          python3 scripts/tools/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
       - name: Create or verify immutable tag
         env:
           GH_REPO: ${{ github.repository }}
@@ -183,19 +174,8 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
+          ACTION: ${{ needs.validate.outputs.action }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          endpoint="repos/$GH_REPO/releases/tags/$TAG"
-          probe="$(gh api -i "$endpoint" 2>&1)" && request_status=0 || request_status=$?
-          http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$probe" | tail -1)"
-          if [[ "$http_status" == 404 ]]; then
-            flags=()
-            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
-            gh release create "$TAG" "${flags[@]}" --verify-tag --draft --generate-notes --title "$TAG"
-          elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then :
-          else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
-          response="$(gh api "$endpoint")"
-          draft="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("draft"))).lower())' <<<"$response")"
-          [[ "$draft" == true ]] || { echo 'Published release is immutable; refusing mutation' >&2; exit 1; }
-          gh release upload "$TAG" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256 --clobber
+          python3 scripts/tools/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
