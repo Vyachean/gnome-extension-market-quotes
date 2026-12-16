@@ -104,6 +104,13 @@ suspend); a forward clock adjustment can also mark a quote outdated.
 | q      | quote currency code                            |
 | qs     | quote currency symbol \|\| quote currency code |
 
+Currency symbols for `{bs}` and `{qs}` come from the running GNOME runtime's
+`Intl.NumberFormat` (`currencyDisplay: "narrowSymbol"`) and its ICU/CLDR data, so
+symbols can vary by locale and runtime version. Bitcoin is a local exception and
+always displays `₿`; `{btc}` remains available for backward compatibility. ETH and
+unrecognized codes remain readable codes when Intl has no currency symbol. `{v}`
+precision continues to use the extension's preserved legacy metadata.
+
 ## Development
 
 Use Node.js 24+, GJS, gettext, GLib schema tools and Python 3. Run `npm ci --ignore-scripts` and `npm run check`. Build archives with `npm run build && npm run package`. GNOME Shell 51 integration tests run in CI.

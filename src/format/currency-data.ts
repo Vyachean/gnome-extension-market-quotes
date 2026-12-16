@@ -145,14 +145,30 @@ export function getCurrencyInfo(code: string): CurrencyInfo | undefined {
   return currencies.get(code.toUpperCase());
 }
 
+const SYMBOL_CACHE_LIMIT = 128;
+const symbolCache = new Map<string, string>();
+
 /** Return the locale's compact currency symbol, falling back to the code. */
 export function getCurrencySymbol(code: string, locale?: string): string {
   if (!/^[A-Za-z]{3}$/u.test(code)) {
     return code;
   }
+  const normalizedCode = code.toUpperCase();
+  // Bitcoin's symbol is a deliberate local choice; Intl reports the code.
+  if (normalizedCode === "BTC") {
+    return "₿";
+  }
+  const cacheKey = `${locale ?? ""}\u0000${normalizedCode}`;
+  const cached = symbolCache.get(cacheKey);
+  if (cached !== undefined) {
+    symbolCache.delete(cacheKey);
+    symbolCache.set(cacheKey, cached);
+    return cached;
+  }
+  let result = code;
   try {
     const parts = new Intl.NumberFormat(locale, {
-      currency: code.toUpperCase(),
+      currency: normalizedCode,
       currencyDisplay: "narrowSymbol",
       maximumFractionDigits: 0,
       minimumFractionDigits: 0,
@@ -160,8 +176,16 @@ export function getCurrencySymbol(code: string, locale?: string): string {
     }).formatToParts(1);
     const symbol = parts.find((part) => part.type === "currency")?.value;
     // Intl uses the generic ¤ for the ISO XXX “unknown currency” marker.
-    return symbol === undefined || symbol === "¤" ? code : symbol;
+    result = symbol === undefined || symbol === "¤" ? code : symbol;
   } catch {
-    return code;
+    result = code;
   }
+  symbolCache.set(cacheKey, result);
+  if (symbolCache.size > SYMBOL_CACHE_LIMIT) {
+    const oldest = symbolCache.keys().next().value;
+    if (oldest !== undefined) {
+      symbolCache.delete(oldest);
+    }
+  }
+  return result;
 }

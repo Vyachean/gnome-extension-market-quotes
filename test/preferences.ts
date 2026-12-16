@@ -65,7 +65,10 @@ await describe("preferences drafts", async () => {
     draft.options.base = "BTC";
     draft.options.quote = "TRY";
     draft.options.format = "{bs}/{qs} {v}";
-    assert.equal(previewIndicator(draft.options), "BTC/₺ 123.45");
+    assert.equal(
+      previewIndicator(draft.options),
+      `₿/₺ ${(123.45).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`,
+    );
   });
 
   await it("detects changes in order or values", () => {

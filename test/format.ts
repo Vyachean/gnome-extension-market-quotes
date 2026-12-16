@@ -40,7 +40,7 @@ await describe("indicator templates", async () => {
       format(123.45, { base: "BTC", format: "{v0}", quote: "JPY" }),
     );
   });
-  await it("uses locale currency symbols while keeping crypto and unknown codes readable", () => {
+  await it("uses locale currency symbols with a local Bitcoin override", () => {
     assert.equal(getCurrencySymbol("USD", "en-US"), "$");
     assert.equal(getCurrencySymbol("EUR", "en-US"), "€");
     assert.equal(getCurrencySymbol("RUB", "en-US"), "₽");
@@ -49,7 +49,9 @@ await describe("indicator templates", async () => {
     assert.equal(getCurrencySymbol("AZN", "en-US"), "₼");
     assert.equal(getCurrencySymbol("BYN", "en-US"), "BYN");
     assert.equal(getCurrencySymbol("BYN", "tr-TR"), "р.");
-    assert.equal(format(10, { base: "BTC", format: "{bs}/{qs}", quote: "ETH" }), "BTC/ETH");
+    assert.equal(getCurrencySymbol("BTC", "en-US"), "₿");
+    assert.equal(format(10, { base: "BTC", format: "{bs}/{qs}", quote: "BTC" }), "₿/₿");
+    assert.equal(format(10, { base: "ETH", format: "{bs}/{qs}", quote: "UNKNOWN" }), "ETH/UNKNOWN");
     assert.equal(format(10, { base: "UNKNOWN", format: "{bs}/{qs}", quote: "USD" }), "UNKNOWN/$");
     assert.equal(getCurrencySymbol("XXX", "en-US"), "XXX");
     assert.equal(getCurrencySymbol("not-a-code"), "not-a-code");
