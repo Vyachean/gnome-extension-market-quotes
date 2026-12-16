@@ -47,8 +47,10 @@ export function idleAdd(callback: () => void): number {
   return sourceId;
 }
 
-export function timeoutRemove(sourceId: number): void {
-  sourceRemove(sourceId);
+export function timeoutRemove(sourceId: number | undefined): void {
+  if (sourceId !== undefined) {
+    sourceRemove(sourceId);
+  }
 }
 
 export function removeAllTimeouts(): void {
