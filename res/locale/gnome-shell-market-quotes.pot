@@ -211,3 +211,9 @@ msgstr ""
 
 msgid "Suggested quote"
 msgstr ""
+
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr ""
+
+msgid "Provider catalog loaded"
+msgstr ""

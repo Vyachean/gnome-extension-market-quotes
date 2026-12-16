@@ -6,7 +6,13 @@ import type { Translate } from "./indicator-editor.js";
 
 const previousSelectors = new WeakMap<
   IndicatorOptions,
-  { editor: Adw.ExpanderRow; rows: Gtk.Widget[]; status: Adw.ActionRow; sync: () => void }
+  {
+    editor: Adw.ExpanderRow;
+    rows: Gtk.Widget[];
+    status: Adw.ActionRow;
+    sync: () => void;
+    dispose: () => void;
+  }
 >();
 
 export function syncMarketChoices(options: IndicatorOptions): void {
@@ -21,6 +27,7 @@ export function hideMarketChoices(options: IndicatorOptions, translate: Translat
   for (const widget of previous.rows) {
     previous.editor.remove(widget);
   }
+  previous.dispose();
   previous.status.subtitle = translate("Provider changed. Load markets for the selected provider.");
   previousSelectors.delete(options);
 }
@@ -50,25 +57,31 @@ function connectSelectorEvents(
   changed: () => void,
   baseDrop: Gtk.DropDown,
   quoteDrop: Gtk.DropDown,
-): () => void {
+): { dispose: () => void; sync: () => void } {
   let syncing = false;
+  const disposed = { value: false };
   baseDrop.connect("notify::selected", () => {
-    if (syncing) {
+    if (syncing || disposed.value) {
       return;
     }
     const base = bases[baseDrop.selected];
     if (base === undefined) {
       return;
     }
-    const quotes = quotesForBase(catalog, base);
-    quoteDrop.set_model(Gtk.StringList.new(quotes));
-    quoteDrop.selected = selectionIndex(quotes, options.quote);
+    syncing = true;
+    try {
+      const quotes = quotesForBase(catalog, base);
+      quoteDrop.set_model(Gtk.StringList.new(quotes));
+      quoteDrop.selected = selectionIndex(quotes, options.quote);
+    } finally {
+      syncing = false;
+    }
     options.base = base;
     baseEntry.text = base;
     changed();
   });
   quoteDrop.connect("notify::selected", () => {
-    if (syncing) {
+    if (syncing || disposed.value) {
       return;
     }
     const selectedBase = bases[baseDrop.selected] ?? options.base;
@@ -79,13 +92,24 @@ function connectSelectorEvents(
       changed();
     }
   });
-  return () => {
-    syncing = true;
-    baseDrop.selected = selectionIndex(bases, options.base);
-    const quotes = quotesForBase(catalog, options.base);
-    quoteDrop.set_model(Gtk.StringList.new(quotes));
-    quoteDrop.selected = selectionIndex(quotes, options.quote);
-    syncing = false;
+  return {
+    dispose: () => {
+      disposed.value = true;
+    },
+    sync: () => {
+      if (disposed.value) {
+        return;
+      }
+      syncing = true;
+      try {
+        baseDrop.selected = selectionIndex(bases, options.base);
+        const quotes = quotesForBase(catalog, options.base);
+        quoteDrop.set_model(Gtk.StringList.new(quotes));
+        quoteDrop.selected = selectionIndex(quotes, options.quote);
+      } finally {
+        syncing = false;
+      }
+    },
   };
 }
 
@@ -101,11 +125,9 @@ export function showMarketChoices(
   translate: Translate,
 ): void {
   hideMarketChoices(options, translate);
-  status.subtitle = translate(
-    catalog.exhaustive
-      ? "Provider catalog loaded"
-      : "Partial provider catalog loaded; manual values remain supported",
-  );
+  status.subtitle = catalog.exhaustive
+    ? translate("Provider catalog loaded")
+    : translate("Partial provider catalog loaded; manual values remain supported");
   if (stale) {
     status.subtitle = translate("Showing stale cached suggestions; manual values remain supported");
   }
@@ -126,7 +148,7 @@ export function showMarketChoices(
     selected: selectionIndex(quotesForBase(catalog, options.base), options.quote),
   });
   quoteRow.add_suffix(quoteDrop);
-  const sync = connectSelectorEvents(
+  const selectorEvents = connectSelectorEvents(
     catalog,
     bases,
     options,
@@ -138,10 +160,10 @@ export function showMarketChoices(
   );
   editor.add_row(baseRow);
   editor.add_row(quoteRow);
-  previousSelectors.set(options, {
+  const selectorState = Object.assign(selectorEvents, {
     editor,
     rows: [baseRow, quoteRow],
     status,
-    sync,
   });
+  previousSelectors.set(options, selectorState);
 }

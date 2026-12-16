@@ -93,7 +93,7 @@ function addFields(
   changed: () => void,
   translate: Translate,
 ): void {
-  const providerUpdate: { current?: (provider: string) => void } = {};
+  const providerUpdate: { current?: (provider: string) => void; dispose?: () => void } = {};
   row.add_row(
     providerRow(options, translate, changed, () => {
       providerUpdate.current?.(options.api);
@@ -112,7 +112,7 @@ function addFields(
     changed();
   });
   row.add_row(quoteEntry);
-  providerUpdate.current = addMarketCatalogControls(
+  const catalogControls = addMarketCatalogControls(
     row,
     options,
     baseEntry,
@@ -120,8 +120,11 @@ function addFields(
     changed,
     translate,
   );
+  providerUpdate.current = catalogControls.providerChanged;
+  providerUpdate.dispose = catalogControls.dispose;
   rowDisposers.set(row, () => {
-    providerUpdate.current?.(options.api);
+    hideMarketChoices(options, translate);
+    providerUpdate.dispose?.();
   });
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;

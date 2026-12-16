@@ -14,7 +14,6 @@ import {
   type IndicatorDraft,
 } from "./drafts.js";
 import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
-import { cancelProviderCatalogRequests } from "./provider-catalog.js";
 
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
 
@@ -208,7 +207,9 @@ export class PreferencesController {
 
   public close(window: PreferencesWindow): boolean {
     if (!this.dirty) {
-      cancelProviderCatalogRequests();
+      for (const row of this.rows.values()) {
+        disposeIndicatorEditor(row);
+      }
       return false;
     }
     if (this.confirming) {
@@ -227,7 +228,6 @@ export class PreferencesController {
       this.confirming = false;
       if (response === "discard") {
         this.dirty = false;
-        cancelProviderCatalogRequests();
         window.close();
       }
     });

@@ -40,6 +40,9 @@ function createSharedRequest(key: string, provider: ReturnType<typeof getProvide
     if (cancellable.is_cancelled()) {
       throw new Error("Catalog request cancelled");
     }
+    if (cancellable.is_cancelled()) {
+      throw new Error("Catalog request cancelled");
+    }
     cache.delete(key);
     cache.set(key, { catalog: validated, fetchedAt: Date.now() });
     while (cache.size > MAX_CACHE_PROVIDERS) {
@@ -72,6 +75,9 @@ export async function loadProviderCatalog(
   key: string,
   cancellable: Gio.Cancellable,
 ): Promise<CatalogResult> {
+  if (cancellable.is_cancelled()) {
+    throw new Error("Catalog request cancelled");
+  }
   const provider = getProvider(key);
   if (provider.catalogUrl === undefined || provider.loadCatalog === undefined) {
     throw new Error("Market discovery is unavailable for this provider");
@@ -80,7 +86,14 @@ export async function loadProviderCatalog(
   if (cached !== undefined && Date.now() - cached.fetchedAt < FRESH_MS) {
     return { catalog: cached.catalog, stale: false };
   }
-  const request = pending.get(key) ?? createSharedRequest(key, provider);
+  let request = pending.get(key);
+  if (request !== undefined && request.cancellable.is_cancelled()) {
+    if (pending.get(key) === request) {
+      pending.delete(key);
+    }
+    request = undefined;
+  }
+  request ??= createSharedRequest(key, provider);
   request.subscribers += 1;
   let cancelId = 0;
   const cancelled = new Promise<never>((_resolve, reject) => {

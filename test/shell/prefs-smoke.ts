@@ -3,6 +3,8 @@ import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { PreferencesController } from "../../src/prefs/controller.js";
+import { showMarketChoices } from "../../src/prefs/market-selector.js";
+import type { MarketCatalog } from "../../src/providers/base-provider.js";
 import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 
@@ -53,6 +55,74 @@ function quote(page: Adw.PreferencesPage): Adw.EntryRow {
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
   );
+}
+
+async function checkCatalogSelection(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  const [saved] = settings.get_strv("indicators");
+  assert(saved !== undefined, "Catalog fixture indicator missing");
+  const options = parseIndicator(saved);
+  const [editor] = rows(page);
+  assert(editor !== undefined, "Catalog fixture editor missing");
+  const baseEntry = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Base",
+    "Base",
+  );
+  const quoteEntry = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+  const status = new Adw.ActionRow({ title: "Catalog fixture" });
+  let changeCount = 0;
+  const catalog: MarketCatalog = {
+    exhaustive: false,
+    pairs: [
+      { base: "BTC", quote: "USD" },
+      { base: "ETH", quote: "EUR" },
+    ],
+  };
+  showMarketChoices(
+    editor,
+    catalog,
+    false,
+    options,
+    baseEntry,
+    quoteEntry,
+    () => {
+      changeCount += 1;
+    },
+    status,
+    (text) => text,
+  );
+  const selectors = [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown);
+  const [baseDrop, quoteDrop] = selectors;
+  assert(baseDrop !== undefined && quoteDrop !== undefined, "Catalog selectors missing");
+  baseDrop.selected = 1;
+  assert(options.base === "ETH", "Base selector did not update manual base");
+  assert(options.quote === "USD", "Incompatible existing quote was silently changed");
+  assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
+  quoteEntry.text = "JPY";
+  assert(
+    JSON.stringify(options.quote) === JSON.stringify("JPY"),
+    "Manual quote edit did not synchronize",
+  );
+  assert(changeCount > 0, "Manual edits did not request apply-state refresh");
+  button(page, "Apply").emit("clicked");
+  await settle();
+  const [applied] = settings.get_strv("indicators");
+  assert(applied !== undefined, "Catalog edit was not saved");
+  const savedOptions = parseIndicator(applied);
+  assert(
+    savedOptions.base === "ETH" && savedOptions.quote === "JPY",
+    "Manual Apply did not preserve selector edits",
+  );
+  settings.set_strv("indicators", [initial]);
+  button(page, "Discard and reload").emit("clicked");
 }
 
 function firstSaved(settings: Gio.Settings): string {
@@ -164,6 +234,7 @@ async function main(): Promise<void> {
   try {
     await settle();
     assert(window.get_mapped(), "Preferences not mapped");
+    await checkCatalogSelection(page, settings, initial);
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
     checkOverflow(page, settings, initial);

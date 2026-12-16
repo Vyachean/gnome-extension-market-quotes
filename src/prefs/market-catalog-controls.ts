@@ -25,6 +25,59 @@ function updateProviderStatus(
     : translate("Market discovery is unavailable; enter currencies manually.");
 }
 
+function requestCatalog(
+  key: string,
+  cancellable: Gio.Cancellable,
+  currentGeneration: number,
+  generation: () => number,
+  active: () => Gio.Cancellable | undefined,
+  options: IndicatorOptions,
+  row: Adw.ExpanderRow,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  load: Gtk.Button,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  loadProviderCatalog(key, cancellable)
+    .then(({ catalog, stale }) => {
+      if (
+        generation() === currentGeneration &&
+        options.api === key &&
+        !cancellable.is_cancelled()
+      ) {
+        showMarketChoices(
+          row,
+          catalog,
+          stale,
+          options,
+          baseEntry,
+          quoteEntry,
+          changed,
+          status,
+          translate,
+        );
+      }
+    })
+    .catch(() => {
+      if (
+        generation() === currentGeneration &&
+        options.api === key &&
+        !cancellable.is_cancelled()
+      ) {
+        status.subtitle = translate(
+          "Catalog unavailable. Enter currencies manually and apply normally.",
+        );
+      }
+    })
+    .finally(() => {
+      if (generation() === currentGeneration && active() === cancellable) {
+        load.sensitive = getProvider(options.api).catalogUrl !== undefined;
+      }
+    });
+}
+
 export function addMarketCatalogControls(
   row: Adw.ExpanderRow,
   options: IndicatorOptions,
@@ -32,7 +85,7 @@ export function addMarketCatalogControls(
   quoteEntry: Adw.EntryRow,
   changed: () => void,
   translate: Translate,
-): (provider: string) => void {
+): { providerChanged: (provider: string) => void; dispose: () => void } {
   const status = new Adw.ActionRow({ title: translate("Market suggestions") });
   let generation = 0;
   let active: Gio.Cancellable | undefined;
@@ -45,42 +98,21 @@ export function addMarketCatalogControls(
     const key = options.api;
     load.sensitive = false;
     status.subtitle = translate("Loading provider markets…");
-    loadProviderCatalog(key, cancellable)
-      .then(({ catalog, stale }) => {
-        if (
-          generation === currentGeneration &&
-          options.api === key &&
-          !cancellable.is_cancelled()
-        ) {
-          showMarketChoices(
-            row,
-            catalog,
-            stale,
-            options,
-            baseEntry,
-            quoteEntry,
-            changed,
-            status,
-            translate,
-          );
-        }
-      })
-      .catch(() => {
-        if (
-          generation === currentGeneration &&
-          options.api === key &&
-          !cancellable.is_cancelled()
-        ) {
-          status.subtitle = translate(
-            "Catalog unavailable. Enter currencies manually and apply normally.",
-          );
-        }
-      })
-      .finally(() => {
-        if (generation === currentGeneration && active === cancellable) {
-          load.sensitive = getProvider(options.api).catalogUrl !== undefined;
-        }
-      });
+    requestCatalog(
+      key,
+      cancellable,
+      currentGeneration,
+      () => generation,
+      () => active,
+      options,
+      row,
+      baseEntry,
+      quoteEntry,
+      changed,
+      load,
+      status,
+      translate,
+    );
   });
   load.sensitive = getProvider(options.api).catalogUrl !== undefined;
   status.subtitle = load.sensitive
@@ -88,10 +120,18 @@ export function addMarketCatalogControls(
     : translate("Market discovery is unavailable; enter currencies manually.");
   status.add_suffix(load);
   row.add_row(status);
-  return (provider: string): void => {
+  const providerChanged = (provider: string): void => {
     generation += 1;
     active?.cancel();
     active = undefined;
     updateProviderStatus(load, status, provider, translate);
+  };
+  return {
+    dispose: () => {
+      generation += 1;
+      active?.cancel();
+      active = undefined;
+    },
+    providerChanged,
   };
 }
