@@ -1,62 +1,123 @@
 name: Prepare draft release
 
 on:
+  push:
+    branches: [master]
+    paths: [package.json, package-lock.json]
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact master commit to safely retry after a partial failure
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-preparation
   cancel-in-progress: false
 
 jobs:
   validate:
-    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && (github.event_name == 'push' && github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-26.04
+    outputs:
+      sha: ${{ steps.identity.outputs.sha }}
+      tag: ${{ steps.identity.outputs.tag }}
+      action: ${{ steps.identity.outputs.action }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify version tag on master
+      - name: Validate intentional version change and immutable state
+        id: identity
         env:
-          TAG: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
-          git merge-base --is-ancestor HEAD origin/master
-          python3 scripts/tools/check_version.py "$TAG"
+          set -euo pipefail
+          git fetch origin master --tags
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/master
+          test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Refusing stale source commit; retry from current master only' >&2; exit 1; }
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 scripts/tools/check_version.py
+          version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          tag="v$version"
+          action=prepare
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            git show-ref --verify --quiet "refs/tags/$tag" || { echo 'Retry requires the immutable tag to exist' >&2; exit 1; }
+            test "$(git rev-list -n1 "$tag")" = "$SOURCE_SHA"
+            action=retry
+          else
+            test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
+            old="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+            test "$old" != "$version"
+            if git show-ref --verify --quiet "refs/tags/$tag"; then echo 'Refusing existing tag' >&2; exit 1; fi
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing mutation' >&2; exit 1; fi
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "action=$action" >> "$GITHUB_OUTPUT"
 
-  build:
+  checks:
     needs: validate
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   draft:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    needs: [validate, checks]
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: extension-build
-      - name: Verify archive checksum
-        run: sha256sum -c market-quotes.shell-extension.zip.sha256
+          path: dist
+      - name: Verify exact-source artifact
+        env:
+          EXPECTED_SHA: ${{ needs.validate.outputs.sha }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
+          python3 scripts/tools/check_version.py "$TAG"
+      - name: Create immutable tag if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          ACTION: ${{ needs.validate.outputs.action }}
+        run: |
+          set -euo pipefail
+          existing="$(git ls-remote --tags origin "refs/tags/$TAG" | awk 'NR==1 {print $1}')"
+          if [[ -n "$existing" ]]; then
+            test "$existing" = "$SHA" || { echo 'Existing tag points elsewhere' >&2; exit 1; }
+          else
+            test "$ACTION" = prepare || { echo 'Retry cannot create a missing tag' >&2; exit 1; }
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "$SHA:refs/tags/$TAG"
+          fi
       - name: Create draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
         run: |
-          release_flags=()
-          if [[ "$TAG" == *-* ]]; then
-            release_flags+=(--prerelease)
-          fi
-          gh release create "$TAG" "${release_flags[@]}" \
-            --verify-tag --draft --generate-notes \
-            --title "$TAG" \
-            market-quotes.shell-extension.zip market-quotes.shell-extension.zip.sha256
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then echo 'Release already exists; refusing duplicate or mutation' >&2; exit 1; fi
+          flags=()
+          [[ "$TAG" != *-* ]] || flags+=(--prerelease)
+          gh release create "$TAG" "${flags[@]}" --verify-tag --draft --generate-notes --title "$TAG" \
+            dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256

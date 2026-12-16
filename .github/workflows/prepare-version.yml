@@ -1,0 +1,63 @@
+name: Prepare version PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Stable SemVer increment
+        type: choice
+        required: true
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-version
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Calculate and apply version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          current="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          next="$(python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import next_version; print(next_version(sys.argv[1], sys.argv[2]))' "$current" "$BUMP")"
+          python3 scripts/tools/check_version.py
+          if git show-ref --verify --quiet "refs/tags/v$next" || gh release view "v$next" >/dev/null 2>&1; then echo "Version tag or release already exists" >&2; exit 1; fi
+          python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import update_versions; update_versions(Path("."), sys.argv[1])' "$next"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "branch=release/version-$next" >> "$GITHUB_OUTPUT"
+      - name: Create review branch and PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add package.json package-lock.json
+          git commit -m "chore: prepare v$VERSION"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "HEAD:refs/heads/$BRANCH"
+          if ! gh pr view "$BRANCH" >/dev/null 2>&1; then
+            gh pr create --base master --head "$BRANCH" --title "chore: prepare v$VERSION" --body "Automated version preparation for v$VERSION. Review the version-only diff and required CI before merging."
+          fi

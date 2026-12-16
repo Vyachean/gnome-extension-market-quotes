@@ -1,9 +1,10 @@
 # Release process
 
-1. Merge reviewed changes to master only after required CI checks pass. Confirm both required checks, including the real headless GNOME Shell 51 integration test and GTK preferences localization. Review scheduled live API results separately. The quality job also verifies the exact built ZIP with the published Extstream 1.0.0 binary, pinned by SHA-256.
-2. Update `package.json` and both version entries in `package-lock.json` in a reviewed PR. The release gate requires the tag to exactly match the package version with a `v` prefix. Keep the independent fork UUID `market-quotes@vyachean.github.io` and settings schema `org.gnome.shell.extensions.market-quotes`; GNOME metadata `version`, if present, is a positive integer independent of SemVer.
-3. Create a new SemVer-style tag on the verified master commit, e.g. `v1.2.3`. Stable tags must have three numeric components without leading zeroes; suffixes are reserved for prereleases.
-4. Dispatch the release workflow against that tag:
+1. Merge reviewed changes to master only after both required checks pass, including the GNOME Shell 51 integration and GTK preferences localization. Review scheduled live API results separately. The quality job verifies the archive with the published Extstream 1.0.0 binary, pinned by SHA-256.
+2. In Actions, run **Prepare version PR** against `master` and choose patch, minor, or major. It validates the current stable SemVer and proposes a focused PR changing only `package.json` and the two root version fields in `package-lock.json`. Review and merge it normally; no workflow pushes to master. UUID, settings schema, dependency resolutions and the independent positive integer GNOME metadata version are preserved.
+3. GitHub suppresses `pull_request` workflow events caused by `GITHUB_TOKEN`-created PRs. For this fork, a maintainer must open the generated PR and run **CI** with `workflow_dispatch` against its `release/version-X.Y.Z` branch; verify both named required jobs passed on the PR head before merging. Do not approve or merge the PR on behalf of its author. This uses the built-in token with only contents and pull request write access for the preparation job; no PAT or App secret is needed. If Actions is configured to require approval for first-time workflow runs, a maintainer must approve the run.
+4. A merge that changes package version on master triggers the release workflow. It validates that the change is intentional and current, runs the reusable CI workflow on that exact commit, checks its archive/checksum, then creates the matching immutable tag and a **draft** release with generated notes. It never publishes.
+5. If a run fails after tagging but before draft creation, resolve the cause and run **Prepare draft release** manually on master with the exact current master SHA in `source_sha`. Retry accepts only a tag already pointing at that SHA, reruns all CI, and refuses existing releases, stale commits or a tag pointing elsewhere. If a draft already exists, inspect it manually; automation will not modify it. Never delete/recreate or move tags. Stable version tags use three numeric components without leading zeroes; prerelease suffixes are not produced by the bump workflow.
 
    ```sh
    gh workflow run release.yml --ref v1.2.3 --repo Vyachean/gnome-extension-market-quotes
@@ -11,7 +12,7 @@
 
 5. The workflow validates the tag, runs the shared quality/build workflow and creates a **draft** GitHub release with ZIP and SHA256 checksum. Review the archive and release notes. Tags with a prerelease suffix are automatically marked as prereleases. Publish manually only when runtime validation is recorded.
 
-There is no automatic AUR or GNOME Extensions publication and no workflow directly modifies master. Do not reuse or overwrite published version tags.
+There is no automatic AUR or GNOME Extensions publication and no automatic release publication. Workflow write permissions are limited to version branch/PR creation and tag/draft creation. Actions-created PR checks require the maintainer dispatch step above. Configure master protection and tag rules independently; do not weaken required checks or permit tag updates. Confirm the #13 ruleset allows the workflow's initial tag creation while prohibiting updates/deletion.
 
 ## Installation and rollback
 
