@@ -59,6 +59,18 @@ await describe("preferences drafts", async () => {
     assert.equal(canApplyDrafts([draft]), false);
   });
 
+  await it("shows the updated locale currency symbol in the format preview", () => {
+    const draft = newDraft();
+    assert.ok(draft.options);
+    draft.options.base = "BTC";
+    draft.options.quote = "TRY";
+    draft.options.format = "{bs}/{qs} {v}";
+    assert.equal(
+      previewIndicator(draft.options),
+      `₿/₺ ${(123.45).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`,
+    );
+  });
+
   await it("detects changes in order or values", () => {
     assert.equal(sameSettings(["a", "b"], ["a", "b"]), true);
     assert.equal(sameSettings(["a", "b"], ["b", "a"]), false);

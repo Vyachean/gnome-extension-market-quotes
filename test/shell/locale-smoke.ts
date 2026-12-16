@@ -3,6 +3,7 @@ import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
+import { format } from "../../src/format/format.js";
 import { assert } from "./assert.js";
 
 const DOMAIN = "gnome-shell-market-quotes";
@@ -14,6 +15,20 @@ assert(
 Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
 assert(translate("Indicators") === expected, "Catalog failed to load");
+assert(
+  format(12.34, { base: "BTC", format: "{bs}/{qs} {v}", quote: "TRY" }) ===
+    `₿/₺ ${(12.34).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`,
+  "GNOME Intl currency symbol or precision behavior changed",
+);
+assert(
+  format(12.34, { base: "BTC", format: "{bs}/{qs}", quote: "BTC" }) === "₿/₿",
+  "Local Bitcoin symbol override unavailable",
+);
+assert(
+  format(12.34, { base: "AZN", format: "{bs}/{qs}", quote: "GEL" }) ===
+    `${new Intl.NumberFormat(undefined, { currency: "AZN", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0, minimumFractionDigits: 0, style: "currency" }).formatToParts(1).find((part) => part.type === "currency")?.value}/${new Intl.NumberFormat(undefined, { currency: "GEL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0, minimumFractionDigits: 0, style: "currency" }).formatToParts(1).find((part) => part.type === "currency")?.value}`,
+  "GNOME Intl fiat symbols unavailable",
+);
 Adw.init();
 const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
 settings.set_boolean("first-run", false);
