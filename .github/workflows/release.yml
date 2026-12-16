@@ -26,7 +26,8 @@ jobs:
         run: |
           set -euo pipefail
           sha="$EVENT_SHA"
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
+          sha_pattern='^[0-9a-f]{40}$'
+          [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   validate:
@@ -63,7 +64,8 @@ jobs:
           old_version=''
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then retry=true
           else
-            test "$BEFORE_SHA" =~ ^[0-9a-f]{40}$
+            sha_pattern='^[0-9a-f]{40}$'
+            [[ "$BEFORE_SHA" =~ $sha_pattern ]]
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
           fi
           # Same-version package/lockfile edits are a successful no-op; real release gates run after lookup.

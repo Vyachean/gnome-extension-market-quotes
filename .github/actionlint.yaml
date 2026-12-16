@@ -1,0 +1,5 @@
+# actionlint v1.7.7 predates GitHub's ubuntu-26.04 hosted runner label.
+# Remove this compatibility entry once the pinned actionlint recognizes it.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
