@@ -95,7 +95,7 @@ export class PollLoop {
       this.history.replay(target);
     }
     this.checkAge();
-    if (this.blockedError !== undefined && this.blockedUntil > this.now()) {
+    if (this.blockedError && Math.max(this.blockedUntil, this.serverBlockedUntil) > this.now()) {
       this.reportAll(this.blockedError);
     }
     if (this.online && this.cancellable === undefined) {
@@ -116,7 +116,9 @@ export class PollLoop {
     if (this.targets.length > 0) {
       this.checkAge();
     }
-    this.blockedUntil = 0;
+    if (this.blockedError?.message !== ERROR_MESSAGES.RATE_LIMITED) {
+      this.blockedUntil = 0;
+    }
     if (this.serverBlockedUntil <= this.now()) {
       this.blockedError = undefined;
     }
@@ -131,7 +133,9 @@ export class PollLoop {
     if (this.targets.length > 0) {
       this.checkAge();
     }
-    this.blockedUntil = 0;
+    if (this.blockedError?.message !== ERROR_MESSAGES.RATE_LIMITED) {
+      this.blockedUntil = 0;
+    }
     if (this.serverBlockedUntil <= this.now()) {
       this.blockedError = undefined;
     }

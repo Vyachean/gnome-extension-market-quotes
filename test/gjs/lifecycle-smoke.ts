@@ -5,7 +5,7 @@ import { HTTPError } from "../../src/http-error.js";
 import { PollLoop } from "../../src/poll-loop.js";
 import type { Subscriber } from "../../src/poll-types.js";
 import { getProvider } from "../../src/providers/index.js";
-import { removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
+import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -24,6 +24,7 @@ function wait(ms: number): Promise<void> {
 function subscriber(
   onStale: (() => void) | null = null,
   onError: ((_error: Error) => void) | null = null,
+  onPrice: ((price: number) => void) | null = null,
 ): Subscriber {
   return {
     onUpdateError:
@@ -31,8 +32,11 @@ function subscriber(
       (() => {
         assert(true, "error callback");
       }),
-    onUpdatePriceData: () => {
-      assert(true, "price callback");
+    onUpdatePriceData: (prices) => {
+      const [price] = prices;
+      if (price !== undefined && onPrice !== null) {
+        onPrice(price.value);
+      }
     },
     onUpdateStale:
       onStale ??
@@ -46,9 +50,16 @@ function subscriber(
   };
 }
 
+function assertRateLimitDiagnostic(diagnostics: string[], label: string): void {
+  assert(diagnostics.length === 1, `${label} missed cooldown diagnostic`);
+  assert(diagnostics[0]?.includes("rate limit") === true, `${label} received wrong diagnostic`);
+}
+
 async function checkSignalsAndCancellation(): Promise<void> {
   let now = 0;
   let calls = 0;
+  const values: number[] = [];
+  const errors: string[] = [];
   const pending: {
     resolve?: (value: unknown) => void;
     cancellable?: Gio.Cancellable | null;
@@ -72,7 +83,20 @@ async function checkSignalsAndCancellation(): Promise<void> {
   try {
     await new Promise<void>((resolve) => {
       pending.start = resolve;
-      loop.setSubscribers([subscriber()], "test");
+      loop.setSubscribers(
+        [
+          subscriber(
+            null,
+            (error) => {
+              errors.push(error.message);
+            },
+            (price) => {
+              values.push(price);
+            },
+          ),
+        ],
+        "test",
+      );
     });
     loop.setNetworkAvailable(false);
     loop.setNetworkAvailable(false);
@@ -90,6 +114,8 @@ async function checkSignalsAndCancellation(): Promise<void> {
     loop.invalidateTransport();
     await wait(30);
     assert(calls === 2, "Resume with unchanged connectivity did not restart polling");
+    assert(values.length === 1 && values[0] === 200, "Late response replaced the recovered quote");
+    assert(errors.length === 0, "Late response reported an error after cancellation");
   } finally {
     loop.destroy();
   }
@@ -114,11 +140,19 @@ async function checkStaleAgeAndEmptyTargets(): Promise<void> {
     loop.invalidateTransport();
     await wait(30);
     assert(staleCount > 0, "Age timer did not mark cached quote stale while offline");
+    assert(activeSourceCount() > 0, "Fresh quote age timer was not retained while offline");
     loop.setSubscribers([], "test");
+    assert(activeSourceCount() === 0, "Empty targets retained an age timer");
     const before = staleCount;
     now += 10 * 60_000;
     await wait(30);
     assert(staleCount === before, "Empty targets retained an age timer");
+    loop.setSubscribers([target], "test");
+    loop.setNetworkAvailable(true);
+    await wait(10);
+    assert(activeSourceCount() > 0, "Fresh quote did not leave an age timer pending");
+    loop.destroy();
+    assert(activeSourceCount() === 0, "Disable left the fresh quote age timer running");
   } finally {
     loop.destroy();
   }
@@ -128,14 +162,25 @@ async function checkRetryAfterAcrossReconnect(): Promise<void> {
   let now = 0;
   let calls = 0;
   const diagnostics: string[] = [];
-  const target = subscriber(null, (error) => {
-    diagnostics.push(error.message);
-  });
+  const newSubscriberDiagnostics: string[] = [];
+  const values: number[] = [];
+  const target = subscriber(
+    null,
+    (error) => {
+      diagnostics.push(error.message);
+    },
+    (price) => {
+      values.push(price);
+    },
+  );
   const loop = new PollLoop(
     getProvider("coinbase"),
     () => {
       calls += 1;
-      return Promise.reject(new HTTPError("Too many requests", 429, 5000));
+      if (calls === 1) {
+        return Promise.reject(new HTTPError("Too many requests", 429, 120_000));
+      }
+      return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "250" } } });
     },
     () => now,
   );
@@ -149,20 +194,64 @@ async function checkRetryAfterAcrossReconnect(): Promise<void> {
     loop.destroy();
     loop.setSubscribers(
       [
-        subscriber(null, (error) => {
-          diagnostics.push(error.message);
-        }),
+        subscriber(
+          null,
+          (error) => {
+            newSubscriberDiagnostics.push(error.message);
+          },
+          (price) => {
+            values.push(price);
+          },
+        ),
       ],
       "test",
     );
     await wait(30);
     assert(calls === 1, "Reconnect or reconfiguration bypassed Retry-After");
-    assert(
-      diagnostics.some((message) => message.includes("rate limit")),
-      "Cooldown diagnostic was lost",
-    );
+    assertRateLimitDiagnostic(diagnostics, "Original subscriber");
+    assertRateLimitDiagnostic(newSubscriberDiagnostics, "New subscriber");
+    now = 119_999;
+    loop.invalidateTransport();
+    await wait(20);
+    assert(calls === 1, "Reconnect shortened provider fallback below server deadline");
+    now = 120_000;
+    await wait(20);
+    assert(calls === 2, "Provider did not recover at the server deadline");
+    assert(values.length === 1 && values[0] === 250, "Recovered quote value was not delivered");
+    assert(diagnostics.length === 1, "Unexpected error was reported after recovery");
   } finally {
     loop.destroy();
+  }
+}
+
+async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
+  const priorRandom = Math.random;
+  Math.random = () => 0;
+  let now = 0;
+  let calls = 0;
+  const loop = new PollLoop(
+    getProvider("coinbase"),
+    () => {
+      calls += 1;
+      return Promise.reject(new HTTPError("Too many requests", 429));
+    },
+    () => now,
+  );
+  try {
+    loop.setSubscribers([subscriber()], "test");
+    await wait(20);
+    assert(calls === 1, "Fallback rate-limit fixture did not make one request");
+    loop.setNetworkAvailable(false);
+    now = 14_999;
+    loop.setNetworkAvailable(true);
+    await wait(20);
+    assert(calls === 1, "Reconnect shortened provider fallback backoff");
+    now = 15_000;
+    await wait(20);
+    assert(calls === 2, "Provider fallback backoff did not expire");
+  } finally {
+    loop.destroy();
+    Math.random = priorRandom;
   }
 }
 
@@ -181,6 +270,7 @@ try {
   await checkSignalsAndCancellation();
   await checkStaleAgeAndEmptyTargets();
   await checkRetryAfterAcrossReconnect();
+  await checkRateLimitFallbackAcrossReconnect();
   checkNativeError();
   print("GJS_LIFECYCLE_SMOKE_OK");
 } finally {
