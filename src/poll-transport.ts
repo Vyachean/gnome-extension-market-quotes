@@ -1,0 +1,46 @@
+import { createContextualError, ERROR_MESSAGES, type CircuitBreaker } from "./api-service-utils.js";
+import type { BaseProvider } from "./providers/index.js";
+import type { QuoteHistory } from "./quote-history.js";
+import type { Target } from "./poll-types.js";
+import { updateFailureState, type FailureState } from "./poll-failures.js";
+import { targetsForUrl } from "./poll-targets.js";
+
+export function reportTransportFailure(
+  url: string,
+  error: unknown,
+  provider: BaseProvider.Api,
+  targets: readonly Target[],
+  history: QuoteHistory,
+  breaker: CircuitBreaker,
+  now: number,
+  interval: number,
+  state: FailureState,
+  setState: (next: FailureState) => void,
+  reportAll: (error: Error) => void,
+): void {
+  const result = updateFailureState(error, state, breaker, now, interval);
+  setState(result.state);
+  if (result.blocked !== undefined) {
+    reportAll(result.blocked);
+    return;
+  }
+  for (const target of targetsForUrl(targets, url)) {
+    history.reportError(target, createContextualError(error, { provider, ticker: target.ticker }));
+  }
+}
+
+export function canResume(state: FailureState, now: number): boolean {
+  return state.rateLimitUntil <= now && state.serverBlockedUntil <= now;
+}
+
+export function preserveRateLimit(state: FailureState): boolean {
+  return state.blockedError?.message === ERROR_MESSAGES.RATE_LIMITED;
+}
+
+export function resumeTransport(state: FailureState, now: number): FailureState {
+  return {
+    ...state,
+    blockedUntil: preserveRateLimit(state) ? state.blockedUntil : 0,
+    blockedError: canResume(state, now) ? undefined : state.blockedError,
+  };
+}

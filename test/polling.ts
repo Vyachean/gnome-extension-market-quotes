@@ -25,6 +25,14 @@ function subscriber(quote: string, values: number[], errors: Error[]): Subscribe
 }
 
 await describe("poll targets", async () => {
+  await it("removes a manually queued URL when an ordinary poll takes it", () => {
+    const queue = new RefreshQueue();
+    queue.enqueue("manual");
+    queue.enqueue("ordinary");
+    assert.equal(queue.take("ordinary"), "ordinary");
+    assert.equal(queue.take(), "manual");
+    assert.equal(queue.take(), undefined);
+  });
   await it("groups duplicate pairs and chooses unrequested URLs first", () => {
     const provider = getProvider("coinbase");
     const one = subscriber("USD", [], []);

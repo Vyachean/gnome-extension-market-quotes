@@ -15,6 +15,10 @@ export class RefreshQueue {
     }
   }
 
+  public delete(url: string): void {
+    this.urls.delete(url);
+  }
+
   public take(ordinaryUrl?: string): string | undefined {
     const queued = this.urls.values().next().value;
     if (queued === undefined) {
@@ -22,8 +26,8 @@ export class RefreshQueue {
     }
     if (ordinaryUrl !== undefined && this.ordinaryNext) {
       this.ordinaryNext = false;
-      if (ordinaryUrl === queued) {
-        this.urls.delete(queued);
+      if (this.urls.has(ordinaryUrl)) {
+        this.urls.delete(ordinaryUrl);
         this.ordinaryNext = true;
       }
       return ordinaryUrl;

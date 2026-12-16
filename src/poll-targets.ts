@@ -80,3 +80,19 @@ export function startUpdates(targets: readonly Target[], url: string): void {
     }
   }
 }
+
+export function targetsForUrl(targets: readonly Target[], url: string): Target[] {
+  return targets.filter((target) => target.url === url);
+}
+
+export function notifyRefresh(
+  targets: readonly Target[],
+  url: string,
+  state: "queued" | "cooldown" | "loading" | "offline",
+): void {
+  for (const target of targetsForUrl(targets, url)) {
+    for (const subscriber of target.subscribers) {
+      notify(subscriber, () => subscriber.onRefreshQueued?.(state));
+    }
+  }
+}

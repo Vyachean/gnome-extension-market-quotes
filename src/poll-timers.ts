@@ -14,7 +14,7 @@ export function schedulePoll(
     : timeoutAdd(Math.min(delay, PollConstants.MAX_TIMER_DELAY_MS), callback);
 }
 
-export function scheduleAgeCheck(
+export function checkAge(
   targets: readonly Target[],
   history: QuoteHistory,
   now: number,
@@ -26,10 +26,9 @@ export function scheduleAgeCheck(
   const count = new Set(targets.map((target) => target.url)).size;
   const maxAge = count * (interval + PollConstants.REQUEST_TIME_BUDGET_MS) + interval;
   const next = history.expire(targets, now, Date.now(), maxAge);
-  if (next === undefined) {
-    return undefined;
-  }
-  return timeoutAdd(Math.ceil(Math.min(next, PollConstants.MAX_AGE_CHECK_MS)), onExpire);
+  return next === undefined
+    ? undefined
+    : timeoutAdd(Math.ceil(Math.min(next, PollConstants.MAX_AGE_CHECK_MS)), onExpire);
 }
 
 export function reportTargets(

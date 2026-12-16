@@ -1,20 +1,16 @@
 import Gio from "gi://Gio";
 import * as HTTP from "./http.js";
-import {
-  CircuitBreaker,
-  createContextualError,
-  ERROR_MESSAGES,
-  toError,
-} from "./api-service-utils.js";
+import { CircuitBreaker, toError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import { timeoutRemove } from "./timeouts.js";
 import type { Subscriber, Target } from "./poll-types.js";
-import { collectTargets, nextUrl, notify, startUpdates } from "./poll-targets.js";
+import { collectTargets, nextUrl, startUpdates, targetsForUrl } from "./poll-targets.js";
 import { QuoteHistory } from "./quote-history.js";
 import * as PollConstants from "./poll-constants.js";
 import { RefreshQueue } from "./refresh-queue.js";
-import { reportTargets, scheduleAgeCheck, schedulePoll } from "./poll-timers.js";
-import { updateFailureState } from "./poll-failures.js";
+import { requestRefresh, updateNetworkAvailability } from "./poll-refresh.js";
+import { checkAge, reportTargets, schedulePoll } from "./poll-timers.js";
+import { reportTransportFailure, resumeTransport } from "./poll-transport.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -37,6 +33,7 @@ export class PollLoop {
   private userAgent = "";
   private online = true;
   private readonly refreshQueue = new RefreshQueue();
+  private readonly refreshIntents = new Set<string>();
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,
@@ -73,6 +70,7 @@ export class PollLoop {
     this.targets = [];
     this.history.clear();
     this.attempts.clear();
+    this.refreshIntents.clear();
   }
   public setSubscribers(subscribers: readonly Subscriber[], userAgent: string): void {
     this.userAgent = userAgent;
@@ -81,6 +79,11 @@ export class PollLoop {
     this.history.retain(next);
     const urls = new Set(next.map((target) => target.url));
     this.refreshQueue.retain(urls);
+    for (const url of this.refreshIntents) {
+      if (!urls.has(url)) {
+        this.refreshIntents.delete(url);
+      }
+    }
     for (const url of this.attempts.keys()) {
       if (!urls.has(url)) {
         this.attempts.delete(url);
@@ -112,51 +115,42 @@ export class PollLoop {
     }
   }
   public setNetworkAvailable(available: boolean): void {
-    if (this.online === available) {
-      return;
-    }
-    this.online = available;
-    for (const target of this.targets) {
-      for (const subscriber of target.subscribers) {
-        notify(subscriber, () => subscriber.onRefreshQueued?.(available ? "queued" : "offline"));
-      }
-    }
-    if (available) {
-      this.resumeAfterTransportChange();
-    } else {
-      this.cancelRequest();
-    }
+    this.online = updateNetworkAvailability(
+      available,
+      this.online,
+      this.refreshIntents,
+      this.targets,
+      this.refreshQueue,
+      () => {
+        this.cancelRequest();
+      },
+      () => {
+        this.resumeAfterTransportChange();
+      },
+    );
   }
   public requestRefresh(subscriber: Subscriber): void {
     const target = this.targets.find((candidate) => candidate.subscribers.includes(subscriber));
     if (target === undefined) {
       return;
     }
-    if (!this.online) {
-      notify(subscriber, () => subscriber.onRefreshQueued?.("offline"));
-      return;
-    }
-    if (this.activeUrl === target.url) {
-      notify(subscriber, () => subscriber.onRefreshQueued?.("loading"));
-      return;
-    }
-    this.refreshQueue.enqueue(target.url);
-    const deadline = Math.max(
-      this.nextAllowed,
-      this.blockedUntil,
-      this.rateLimitUntil,
-      this.serverBlockedUntil,
+    requestRefresh(
+      target.url,
+      this.online,
+      this.activeUrl,
+      this.now(),
+      this.targets,
+      [this.nextAllowed, this.blockedUntil, this.rateLimitUntil, this.serverBlockedUntil],
+      this.refreshIntents,
+      this.refreshQueue,
+      () => {
+        if (this.cancellable !== undefined && this.source !== undefined) {
+          timeoutRemove(this.source);
+          this.source = undefined;
+          this.schedule(this.cancellable);
+        }
+      },
     );
-    for (const candidate of this.forUrl(target.url)) {
-      for (const item of candidate.subscribers) {
-        notify(item, () => item.onRefreshQueued?.(deadline > this.now() ? "cooldown" : "queued"));
-      }
-    }
-    if (this.cancellable !== undefined && this.source !== undefined) {
-      timeoutRemove(this.source);
-      this.source = undefined;
-      this.schedule(this.cancellable);
-    }
   }
   public invalidateTransport(): void {
     this.cancelRequest();
@@ -183,23 +177,21 @@ export class PollLoop {
     );
   }
   private checkAge(): void {
-    this.ageSource = scheduleAgeCheck(
+    this.ageSource = checkAge(
       this.targets,
       this.history,
       this.now(),
       this.interval,
       this.ageSource,
-      () => {
-        this.ageSource = undefined;
-        this.checkAge();
-      },
+      () => this.ageExpired(),
     );
+  }
+  private ageExpired(): void {
+    this.ageSource = undefined;
+    this.checkAge();
   }
   private reportAll(error: Error): void {
     reportTargets(this.targets, this.history, error);
-  }
-  private forUrl(url: string): Target[] {
-    return this.targets.filter((target) => target.url === url);
   }
   private resetRecovery(): void {
     this.failures = 0;
@@ -212,12 +204,18 @@ export class PollLoop {
     if (this.targets.length > 0) {
       this.checkAge();
     }
-    this.blockedUntil =
-      this.blockedError?.message === ERROR_MESSAGES.RATE_LIMITED ? this.blockedUntil : 0;
-    this.blockedError =
-      this.rateLimitUntil <= this.now() && this.serverBlockedUntil <= this.now()
-        ? undefined
-        : this.blockedError;
+    const state = resumeTransport(
+      {
+        blockedError: this.blockedError,
+        blockedUntil: this.blockedUntil,
+        failures: this.failures,
+        rateLimitUntil: this.rateLimitUntil,
+        serverBlockedUntil: this.serverBlockedUntil,
+      },
+      this.now(),
+    );
+    this.blockedUntil = state.blockedUntil;
+    this.blockedError = state.blockedError;
     if (this.online && this.targets.length > 0 && this.cancellable === undefined) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
@@ -227,14 +225,25 @@ export class PollLoop {
   private receive(url: string, data: unknown): void {
     const date = new Date();
     this.resetRecovery();
-    for (const target of this.forUrl(url)) {
+    this.refreshIntents.delete(url);
+    this.refreshQueue.delete(url);
+    for (const target of targetsForUrl(this.targets, url)) {
       this.history.receive(this.provider, target, data, date, this.now());
     }
     this.checkAge();
   }
   private reportTransportError(url: string, error: unknown): void {
-    const result = updateFailureState(
+    this.refreshIntents.delete(url);
+    this.refreshQueue.delete(url);
+    reportTransportFailure(
+      url,
       error,
+      this.provider,
+      this.targets,
+      this.history,
+      this.breaker,
+      this.now(),
+      this.interval,
       {
         blockedError: this.blockedError,
         blockedUntil: this.blockedUntil,
@@ -242,25 +251,17 @@ export class PollLoop {
         rateLimitUntil: this.rateLimitUntil,
         serverBlockedUntil: this.serverBlockedUntil,
       },
-      this.breaker,
-      this.now(),
-      this.interval,
+      (state) => {
+        this.failures = state.failures;
+        this.blockedUntil = state.blockedUntil;
+        this.rateLimitUntil = state.rateLimitUntil;
+        this.serverBlockedUntil = state.serverBlockedUntil;
+        this.blockedError = state.blockedError;
+      },
+      (blocked) => {
+        this.reportAll(blocked);
+      },
     );
-    this.failures = result.state.failures;
-    this.blockedUntil = result.state.blockedUntil;
-    this.rateLimitUntil = result.state.rateLimitUntil;
-    this.serverBlockedUntil = result.state.serverBlockedUntil;
-    this.blockedError = result.state.blockedError;
-    if (result.blocked !== undefined) {
-      this.reportAll(result.blocked);
-      return;
-    }
-    for (const target of this.forUrl(url)) {
-      this.history.reportError(
-        target,
-        createContextualError(error, { provider: this.provider, ticker: target.ticker }),
-      );
-    }
   }
   private async run(cancellable: Gio.Cancellable): Promise<void> {
     try {
