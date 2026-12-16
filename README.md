@@ -56,6 +56,8 @@ This copies saved indicator data without modifying the original path. Unsupporte
 
 GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
 
+Preference market discovery is available only for Kraken and HitBTC and provides suggestions, not a complete or authoritative list. Binance Spot's public `exchangeInfo` endpoint has a documented request weight of 20, but a live response exceeded the application's 1 MiB JSON limit (including when filtered to `permissions=SPOT`), so Binance discovery stays disabled. The current live probe is an observation; provider response sizes and availability can change.
+
 ## Quote refresh and freshness
 
 Each provider has a shared sequential request budget. Unique URLs take turns; indicators

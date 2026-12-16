@@ -193,3 +193,30 @@ msgstr "Unformatierter Ausgangswert"
 
 msgid "Quote is outdated"
 msgstr "Kurs ist veraltet"
+
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr ""
+
+msgid "Load markets"
+msgstr ""
+
+msgid "Loading provider markets…"
+msgstr ""
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr ""
+
+msgid "Market suggestions"
+msgstr ""
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr ""
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr ""
+
+msgid "Suggested base"
+msgstr ""
+
+msgid "Suggested quote"
+msgstr ""

@@ -6,8 +6,12 @@ import type { Translate } from "./indicator-editor.js";
 
 const previousSelectors = new WeakMap<
   IndicatorOptions,
-  { rows: Gtk.Widget[]; status: Adw.ActionRow }
+  { editor: Adw.ExpanderRow; rows: Gtk.Widget[]; status: Adw.ActionRow; sync: () => void }
 >();
+
+export function syncMarketChoices(options: IndicatorOptions): void {
+  previousSelectors.get(options)?.sync();
+}
 
 export function hideMarketChoices(options: IndicatorOptions, translate: Translate): void {
   const previous = previousSelectors.get(options);
@@ -15,7 +19,7 @@ export function hideMarketChoices(options: IndicatorOptions, translate: Translat
     return;
   }
   for (const widget of previous.rows) {
-    widget.set_visible(false);
+    previous.editor.remove(widget);
   }
   previous.status.subtitle = translate("Provider changed. Load markets for the selected provider.");
   previousSelectors.delete(options);
@@ -28,6 +32,61 @@ function quotesForBase(catalog: MarketCatalog, base: string): string[] {
     ),
   ].toSorted();
   return values;
+}
+
+const INDEX_NOT_FOUND = -1;
+
+function selectionIndex(values: readonly string[], selected: string): number {
+  const index = values.indexOf(selected);
+  return index === INDEX_NOT_FOUND ? Gtk.INVALID_LIST_POSITION : index;
+}
+
+function connectSelectorEvents(
+  catalog: MarketCatalog,
+  bases: readonly string[],
+  options: IndicatorOptions,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  baseDrop: Gtk.DropDown,
+  quoteDrop: Gtk.DropDown,
+): () => void {
+  let syncing = false;
+  baseDrop.connect("notify::selected", () => {
+    if (syncing) {
+      return;
+    }
+    const base = bases[baseDrop.selected];
+    if (base === undefined) {
+      return;
+    }
+    const quotes = quotesForBase(catalog, base);
+    quoteDrop.set_model(Gtk.StringList.new(quotes));
+    quoteDrop.selected = selectionIndex(quotes, options.quote);
+    options.base = base;
+    baseEntry.text = base;
+    changed();
+  });
+  quoteDrop.connect("notify::selected", () => {
+    if (syncing) {
+      return;
+    }
+    const selectedBase = bases[baseDrop.selected] ?? options.base;
+    const quote = quotesForBase(catalog, selectedBase)[quoteDrop.selected];
+    if (quote !== undefined) {
+      options.quote = quote;
+      quoteEntry.text = quote;
+      changed();
+    }
+  });
+  return () => {
+    syncing = true;
+    baseDrop.selected = selectionIndex(bases, options.base);
+    const quotes = quotesForBase(catalog, options.base);
+    quoteDrop.set_model(Gtk.StringList.new(quotes));
+    quoteDrop.selected = selectionIndex(quotes, options.quote);
+    syncing = false;
+  };
 }
 
 export function showMarketChoices(
@@ -56,7 +115,7 @@ export function showMarketChoices(
     enable_search: true,
     hexpand: true,
     model: Gtk.StringList.new(bases),
-    selected: Math.max(0, bases.indexOf(options.base)),
+    selected: selectionIndex(bases, options.base),
   });
   baseRow.add_suffix(baseDrop);
   const quoteRow = new Adw.ActionRow({ title: translate("Suggested quote"), use_markup: false });
@@ -64,31 +123,25 @@ export function showMarketChoices(
     enable_search: true,
     hexpand: true,
     model: Gtk.StringList.new(quotesForBase(catalog, options.base)),
+    selected: selectionIndex(quotesForBase(catalog, options.base), options.quote),
   });
   quoteRow.add_suffix(quoteDrop);
-  baseDrop.connect("notify::selected", () => {
-    const base = bases[baseDrop.selected];
-    if (base === undefined) {
-      return;
-    }
-    const nextQuotes = quotesForBase(catalog, base);
-    quoteDrop.set_model(Gtk.StringList.new(nextQuotes));
-    options.base = base;
-    baseEntry.text = base;
-    quoteEntry.text = nextQuotes[0] ?? options.quote;
-    options.quote = quoteEntry.text;
-    changed();
-  });
-  quoteDrop.connect("notify::selected", () => {
-    const selectedBase = bases[baseDrop.selected] ?? options.base;
-    const quote = quotesForBase(catalog, selectedBase)[quoteDrop.selected];
-    if (quote !== undefined) {
-      options.quote = quote;
-      quoteEntry.text = quote;
-      changed();
-    }
-  });
+  const sync = connectSelectorEvents(
+    catalog,
+    bases,
+    options,
+    baseEntry,
+    quoteEntry,
+    changed,
+    baseDrop,
+    quoteDrop,
+  );
   editor.add_row(baseRow);
   editor.add_row(quoteRow);
-  previousSelectors.set(options, { rows: [baseRow, quoteRow], status });
+  previousSelectors.set(options, {
+    editor,
+    rows: [baseRow, quoteRow],
+    status,
+    sync,
+  });
 }

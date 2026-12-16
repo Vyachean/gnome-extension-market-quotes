@@ -42,17 +42,27 @@ export function parseKrakenCatalog(data: unknown): MarketCatalog {
   }
   const result = record(field(data, "result"));
   const pairs: MarketPair[] = [];
-  for (const row of Object.values(result)) {
+  for (const [pairKey, row] of Object.entries(result)) {
     if (field(row, "status") !== "online") {
       continue;
     }
     const wsname = field(row, "wsname");
     const base = field(row, "base");
     const quote = field(row, "quote");
-    if (typeof wsname !== "string" || typeof base !== "string" || typeof quote !== "string") {
+    const alias = field(row, "altname");
+    if (
+      typeof wsname !== "string" ||
+      typeof base !== "string" ||
+      typeof quote !== "string" ||
+      typeof alias !== "string" ||
+      pairKey !== `${base}${quote}`
+    ) {
       continue;
     }
     const separator = wsname.indexOf("/");
+    if (separator <= 0 || separator !== wsname.lastIndexOf("/")) {
+      continue;
+    }
     pairs.push(
       pair(
         base,
@@ -66,10 +76,17 @@ export function parseKrakenCatalog(data: unknown): MarketCatalog {
 }
 
 export function parseHitBtcCatalog(data: unknown): MarketCatalog {
-  const rows = Object.values(record(data));
+  const rows = Object.entries(record(data));
   return catalog(
-    rows
-      .filter((row) => field(row, "type") === "spot" && field(row, "status") === "working")
-      .map((row) => pair(field(row, "base_currency"), field(row, "quote_currency"))),
+    rows.flatMap(([key, row]) => {
+      if (field(row, "type") !== "spot" || field(row, "status") !== "working") {
+        return [];
+      }
+      const base = field(row, "base_currency");
+      const quote = field(row, "quote_currency");
+      return typeof base === "string" && typeof quote === "string" && key === `${base}${quote}`
+        ? [pair(base, quote)]
+        : [];
+    }),
   );
 }
