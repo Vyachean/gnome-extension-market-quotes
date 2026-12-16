@@ -15,6 +15,8 @@ const pollLoops = [...new Set(Object.values(Providers))]
   .map((provider) => new PollLoop(provider));
 const networkMonitor = Gio.NetworkMonitor.get_default();
 let networkSignal = 0;
+let sleepSubscription = 0;
+let networkAvailable: boolean | undefined;
 
 function watchNetwork(): void {
   if (networkSignal !== 0) {
@@ -23,13 +25,14 @@ function watchNetwork(): void {
   networkSignal = GObject.signal_connect(
     networkMonitor,
     "network-changed",
-    (available: boolean) => {
+    (_monitor: Gio.NetworkMonitor, available: boolean) => {
+      // Ignore duplicate route churn. Resume invalidation is handled
+      // Independently by logind below.
+      if (networkAvailable === available) {
+        return;
+      }
+      networkAvailable = available;
       if (available) {
-        // A suspend/resume may keep the route marked available while invalidating sockets.
-        for (const loop of pollLoops) {
-          loop.setNetworkAvailable(false);
-        }
-        // Soup pools can contain sockets from before Wi-Fi or VPN reconnection.
         HTTP.refreshTransport();
       }
       for (const loop of pollLoops) {
@@ -38,8 +41,28 @@ function watchNetwork(): void {
     },
   );
   const available = networkMonitor.network_available;
+  networkAvailable = available;
   for (const loop of pollLoops) {
     loop.setNetworkAvailable(available);
+  }
+  if (sleepSubscription === 0) {
+    sleepSubscription = Gio.bus_get_sync(Gio.BusType.SYSTEM, null).signal_subscribe(
+      "org.freedesktop.login1",
+      "org.freedesktop.login1.Manager",
+      "PrepareForSleep",
+      "/org/freedesktop/login1",
+      null,
+      Gio.DBusSignalFlags.NONE,
+      (_connection, _sender, _path, _interface, _signal, parameters) => {
+        const sleeping = parameters.get_child_value(0).get_boolean();
+        if (!sleeping) {
+          HTTP.refreshTransport();
+          for (const loop of pollLoops) {
+            loop.invalidateTransport();
+          }
+        }
+      },
+    );
   }
 }
 
@@ -72,6 +95,11 @@ export function destroy(): void {
     GObject.signal_handler_disconnect(networkMonitor, networkSignal);
     networkSignal = 0;
   }
+  if (sleepSubscription !== 0) {
+    Gio.bus_get_sync(Gio.BusType.SYSTEM, null).signal_unsubscribe(sleepSubscription);
+    sleepSubscription = 0;
+  }
+  networkAvailable = undefined;
   for (const loop of pollLoops) {
     loop.destroy();
   }

@@ -25,12 +25,23 @@ export function toError(input: unknown): Error {
   if (typeof input === "object" && input !== null) {
     // Gio/GLib failures are not consistently surfaced as native Error instances.
     // Read only primitive diagnostic fields and never invoke methods on the value.
-    const messageValue: unknown = Reflect.get(input, "message");
-    const domainValue: unknown = Reflect.get(input, "domain");
-    const codeValue: unknown = Reflect.get(input, "code");
+    let messageValue: unknown;
+    let domainValue: unknown;
+    let codeValue: unknown;
+    try {
+      messageValue = Reflect.get(input, "message");
+      domainValue = Reflect.get(input, "domain");
+      codeValue = Reflect.get(input, "code");
+    } catch {
+      return new Error("Unknown error");
+    }
     const message = typeof messageValue === "string" ? messageValue : "Unknown error";
-    const domain =
-      typeof domainValue === "string" ? domainValue.slice(0, MAX_ERROR_DOMAIN_LENGTH) : undefined;
+    let domain: string | undefined;
+    if (typeof domainValue === "string") {
+      domain = domainValue.slice(0, MAX_ERROR_DOMAIN_LENGTH);
+    } else if (typeof domainValue === "number" && Number.isInteger(domainValue)) {
+      domain = `domain ${domainValue}`;
+    }
     const code =
       typeof codeValue === "number" && Number.isInteger(codeValue) ? codeValue : undefined;
     const detail = [domain, code === undefined ? undefined : `code ${code}`]

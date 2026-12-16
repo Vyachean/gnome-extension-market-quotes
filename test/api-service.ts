@@ -64,6 +64,23 @@ await describe("CircuitBreaker", async () => {
   });
 });
 
+await describe("GError normalization", async () => {
+  await it("handles numeric domains and throwing diagnostic getters", () => {
+    const converted = toError({ code: 19, domain: 42, message: "Host unreachable" });
+    assert.match(converted.message, /domain 42/u);
+    assert.match(converted.message, /code 19/u);
+    const hostile = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error("unavailable");
+        },
+      },
+    );
+    assert.equal(toError(hostile).message, "Unknown error");
+  });
+});
+
 await describe("Error Context Wrapping", async () => {
   await it("retains bounded Gio style error details", () => {
     const converted = toError({
