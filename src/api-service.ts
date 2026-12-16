@@ -16,6 +16,7 @@ const pollLoops = [...new Set(Object.values(Providers))]
 const networkMonitor = Gio.NetworkMonitor.get_default();
 let networkSignal = 0;
 let sleepSubscription = 0;
+let sleepConnection: Gio.DBusConnection | undefined;
 let networkAvailable: boolean | undefined;
 
 function watchNetwork(): void {
@@ -46,23 +47,30 @@ function watchNetwork(): void {
     loop.setNetworkAvailable(available);
   }
   if (sleepSubscription === 0) {
-    sleepSubscription = Gio.bus_get_sync(Gio.BusType.SYSTEM, null).signal_subscribe(
-      "org.freedesktop.login1",
-      "org.freedesktop.login1.Manager",
-      "PrepareForSleep",
-      "/org/freedesktop/login1",
-      null,
-      Gio.DBusSignalFlags.NONE,
-      (_connection, _sender, _path, _interface, _signal, parameters) => {
-        const sleeping = parameters.get_child_value(0).get_boolean();
-        if (!sleeping) {
-          HTTP.refreshTransport();
-          for (const loop of pollLoops) {
-            loop.invalidateTransport();
+    try {
+      const connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, null);
+      const subscription = connection.signal_subscribe(
+        "org.freedesktop.login1",
+        "org.freedesktop.login1.Manager",
+        "PrepareForSleep",
+        "/org/freedesktop/login1",
+        null,
+        Gio.DBusSignalFlags.NONE,
+        (_connection, _sender, _path, _interface, _signal, parameters) => {
+          const sleeping = parameters.get_child_value(0).get_boolean();
+          if (!sleeping) {
+            HTTP.refreshTransport();
+            for (const loop of pollLoops) {
+              loop.invalidateTransport();
+            }
           }
-        }
-      },
-    );
+        },
+      );
+      sleepConnection = connection;
+      sleepSubscription = subscription;
+    } catch {
+      // Logind is an optional resume hint; normal monitor-driven polling remains active.
+    }
   }
 }
 
@@ -96,8 +104,13 @@ export function destroy(): void {
     networkSignal = 0;
   }
   if (sleepSubscription !== 0) {
-    Gio.bus_get_sync(Gio.BusType.SYSTEM, null).signal_unsubscribe(sleepSubscription);
+    try {
+      sleepConnection?.signal_unsubscribe(sleepSubscription);
+    } catch {
+      // Cleanup of the independent poll loops must not depend on D-Bus availability.
+    }
     sleepSubscription = 0;
+    sleepConnection = undefined;
   }
   networkAvailable = undefined;
   for (const loop of pollLoops) {

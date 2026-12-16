@@ -14,7 +14,6 @@ import { collectTargets, nextUrl, notify } from "./poll-targets.js";
 import { QuoteHistory } from "./quote-history.js";
 import { retryDelay } from "./retry-policy.js";
 import * as PollConstants from "./poll-constants.js";
-
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -35,7 +34,6 @@ export class PollLoop {
   private blockedError: Error | undefined;
   private userAgent = "";
   private online = true;
-
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,
@@ -49,7 +47,6 @@ export class PollLoop {
       PollConstants.MILLISECONDS_PER_SECOND;
     this.breaker = new CircuitBreaker(now);
   }
-
   private cancelRequest(): void {
     if (this.source !== undefined) {
       timeoutRemove(this.source);
@@ -63,7 +60,6 @@ export class PollLoop {
     this.cancellable = undefined;
     active?.cancel();
   }
-
   public destroy(): void {
     this.cancelRequest();
     if (this.ageSource !== undefined) {
@@ -74,7 +70,6 @@ export class PollLoop {
     this.history.clear();
     this.attempts.clear();
   }
-
   public setSubscribers(subscribers: readonly Subscriber[], userAgent: string): void {
     this.userAgent = userAgent;
     const next = collectTargets(this.provider, subscribers);
@@ -90,6 +85,10 @@ export class PollLoop {
       this.cancelRequest();
     }
     if (next.length === 0) {
+      if (this.ageSource !== undefined) {
+        timeoutRemove(this.ageSource);
+        this.ageSource = undefined;
+      }
       return;
     }
     for (const target of next) {
@@ -105,7 +104,6 @@ export class PollLoop {
       this.schedule(cancellable);
     }
   }
-
   public setNetworkAvailable(available: boolean): void {
     if (this.online === available) {
       return;
@@ -119,23 +117,30 @@ export class PollLoop {
       this.checkAge();
     }
     this.blockedUntil = 0;
-    this.blockedError = undefined;
+    if (this.serverBlockedUntil <= this.now()) {
+      this.blockedError = undefined;
+    }
     if (this.targets.length > 0 && this.cancellable === undefined) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
       this.schedule(cancellable);
     }
   }
-
   public invalidateTransport(): void {
     this.cancelRequest();
+    if (this.targets.length > 0) {
+      this.checkAge();
+    }
+    this.blockedUntil = 0;
+    if (this.serverBlockedUntil <= this.now()) {
+      this.blockedError = undefined;
+    }
     if (this.online && this.targets.length > 0) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
       this.schedule(cancellable);
     }
   }
-
   private start(cancellable: Gio.Cancellable): void {
     this.source = undefined;
     this.run(cancellable).catch((error: unknown) => {
@@ -144,7 +149,6 @@ export class PollLoop {
       }
     });
   }
-
   private schedule(cancellable: Gio.Cancellable): void {
     if (this.cancellable !== cancellable || this.targets.length === 0 || !this.online) {
       return;
@@ -163,7 +167,6 @@ export class PollLoop {
         ? idleAdd(callback)
         : timeoutAdd(Math.min(delay, PollConstants.MAX_TIMER_DELAY_MS), callback);
   }
-
   private checkAge(): void {
     if (this.ageSource !== undefined) {
       timeoutRemove(this.ageSource);
@@ -179,17 +182,14 @@ export class PollLoop {
       });
     }
   }
-
   private reportAll(error: Error): void {
     for (const target of this.targets) {
       this.history.reportError(target, error);
     }
   }
-
   private forUrl(url: string): Target[] {
     return this.targets.filter((target) => target.url === url);
   }
-
   private startUpdates(url: string): void {
     for (const target of this.forUrl(url)) {
       for (const subscriber of target.subscribers) {
@@ -199,14 +199,12 @@ export class PollLoop {
       }
     }
   }
-
   private resetRecovery(): void {
     this.failures = 0;
     this.blockedUntil = 0;
     this.blockedError = undefined;
     this.breaker.recordSuccess();
   }
-
   private receive(url: string, data: unknown): void {
     const date = new Date();
     this.resetRecovery();
@@ -215,7 +213,6 @@ export class PollLoop {
     }
     this.checkAge();
   }
-
   private reportTransportError(url: string, error: unknown): void {
     if (isPairRequestError(error)) {
       this.resetRecovery();
@@ -250,7 +247,6 @@ export class PollLoop {
       );
     }
   }
-
   private async run(cancellable: Gio.Cancellable): Promise<void> {
     try {
       if (this.cancellable !== cancellable) {
