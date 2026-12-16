@@ -43,7 +43,7 @@ export class MarketIndicator implements Subscriber {
   private lastUpdate: Date | undefined;
   private stale = false;
   private lastError: unknown;
-  private refreshState: "queued" | "cooldown" | "loading" | "idle" = "idle";
+  private refreshState: "queued" | "cooldown" | "loading" | "offline" | "idle" = "idle";
 
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
@@ -126,7 +126,7 @@ export class MarketIndicator implements Subscriber {
     }
   }
 
-  public onRefreshQueued(state: "queued" | "cooldown" | "loading" | "idle"): void {
+  public onRefreshQueued(state: "queued" | "cooldown" | "loading" | "offline" | "idle"): void {
     this.refreshState = state;
     this.updatePopup();
   }
@@ -198,6 +198,9 @@ export class MarketIndicator implements Subscriber {
     }
     if (this.refreshState === "loading") {
       text += `\n${this.extension.gettext("Refreshing quote")}`;
+    }
+    if (this.refreshState === "offline") {
+      text += `\n${this.extension.gettext("Offline; refresh will resume when connected")}`;
     }
     if (this.lastUpdate !== undefined) {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
