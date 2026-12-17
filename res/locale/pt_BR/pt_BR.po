@@ -255,3 +255,12 @@ msgstr "Usando a última cotação conhecida; cotação desatualizada"
 
 msgid "Rate"
 msgstr "Cotação"
+
+msgid "Base changed. Load suggestions again for the selected base."
+msgstr "A moeda base mudou. Carregue novamente as sugestões para a moeda base selecionada."
+
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Sugestões de taxas condicionadas pela moeda base carregadas; elas não são pares de negociação"
+
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Exibindo sugestões de taxas antigas condicionadas pela moeda base; valores manuais continuam disponíveis"

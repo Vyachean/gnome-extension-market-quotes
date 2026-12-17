@@ -247,3 +247,12 @@ msgstr ""
 
 msgid "Rate"
 msgstr ""
+
+msgid "Base changed. Load suggestions again for the selected base."
+msgstr ""
+
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr ""
+
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr ""

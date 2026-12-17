@@ -255,3 +255,12 @@ msgstr "Se usa el último tipo conocido; la cotización está desactualizada"
 
 msgid "Rate"
 msgstr "Tipo"
+
+msgid "Base changed. Load suggestions again for the selected base."
+msgstr "La moneda base ha cambiado. Vuelve a cargar las sugerencias para la moneda base seleccionada."
+
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Se cargaron sugerencias de tipos condicionadas por la moneda base; no son pares de intercambio"
+
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; puedes seguir introduciendo valores manualmente"
