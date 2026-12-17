@@ -208,3 +208,15 @@ msgstr "Обновление котировки"
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
+
+msgid "Amount"
+msgstr "Сумма"
+
+msgid "No valid rate; conversion unavailable"
+msgstr "Нет действующего курса; пересчёт недоступен"
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Используется последний известный курс; котировка устарела"
+
+msgid "Rate"
+msgstr "Курс"

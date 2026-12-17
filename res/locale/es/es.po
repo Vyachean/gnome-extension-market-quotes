@@ -208,3 +208,15 @@ msgstr "Actualizando cotización"
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
+
+msgid "Amount"
+msgstr "Cantidad"
+
+msgid "No valid rate; conversion unavailable"
+msgstr "No hay un tipo válido; conversión no disponible"
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Se usa el último tipo conocido; la cotización está desactualizada"
+
+msgid "Rate"
+msgstr "Tipo"

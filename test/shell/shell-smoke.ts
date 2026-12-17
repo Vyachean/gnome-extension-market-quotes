@@ -103,6 +103,23 @@ function checkRefreshMenu(): void {
   });
   assert(labels.includes("Refresh"), "Native menu has no Refresh action");
   assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
+  const entries = menu.box
+    .get_children()
+    .flatMap((item) =>
+      item instanceof PopupMenu.PopupBaseMenuItem
+        ? item.get_children().filter((child) => child instanceof St.Entry)
+        : [],
+    );
+  assert(entries.length === 2, "Calculator does not expose two native entries");
+  const [base, quote] = entries;
+  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  menu.open();
+  base.text = "1.25";
+  assert(base.text === "1.25", "Base entry rejected typed text");
+  assert(menu.isOpen, "Typing in calculator closed the popup");
+  quote.text = "2.5";
+  assert(quote.text === "2.5", "Quote entry rejected typed text");
+  menu.close();
 }
 
 async function checkSettings(

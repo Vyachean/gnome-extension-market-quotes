@@ -8,28 +8,14 @@ import type { PriceData, Subscriber } from "./api-service.js";
 import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
 import { HTTPError } from "./http.js";
+import { direction, MAX_ERROR_LENGTH, symbols } from "./indicator-display.js";
 import { getProvider } from "./providers/index.js";
 import type { IndicatorOptions } from "./settings.js";
-
-const symbols = {
-  down: "▼",
-  error: "⚠",
-  refresh: "⟳",
-  unchanged: " ",
-  up: "▲",
-};
-
-const MAX_ERROR_LENGTH = 512;
-
-function direction(previous: number, current: number): string {
-  if (previous > current) {
-    return symbols.down;
-  }
-  if (previous < current) {
-    return symbols.up;
-  }
-  return symbols.unchanged;
-}
+import {
+  createCalculatorMenuItems,
+  updateCalculatorFields,
+  updateCalculatorHint,
+} from "./quick-calculator-view.js";
 
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
@@ -39,6 +25,15 @@ export class MarketIndicator implements Subscriber {
   private readonly indicatorView: St.Label;
   private readonly statusView: St.Label;
   private readonly popupStatus: PopupMenu.PopupMenuItem;
+  private readonly baseEntry: St.Entry;
+  private readonly quoteEntry: St.Entry;
+  private readonly calculatorHint: PopupMenu.PopupMenuItem;
+  private readonly baseLabel: St.Label;
+  private readonly quoteLabel: St.Label;
+  private readonly decimalSeparator: string;
+  private calculatorRate: number | undefined;
+  private editedSide: "base" | "quote" = "base";
+  private calculating = false;
   private providerLabel: string;
   private lastUpdate: Date | undefined;
   private stale = false;
@@ -79,6 +74,16 @@ export class MarketIndicator implements Subscriber {
       menu.addMenuItem(this.popupStatus);
       menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
+      const calculator = createCalculatorMenuItems(menu, extension, options, (side) => {
+        this.onCalculatorEdit(side);
+      });
+      this.baseEntry = calculator.baseEntry;
+      this.quoteEntry = calculator.quoteEntry;
+      this.calculatorHint = calculator.hint;
+      this.baseLabel = calculator.baseLabel;
+      this.quoteLabel = calculator.quoteLabel;
+      this.decimalSeparator = calculator.decimalSeparator;
+
       const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh"));
       refresh.connect("activate", () => {
         ApiService.requestRefresh(this);
@@ -105,11 +110,21 @@ export class MarketIndicator implements Subscriber {
     const previous = this.options;
     this.providerLabel = getProvider(options.api).getLabel(options);
     this.options = options;
+    this.baseEntry.accessible_name = `${options.base} ${this.extension.gettext("Amount")}`;
+    this.quoteEntry.accessible_name = `${options.quote} ${this.extension.gettext("Amount")}`;
+    this.baseLabel.text = options.base;
+    this.quoteLabel.text = options.quote;
     if (
       previous.api !== options.api ||
       previous.base !== options.base ||
       previous.quote !== options.quote
     ) {
+      this.calculatorRate = undefined;
+      this.calculating = true;
+      this.baseEntry.text = "";
+      this.quoteEntry.text = "";
+      this.calculating = false;
+      this.editedSide = "base";
       this.clearValue();
     } else if (this.lastUpdate === undefined) {
       this.indicatorView.text = format(undefined, options);
@@ -135,6 +150,7 @@ export class MarketIndicator implements Subscriber {
     this.stale = true;
     this.displayStatus(symbols.error);
     this.updatePopup();
+    this.updateCalculatorHint();
   }
 
   public onUpdateError(error: unknown): void {
@@ -145,6 +161,7 @@ export class MarketIndicator implements Subscriber {
     }
     this.displayStatus(symbols.error);
     this.updatePopup();
+    this.updateCalculatorHint();
   }
 
   public onUpdatePriceData(priceData: PriceData[]): void {
@@ -163,10 +180,19 @@ export class MarketIndicator implements Subscriber {
     }
 
     this.indicatorView.text = format(current.value, this.options);
-    this.lastUpdate = current.date;
-    this.stale = false;
-    this.lastError = undefined;
+    if (Number.isFinite(current.value) && current.value > 0) {
+      this.calculatorRate = current.value;
+      this.lastUpdate = current.date;
+      this.stale = false;
+      this.lastError = undefined;
+    } else {
+      // Keep the last usable conversion rate, but surface this incoming quote
+      // Mark it unavailable/outdated instead of replacing the good value.
+      this.stale = true;
+      this.lastError = new TypeError("Received an invalid quote rate");
+    }
     this.updatePopup();
+    this.recalculateDerived();
   }
 
   public destroy(): void {
@@ -179,7 +205,51 @@ export class MarketIndicator implements Subscriber {
     this.lastError = undefined;
     this.displayStatus(symbols.refresh);
     this.indicatorView.text = format(undefined, this.options);
+    this.calculatorRate = undefined;
+    this.updateCalculatorHint();
     this.updatePopup();
+  }
+
+  private onCalculatorEdit(side: "base" | "quote"): void {
+    if (this.calculating) {
+      return;
+    }
+    this.editedSide = side;
+    this.calculating = true;
+    updateCalculatorFields(
+      this.baseEntry,
+      this.quoteEntry,
+      side,
+      this.calculatorRate,
+      this.decimalSeparator,
+    );
+    this.calculating = false;
+    this.updateCalculatorHint();
+  }
+
+  private recalculateDerived(): void {
+    this.calculating = true;
+    updateCalculatorFields(
+      this.baseEntry,
+      this.quoteEntry,
+      this.editedSide,
+      this.calculatorRate,
+      this.decimalSeparator,
+    );
+    this.calculating = false;
+    this.updateCalculatorHint();
+  }
+
+  private updateCalculatorHint(): void {
+    updateCalculatorHint(
+      this.calculatorHint,
+      this.extension,
+      this.options,
+      this.calculatorRate,
+      this.stale,
+      this.lastError !== undefined,
+      this.decimalSeparator,
+    );
   }
 
   private displayStatus(text: string): void {

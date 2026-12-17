@@ -1,0 +1,109 @@
+import St from "gi://St";
+import Clutter from "gi://Clutter";
+import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
+import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
+
+import {
+  calculate,
+  formatAmount,
+  MAX_AMOUNT_LENGTH,
+  parseAmount,
+  type CalculatorSide,
+} from "./quick-calculator.js";
+import type { IndicatorOptions } from "./settings.js";
+
+const DECIMAL_SAMPLE = 1.1;
+
+export function createCalculatorMenuItems(
+  menu: PopupMenu.PopupMenu,
+  extension: Extension,
+  options: IndicatorOptions,
+  onEdit: (side: CalculatorSide) => void,
+): {
+  baseEntry: St.Entry;
+  quoteEntry: St.Entry;
+  hint: PopupMenu.PopupMenuItem;
+  decimalSeparator: string;
+  baseLabel: St.Label;
+  quoteLabel: St.Label;
+} {
+  const decimalSeparator =
+    new Intl.NumberFormat().formatToParts(DECIMAL_SAMPLE).find((part) => part.type === "decimal")
+      ?.value ?? ".";
+  const baseRow = new PopupMenu.PopupBaseMenuItem({ activate: false, can_focus: false });
+  const quoteRow = new PopupMenu.PopupBaseMenuItem({ activate: false, can_focus: false });
+  baseRow.set_style("spacing: 8px; padding: 2px 8px;");
+  quoteRow.set_style("spacing: 8px; padding: 2px 8px;");
+  const baseLabel = new St.Label({ text: options.base, y_align: Clutter.ActorAlign.CENTER });
+  const quoteLabel = new St.Label({ text: options.quote, y_align: Clutter.ActorAlign.CENTER });
+  baseLabel.set_style("min-width: 5em;");
+  quoteLabel.set_style("min-width: 5em;");
+  const baseEntry = new St.Entry({
+    can_focus: true,
+    hint_text: extension.gettext("Amount"),
+    style_class: "market-quotes-calculator-entry",
+    x_expand: true,
+  });
+  const quoteEntry = new St.Entry({
+    can_focus: true,
+    hint_text: extension.gettext("Amount"),
+    style_class: "market-quotes-calculator-entry",
+    x_expand: true,
+  });
+  baseEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
+  quoteEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
+  baseEntry.accessible_name = `${options.base} ${extension.gettext("Amount")}`;
+  quoteEntry.accessible_name = `${options.quote} ${extension.gettext("Amount")}`;
+  baseRow.add_child(baseLabel);
+  baseRow.add_child(baseEntry);
+  quoteRow.add_child(quoteLabel);
+  quoteRow.add_child(quoteEntry);
+  menu.addMenuItem(baseRow);
+  menu.addMenuItem(quoteRow);
+  const hint = new PopupMenu.PopupMenuItem("", { activate: false, can_focus: false, hover: false });
+  hint.label.set_style("max-width: 18em;");
+  hint.label.clutter_text.set_line_wrap(true);
+  menu.addMenuItem(hint);
+  baseEntry.clutter_text.connect("text-changed", () => {
+    onEdit("base");
+  });
+  quoteEntry.clutter_text.connect("text-changed", () => {
+    onEdit("quote");
+  });
+  return { baseEntry, baseLabel, decimalSeparator, hint, quoteEntry, quoteLabel };
+}
+
+export function updateCalculatorFields(
+  baseEntry: St.Entry,
+  quoteEntry: St.Entry,
+  side: CalculatorSide,
+  rate: number | undefined,
+  decimalSeparator: string,
+): void {
+  const source = side === "base" ? baseEntry.text : quoteEntry.text;
+  const target = side === "base" ? quoteEntry : baseEntry;
+  target.text = formatAmount(
+    calculate(parseAmount(source, decimalSeparator), side, rate),
+    decimalSeparator,
+  );
+}
+
+export function updateCalculatorHint(
+  hint: PopupMenu.PopupMenuItem,
+  extension: Extension,
+  options: IndicatorOptions,
+  rate: number | undefined,
+  stale: boolean,
+  hasError: boolean,
+  decimalSeparator: string,
+): void {
+  let text: string;
+  if (rate === undefined) {
+    text = extension.gettext("No valid rate; conversion unavailable");
+  } else if (stale || hasError) {
+    text = extension.gettext("Using the last known rate; quote is outdated");
+  } else {
+    text = `${extension.gettext("Rate")}: 1 ${options.base} = ${formatAmount(rate, decimalSeparator)} ${options.quote}`;
+  }
+  hint.label.clutter_text.set_text(text);
+}

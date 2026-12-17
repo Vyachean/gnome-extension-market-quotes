@@ -208,3 +208,15 @@ msgstr "Kurs wird aktualisiert"
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Offline; die Aktualisierung wird bei bestehender Verbindung fortgesetzt"
+
+msgid "Amount"
+msgstr "Betrag"
+
+msgid "No valid rate; conversion unavailable"
+msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
+
+msgid "Rate"
+msgstr "Kurs"
