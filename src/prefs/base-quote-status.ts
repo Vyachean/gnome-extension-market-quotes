@@ -6,7 +6,9 @@ export function baseQuoteStatus(
   translate: Translate,
 ): string {
   if (!baseMatches) {
-    return translate("Base changed. Load suggestions again for the selected base.");
+    return translate(
+      "Base changed. Load suggestions again for the selected base, or enter currencies manually.",
+    );
   }
   if (stale) {
     return translate(
