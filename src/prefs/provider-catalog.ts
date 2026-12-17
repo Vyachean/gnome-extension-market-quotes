@@ -105,7 +105,7 @@ export async function loadProviderCatalog(
   request.subscribers += 1;
   let cancelId = 0;
   const cancelled = new Promise<never>((_resolve, reject) => {
-    cancelId = cancellable.connect("cancelled", () => {
+    cancelId = cancellable.connect(() => {
       reject(new Error("Catalog request cancelled"));
     });
   });
