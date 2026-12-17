@@ -183,6 +183,14 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             gh auth setup-git
+            master_sha="$(git rev-parse origin/master)"
+            stable_tags="$(git tag --list 'v[0-9]*')"
+            python3 - "$ACTION" "$SHA" "$master_sha" "$TAG" "$stable_tags" <<'PY'
+          import sys
+          from scripts.tools.release_automation import verify_tag_mutation
+          action, sha, master_sha, tag, tags = sys.argv[1:]
+          verify_tag_mutation(action=action, sha=sha, master_sha=master_sha, stable_tags=tags.splitlines(), tag=tag)
+          PY
             git push origin "$SHA:refs/tags/$TAG"
           fi
       - name: Create or resume draft and upload verified assets

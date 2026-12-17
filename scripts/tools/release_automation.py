@@ -24,6 +24,28 @@ def validate_sha(sha: str) -> str:
     return sha
 
 
+def verify_tag_mutation(*, action: str, sha: str, master_sha: str,
+                        stable_tags: list[str], tag: str) -> None:
+    """Recheck source freshness and stable-tag ordering at the tag mutation gate."""
+    validate_sha(sha)
+    validate_sha(master_sha)
+    if action not in {"prepare", "retry"}:
+        raise ValueError("Invalid release action")
+    if action != "retry" and master_sha != sha:
+        raise ValueError("Master advanced during CI; refusing release action")
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise ValueError("Invalid stable release tag")
+    candidate = version_tuple(tag[1:])
+    prior = []
+    for existing in stable_tags:
+        if existing == tag:
+            continue
+        if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", existing):
+            prior.append(version_tuple(existing[1:]))
+    if prior and candidate <= max(prior):
+        raise ValueError("Release version must exceed every existing stable tag")
+
+
 def next_version(current: str, bump: str) -> str:
     major, minor, patch = version_tuple(current)
     if bump not in {"patch", "minor", "major"}:

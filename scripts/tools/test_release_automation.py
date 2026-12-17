@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import next_version, release_action, update_versions, validate_sha, version_tuple
+from release_automation import next_version, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -89,6 +89,26 @@ raise SystemExit('unexpected gh command')
         for sha in ("a" * 39, "a" * 41, "A" * 40, "z" * 40, ""):
             with self.assertRaises(ValueError):
                 validate_sha(sha)
+
+    def test_immediate_tag_mutation_gate_restores_prepare_equality_and_retry_monotonicity(self):
+        sha = "a" * 40
+        advanced_master = "b" * 40
+        with self.assertRaisesRegex(ValueError, "Master advanced"):
+            verify_tag_mutation(action="prepare", sha=sha, master_sha=advanced_master,
+                                stable_tags=["v1.2.3"], tag="v1.2.4")
+        # Historical retry is allowed after master advances, provided the stable tag
+        # ordering is still valid at the last gate before the push.
+        verify_tag_mutation(action="retry", sha=sha, master_sha=advanced_master,
+                            stable_tags=["v1.2.3"], tag="v1.2.4")
+        with self.assertRaisesRegex(ValueError, "exceed every existing stable tag"):
+            verify_tag_mutation(action="retry", sha=sha, master_sha=advanced_master,
+                                stable_tags=["v1.2.3", "v1.2.5"], tag="v1.2.4")
+
+    def test_tag_workflow_runs_mutation_gate_directly_before_push(self):
+        workflow = Path(".github/workflows/release.yml").read_text()
+        block = workflow.split("- name: Create or verify immutable tag", 1)[1].split("- name: Create or resume draft", 1)[0]
+        self.assertIn("verify_tag_mutation", block)
+        self.assertLess(block.index("verify_tag_mutation"), block.index('git push origin "$SHA:refs/tags/$TAG"'))
 
     def test_updates_only_version_fields_and_rejects_stale(self):
         with tempfile.TemporaryDirectory() as directory:
