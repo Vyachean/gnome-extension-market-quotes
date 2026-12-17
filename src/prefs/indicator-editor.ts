@@ -32,7 +32,7 @@ function button(label: string, callback: () => void): Gtk.Button {
 
 function entry(title: string, value: string, changed: (text: string) => void): Adw.EntryRow {
   const row = new Adw.EntryRow({ text: value, title, use_markup: false });
-  row.connect("changed", () => {
+  row.connect("notify::text", () => {
     changed(row.text);
   });
   return row;
