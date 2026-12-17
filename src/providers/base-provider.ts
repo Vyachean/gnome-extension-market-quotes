@@ -22,6 +22,47 @@ export function formatSymbol(base: string, quote: string): string {
   return `${base}${quote}`.toUpperCase();
 }
 
+/** Reject source timestamps too old or implausibly far ahead of local time. */
+const MILLISECONDS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MAX_SOURCE_AGE_MINUTES = 5;
+const TIMESTAMP_SECONDS_CUTOFF = 100_000_000_000;
+const SOURCE_TIMESTAMP_MAX_AGE_MS =
+  MAX_SOURCE_AGE_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const SOURCE_TIMESTAMP_FUTURE_SKEW_MS = SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const MAX_TIMESTAMP_TEXT_LENGTH = 64;
+
+export function assertRecentSourceTimestamp(
+  value: unknown,
+  now = Date.now(),
+  maxAgeMs = SOURCE_TIMESTAMP_MAX_AGE_MS,
+): void {
+  let timestamp: number;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    timestamp = value < TIMESTAMP_SECONDS_CUTOFF ? value * MILLISECONDS_PER_SECOND : value;
+  } else if (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_TIMESTAMP_TEXT_LENGTH
+  ) {
+    const numeric = Number(value);
+    if (Number.isFinite(numeric)) {
+      timestamp = numeric < TIMESTAMP_SECONDS_CUTOFF ? numeric * MILLISECONDS_PER_SECOND : numeric;
+    } else {
+      timestamp = Date.parse(value);
+    }
+  } else {
+    throw new Error("missing or invalid source timestamp");
+  }
+  if (
+    !Number.isFinite(timestamp) ||
+    timestamp < now - maxAgeMs ||
+    timestamp > now + SOURCE_TIMESTAMP_FUTURE_SKEW_MS
+  ) {
+    throw new Error("stale or future source timestamp");
+  }
+}
+
 export interface Ticker {
   base: string;
   quote: string;

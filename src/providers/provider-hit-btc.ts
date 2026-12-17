@@ -13,7 +13,10 @@ export const provider = BaseProvider.defineProvider({
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
-  getLast: (data: unknown): unknown => BaseProvider.field(data, "last"),
+  getLast: (data: unknown): unknown => {
+    BaseProvider.assertRecentSourceTimestamp(BaseProvider.field(data, "timestamp"));
+    return BaseProvider.field(data, "last");
+  },
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string =>
     `https://api.hitbtc.com/api/3/public/ticker/${BaseProvider.formatSymbol(base, quote)}`,

@@ -19,6 +19,7 @@ export const provider = BaseProvider.defineProvider({
     if (row === undefined) {
       throw new Error(`no data for pair ${pair}`);
     }
+    BaseProvider.assertRecentSourceTimestamp(BaseProvider.field(row, "ts"));
     return BaseProvider.field(row, "close");
   },
 

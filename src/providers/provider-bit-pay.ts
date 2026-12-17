@@ -16,7 +16,7 @@ export const provider = BaseProvider.defineProvider({
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const result = BaseProvider.list(data).find(
-      (row) => BaseProvider.field(row, "code") === ticker.quote,
+      (row) => BaseProvider.field(row, "code") === ticker.quote.toUpperCase(),
     );
     if (result === undefined) {
       BaseProvider.throwNoData("quote", ticker.quote);
@@ -24,7 +24,8 @@ export const provider = BaseProvider.defineProvider({
     return BaseProvider.field(result, "rate");
   },
 
-  getUrl: ({ base }: BaseProvider.Ticker): string => `https://bitpay.com/api/rates/${base}`,
+  getUrl: ({ base }: BaseProvider.Ticker): string =>
+    `https://bitpay.com/api/rates/${encodeURIComponent(validateSymbol(base).toUpperCase())}`,
 
   interval: 60,
 

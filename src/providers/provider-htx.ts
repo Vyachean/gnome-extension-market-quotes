@@ -20,6 +20,7 @@ export const provider = BaseProvider.defineProvider({
     if (BaseProvider.field(data, "ch") !== `market.${pair}.detail.merged`) {
       throw new Error("unexpected ticker channel");
     }
+    BaseProvider.assertRecentSourceTimestamp(BaseProvider.field(data, "ts"));
     return BaseProvider.field(BaseProvider.field(data, "tick"), "close");
   },
 

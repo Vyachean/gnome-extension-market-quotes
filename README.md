@@ -54,7 +54,7 @@ This copies saved indicator data without modifying the original path. Unsupporte
 
 ## Compatibility and providers
 
-GNOME Shell 51. The following 18 public adapters passed live API probes: Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing.
+GNOME Shell 51. The 18 configured public adapters are Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region; registry presence does not mean a current live probe succeeded. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing. See the [provider price contract audit](docs/provider-price-contracts.md) for price meaning, source-time handling and live probe limitations.
 
 Preference suggestions are available from 15 configured providers. Kraken, HitBTC, Bitso, BTC Markets, Poloniex, Bitstamp, Buda, CEX.IO, Gate, KuCoin, HTX, and MEXC return explicit market pairs; BitPay and Coinbase return base-conditioned conversion rates; CoinGecko returns fresh ticker targets for the selected coin ID from page one. Suggestions are partial hints, not complete or authoritative lists. CEX.IO's `currency_limits` response establishes pair hints but does not establish current trading status; the preferences UI marks this weaker evidence explicitly. CoinGecko's ticker targets are actual reported exchange/DEX targets but may omit results beyond page one. Catalog caching holds at most eight entries total, with provider-only entries for pair catalogs and normalized base-qualified entries for base-conditioned results. The shared transport response limit is 2 MiB. Binance Spot's public `exchangeInfo` endpoint has documented compact parameters, but a bounded live request using `permissions=SPOT`, `showPermissionSets=false`, and `symbolStatus=TRADING` exceeded that limit, so Binance discovery stays disabled. HTX and MEXC currently fit the shared cap; if their responses grow beyond it, manual entry remains available. Provider response sizes and availability can change.
 
@@ -137,7 +137,13 @@ Use Node.js 24+, GJS, gettext, GLib schema tools and Python 3. Run `npm ci --ign
 
 On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log output from this (and other) extensions.
 
-## Contributors
+## Original project contributors
+
+These are historical contributions to the original project. They do not imply
+that the named provider integrations are currently supported. Huobi was renamed
+to HTX; the legacy `huobi` settings key remains supported. See the [provider
+price contract audit](docs/provider-price-contracts.md) for current adapter
+semantics and limitations.
 
 - https://github.com/filidorwiese - Altcoin support, CoinMarketCap and Poloniex support
 - https://github.com/fearenales - Popup settings implementation, BTCChina support
