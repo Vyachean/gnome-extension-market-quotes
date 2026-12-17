@@ -267,3 +267,9 @@ msgstr "Auf die Basiswährung abgestimmte Kursvorschläge geladen; es handelt si
 
 msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
 msgstr "Veraltete, auf die Basiswährung abgestimmte Kursvorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
+
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Vorschläge für Börsenkursziele geladen; manuelle Werte bleiben verfügbar"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Veraltete Vorschläge für Börsenkursziele werden angezeigt; manuelle Werte bleiben verfügbar"

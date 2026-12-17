@@ -259,3 +259,9 @@ msgstr ""
 
 msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
 msgstr ""
+
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr ""
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr ""

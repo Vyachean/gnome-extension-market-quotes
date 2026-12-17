@@ -1,9 +1,12 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseMexcCatalog } from "./catalog-additional.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://mexcdevelop.github.io/apidocs/spot_v3_en"]],
 
   apiName: "MEXC",
+
+  getCatalog: (): string => "https://api.mexc.com/api/v3/exchangeInfo",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
@@ -20,4 +23,6 @@ export const provider = BaseProvider.defineProvider({
     `https://api.mexc.com/api/v3/ticker/price?symbol=${BaseProvider.formatSymbol(base, quote)}`,
 
   interval: 10,
+
+  parseCatalog: parseMexcCatalog,
 });

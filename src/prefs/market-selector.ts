@@ -141,7 +141,7 @@ function connectSelectorEvents(
 
 function syncBaseQuoteChoices(
   options: IndicatorOptions,
-  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" | "base-targets" }>,
   dropdown: Gtk.DropDown,
   placeholder: string,
   status: Adw.ActionRow,
@@ -154,12 +154,12 @@ function syncBaseQuoteChoices(
     dropdown.set_model(Gtk.StringList.new(values));
   }
   dropdown.selected = matches ? selectionIndex(catalog.quotes, options.quote) : 0;
-  status.subtitle = baseQuoteStatus(matches, stale, translate);
+  status.subtitle = baseQuoteStatus(matches, stale, catalog.kind, translate);
 }
 
 function showBaseQuoteChoices(
   editor: Adw.ExpanderRow,
-  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" | "base-targets" }>,
   stale: boolean,
   options: IndicatorOptions,
   quoteEntry: Adw.EntryRow,
@@ -282,7 +282,7 @@ export function showMarketChoices(
   status: Adw.ActionRow,
   translate: Translate,
 ): void {
-  if (catalog.kind === "base-quotes") {
+  if (catalog.kind === "base-quotes" || catalog.kind === "base-targets") {
     showBaseQuoteChoices(editor, catalog, stale, options, quoteEntry, changed, status, translate);
     return;
   }

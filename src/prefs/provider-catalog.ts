@@ -71,7 +71,7 @@ function createSharedRequest(
     const validated = provider.loadCatalog?.(raw, base);
     if (
       validated === undefined ||
-      (validated.kind === "base-quotes"
+      (validated.kind === "base-quotes" || validated.kind === "base-targets"
         ? validated.quotes.length > MAX_QUOTE_SUGGESTIONS
         : validated.pairs.length > MAX_CATALOG_PAIRS)
     ) {

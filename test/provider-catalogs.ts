@@ -6,6 +6,7 @@ import {
   parseBitsoCatalog,
   parseBtcMarketsCatalog,
   parsePoloniexCatalog,
+  parseCoinGeckoTargets,
 } from "../src/providers/catalog.js";
 import {
   parseBitstampCatalog,
@@ -13,6 +14,8 @@ import {
   parseCexioCatalog,
   parseGateCatalog,
   parseKucoinCatalog,
+  parseHTXCatalog,
+  parseMexcCatalog,
 } from "../src/providers/catalog-additional.js";
 import { getProvider } from "../src/providers/index.js";
 
@@ -202,6 +205,8 @@ await it("wires documented pair catalogs to the active provider keys", () => {
     ["btcmarkets", "https://api.btcmarkets.net/v3/markets", parseBtcMarketsCatalog],
     ["gate", "https://api.gateio.ws/api/v4/spot/currency_pairs", parseGateCatalog],
     ["kucoin", "https://api.kucoin.com/api/v2/symbols", parseKucoinCatalog],
+    ["htx", "https://api.huobi.pro/v1/common/symbols", parseHTXCatalog],
+    ["mexc", "https://api.mexc.com/api/v3/exchangeInfo", parseMexcCatalog],
     ["poloniex", "https://api.poloniex.com/markets", parsePoloniexCatalog],
   ] as const;
   for (const [key, url, parser] of providers) {
@@ -247,7 +252,19 @@ await it("parses Coinbase rate keys only for the requested response base", () =>
   assert.equal(provider.loadCatalog, parseCoinbaseRates);
 });
 
-await it("keeps broad Binance exchangeInfo discovery disabled", () => {
-  assert.equal(getProvider("binance").catalogUrl, undefined);
-  assert.equal(getProvider("binance").loadCatalog, undefined);
+await it("wires CoinGecko page-one ticker targets to the selected coin ID", () => {
+  const provider = getProvider("coingecko");
+  assert.equal(
+    provider.catalogUrl?.("Bitcoin"),
+    "https://api.coingecko.com/api/v3/coins/bitcoin/tickers?page=1",
+  );
+  assert.equal(provider.loadCatalog, parseCoinGeckoTargets);
+  assert.equal(provider.catalogBaseConditioned, true);
+});
+
+await it("keeps unverified discovery manual-only", () => {
+  for (const key of ["binance", "bitfinex", "paymium"] as const) {
+    assert.equal(getProvider(key).catalogUrl, undefined);
+    assert.equal(getProvider(key).loadCatalog, undefined);
+  }
 });

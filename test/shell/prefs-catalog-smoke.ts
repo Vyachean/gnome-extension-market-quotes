@@ -20,6 +20,19 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve };
 }
 
+function findFirstDropdown(widget: Gtk.Widget): Gtk.DropDown | null {
+  if (widget instanceof Gtk.DropDown) {
+    return widget;
+  }
+  for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
+    const found = findFirstDropdown(child);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
 async function checkCacheKeyCapabilities(catalogResponse: unknown): Promise<void> {
   const pairAcrossBases = deferred<unknown>();
   let pairFetches = 0;
@@ -211,4 +224,44 @@ export function checkBaseConditionedGtkChoices(): void {
   quoteEntry.text = "USD";
   syncMarketChoices(options);
   assert(dropdown.model === stableModel, "Unchanged rate suggestions recreated the GTK model");
+}
+
+export function checkCoinGeckoTargetGtkChoices(): void {
+  const editor = new Adw.ExpanderRow();
+  const baseEntry = new Adw.EntryRow({ text: "bitcoin" });
+  const quoteEntry = new Adw.EntryRow({ text: "EUR" });
+  const status = new Adw.ActionRow();
+  let changed = false;
+  const options = parseIndicator(
+    JSON.stringify({ api: "coingecko", base: "bitcoin", quote: "EUR" }),
+  );
+  showMarketChoices(
+    editor,
+    { base: "BITCOIN", kind: "base-targets", quotes: ["USD", "USDT"] },
+    true,
+    options,
+    baseEntry,
+    quoteEntry,
+    () => {
+      changed = true;
+    },
+    status,
+    (value) => value,
+  );
+  const dropdown = findFirstDropdown(editor);
+  assert(dropdown !== null, "CoinGecko target selector missing");
+  assert(
+    typeof status.subtitle === "string" && status.subtitle.includes("stale exchange ticker target"),
+    "CoinGecko target suggestions were not identified as stale exchange tickers",
+  );
+  assert(quoteEntry.text === "EUR", "Incompatible manual target was overwritten");
+  dropdown.selected = 2;
+  const quoteText = (): string => quoteEntry.text;
+  assert(options.quote === "USDT" && quoteText() === "USDT", "CoinGecko target was not applied");
+  assert(changed, "CoinGecko target selection did not mark the editor changed");
+  options.base = "ethereum";
+  baseEntry.text = "ethereum";
+  syncMarketChoices(options);
+  assert(dropdown.selected === 0, "CoinGecko suggestions remained selected after coin ID changed");
+  assert(quoteText() === "USDT", "Coin ID change overwrote the manual target");
 }
