@@ -3,6 +3,7 @@ import { HTTPError, isErrTooManyRequests } from "./http-error.js";
 const FAILURE_THRESHOLD = 5;
 const RECOVERY_TIMEOUT_MS = 60_000;
 const MAX_DIAGNOSTIC_LENGTH = 200;
+const MAX_ERROR_DOMAIN_LENGTH = 80;
 
 export const ERROR_MESSAGES = {
   INVALID_RESPONSE: "Exchange returned invalid data. This may be temporary.",
@@ -15,9 +16,40 @@ export const ERROR_MESSAGES = {
 export type ContextualError = Error & { originalError: Error };
 
 export function toError(input: unknown): Error {
-  return input instanceof Error
-    ? input
-    : new Error(typeof input === "string" ? input : "Unknown error");
+  if (input instanceof Error) {
+    return input;
+  }
+  if (typeof input === "string") {
+    return new Error(input.slice(0, MAX_DIAGNOSTIC_LENGTH));
+  }
+  if (typeof input === "object" && input !== null) {
+    // Gio/GLib failures are not consistently surfaced as native Error instances.
+    // Read only primitive diagnostic fields and never invoke methods on the value.
+    let messageValue: unknown;
+    let domainValue: unknown;
+    let codeValue: unknown;
+    try {
+      messageValue = Reflect.get(input, "message");
+      domainValue = Reflect.get(input, "domain");
+      codeValue = Reflect.get(input, "code");
+    } catch {
+      return new Error("Unknown error");
+    }
+    const message = typeof messageValue === "string" ? messageValue : "Unknown error";
+    let domain: string | undefined;
+    if (typeof domainValue === "string") {
+      domain = domainValue.slice(0, MAX_ERROR_DOMAIN_LENGTH);
+    } else if (typeof domainValue === "number" && Number.isInteger(domainValue)) {
+      domain = `domain ${domainValue}`;
+    }
+    const code =
+      typeof codeValue === "number" && Number.isInteger(codeValue) ? codeValue : undefined;
+    const detail = [domain, code === undefined ? undefined : `code ${code}`]
+      .filter((part): part is string => part !== undefined)
+      .join(", ");
+    return new Error(`${message.slice(0, MAX_DIAGNOSTIC_LENGTH)}${detail ? ` (${detail})` : ""}`);
+  }
+  return new Error("Unknown error");
 }
 
 export function createContextualError(
