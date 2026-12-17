@@ -131,10 +131,12 @@ export function checkBaseConditionedGtkChoices(): void {
     status,
     (value) => value,
   );
-  const row = editor.get_first_child();
-  assert(row instanceof Adw.ActionRow, "Base-conditioned quote row missing");
+  let row: Adw.ActionRow | undefined;
   let dropdown: Gtk.DropDown | undefined;
   function findDropdown(widget: Gtk.Widget): void {
+    if (widget instanceof Adw.ActionRow && widget.title === "Suggested quote") {
+      row = widget;
+    }
     if (widget instanceof Gtk.DropDown) {
       dropdown = widget;
     }
@@ -142,7 +144,8 @@ export function checkBaseConditionedGtkChoices(): void {
       findDropdown(child);
     }
   }
-  findDropdown(row);
+  findDropdown(editor);
+  assert(row !== undefined, "Base-conditioned quote row missing");
   assert(dropdown !== undefined, "Base-conditioned quote selector missing");
   assert(
     typeof status.subtitle === "string" && status.subtitle.includes("stale"),
