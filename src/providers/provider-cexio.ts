@@ -1,4 +1,5 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseCexioCatalog } from "./catalog-additional.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -7,6 +8,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "CEX.IO",
+
+  getCatalog: (): string => "https://cex.io/api/currency_limits",
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     const error = BaseProvider.field(data, "error");
@@ -24,4 +27,6 @@ export const provider = BaseProvider.defineProvider({
     `https://cex.io/api/ticker/${base.toUpperCase()}/${quote.toUpperCase()}`,
 
   interval: 10,
+
+  parseCatalog: parseCexioCatalog,
 });

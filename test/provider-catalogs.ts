@@ -7,6 +7,13 @@ import {
   parseBtcMarketsCatalog,
   parsePoloniexCatalog,
 } from "../src/providers/catalog.js";
+import {
+  parseBitstampCatalog,
+  parseBudaCatalog,
+  parseCexioCatalog,
+  parseGateCatalog,
+  parseKucoinCatalog,
+} from "../src/providers/catalog-additional.js";
 import { getProvider } from "../src/providers/index.js";
 
 await it("parses Bitso book identifiers as explicit pairs", () => {
@@ -49,6 +56,113 @@ await it("keeps only online BTC Markets pairs and checks native identifiers", ()
   );
 });
 
+await it("parses enabled Bitstamp spot pairs with native ticker symbols", () => {
+  assert.deepEqual(
+    parseBitstampCatalog([
+      {
+        base_currency: "BTC",
+        counter_currency: "USD",
+        market_symbol: "btcusd",
+        market_type: "SPOT",
+        matching: "Enabled",
+        trading: "Enabled",
+      },
+      {
+        base_currency: "ETH",
+        counter_currency: "USD",
+        market_symbol: "ethusd",
+        market_type: "SPOT",
+        matching: "Disabled",
+        trading: "Enabled",
+      },
+    ]).pairs,
+    [{ base: "BTC", quote: "USD" }],
+  );
+  assert.throws(() =>
+    parseBitstampCatalog([
+      {
+        base_currency: "BTC",
+        counter_currency: "USD",
+        market_symbol: "ethusd",
+        market_type: "SPOT",
+        matching: "Enabled",
+        trading: "Enabled",
+      },
+    ]),
+  );
+});
+
+await it("parses enabled Buda markets with ticker-compatible IDs", () => {
+  assert.deepEqual(
+    parseBudaCatalog({
+      markets: [
+        { base_currency: "BTC", disabled: false, id: "BTC-CLP", quote_currency: "CLP" },
+        { base_currency: "ETH", disabled: true, id: "ETH-BTC", quote_currency: "BTC" },
+      ],
+    }).pairs,
+    [{ base: "BTC", quote: "CLP" }],
+  );
+  assert.throws(() =>
+    parseBudaCatalog({
+      markets: [{ base_currency: "BTC", disabled: false, id: "ETH-CLP", quote_currency: "CLP" }],
+    }),
+  );
+});
+
+await it("parses CEX.IO currency limit pair identifiers", () => {
+  assert.deepEqual(
+    parseCexioCatalog({
+      data: {
+        pairs: [
+          { symbol1: "BTC", symbol2: "USD" },
+          { symbol1: "ETH", symbol2: "BTC" },
+        ],
+      },
+      e: "currency_limits",
+      ok: "ok",
+    }).pairs,
+    [
+      { base: "BTC", quote: "USD" },
+      { base: "ETH", quote: "BTC" },
+    ],
+  );
+  assert.throws(() => parseCexioCatalog({ data: { pairs: [] }, e: "currency_limits", ok: "no" }));
+});
+
+await it("filters Gate spot pairs by trade status and validates IDs", () => {
+  assert.deepEqual(
+    parseGateCatalog([
+      { base: "BTC", id: "BTC_USDT", quote: "USDT", trade_status: "tradable" },
+      { base: "ETH", id: "ETH_USDT", quote: "USDT", trade_status: "untradable" },
+    ]).pairs,
+    [{ base: "BTC", quote: "USDT" }],
+  );
+  assert.throws(() =>
+    parseGateCatalog([{ base: "BTC", id: "ETH_USDT", quote: "USDT", trade_status: "buyable" }]),
+  );
+});
+
+await it("filters KuCoin symbols by enabled trading and validates ticker symbols", () => {
+  assert.deepEqual(
+    parseKucoinCatalog({
+      code: "200000",
+      data: [
+        { baseCurrency: "BTC", enableTrading: true, quoteCurrency: "USDT", symbol: "BTC-USDT" },
+        { baseCurrency: "ETH", enableTrading: false, quoteCurrency: "USDT", symbol: "ETH-USDT" },
+      ],
+    }).pairs,
+    [{ base: "BTC", quote: "USDT" }],
+  );
+  assert.throws(() =>
+    parseKucoinCatalog({
+      code: "200000",
+      data: [
+        { baseCurrency: "BTC", enableTrading: true, quoteCurrency: "USDT", symbol: "ETH-USDT" },
+      ],
+    }),
+  );
+});
+
 await it("keeps only normal Poloniex pairs and checks native identifiers", () => {
   assert.deepEqual(
     parsePoloniexCatalog([
@@ -81,8 +195,13 @@ await it("keeps only normal Poloniex pairs and checks native identifiers", () =>
 
 await it("wires documented pair catalogs to the active provider keys", () => {
   const providers = [
+    ["bitstamp", "https://www.bitstamp.net/api/v2/markets/", parseBitstampCatalog],
+    ["buda", "https://www.buda.com/api/v2/markets", parseBudaCatalog],
+    ["cexio", "https://cex.io/api/currency_limits", parseCexioCatalog],
     ["bitso", "https://api.bitso.com/v3/available_books", parseBitsoCatalog],
     ["btcmarkets", "https://api.btcmarkets.net/v3/markets", parseBtcMarketsCatalog],
+    ["gate", "https://api.gateio.ws/api/v4/spot/currency_pairs", parseGateCatalog],
+    ["kucoin", "https://api.kucoin.com/api/v2/symbols", parseKucoinCatalog],
     ["poloniex", "https://api.poloniex.com/markets", parsePoloniexCatalog],
   ] as const;
   for (const [key, url, parser] of providers) {
