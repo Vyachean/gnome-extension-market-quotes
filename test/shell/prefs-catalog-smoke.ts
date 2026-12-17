@@ -51,7 +51,8 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   const secondResult = loadProviderCatalog("kraken", second);
   assert(readFetchCount() === 1, "Concurrent catalog loads were not shared");
   first.cancel();
-  assert((await firstOutcome).rejected, "Cancelled subscriber received a result");
+  const firstCancellation = await firstOutcome;
+  assert(firstCancellation.rejected, "Cancelled subscriber received a result");
   assert(sharedCancellable?.is_cancelled() === false, "One subscriber cancelled shared work");
   complete(catalogResponse);
   await secondResult;
@@ -72,7 +73,8 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
     () => ({ rejected: true }),
   );
   cancelled.cancel();
-  assert((await cancelledOutcome).rejected, "Cancelled final subscriber received a result");
+  const finalCancellation = await cancelledOutcome;
+  assert(finalCancellation.rejected, "Cancelled final subscriber received a result");
   assert(sharedCancellable.is_cancelled(), "Last subscriber did not cancel shared work");
   deferredResponse.resolve(catalogResponse);
   await new Promise<void>((resolve) => {
