@@ -1,9 +1,12 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseGateCatalog } from "./catalog-additional.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://www.gate.com/docs/developers/apiv4/en/spot/"]],
 
   apiName: "Gate.io",
+
+  getCatalog: (): string => "https://api.gateio.ws/api/v4/spot/currency_pairs",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
@@ -24,4 +27,6 @@ export const provider = BaseProvider.defineProvider({
     `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${`${base}_${quote}`.toUpperCase()}`,
 
   interval: 60,
+
+  parseCatalog: parseGateCatalog,
 });

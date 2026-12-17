@@ -1,10 +1,13 @@
 import * as BaseProvider from "./base-provider.js";
 import type { Ticker } from "./base-provider.js";
+import { parseBudaCatalog } from "./catalog-additional.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://api.buda.com/en/"]],
 
   apiName: "Buda",
+
+  getCatalog: (): string => "https://www.buda.com/api/v2/markets",
 
   getDefaultTicker: (): Ticker => ({ base: "BTC", quote: "CLP" }),
 
@@ -25,4 +28,6 @@ export const provider = BaseProvider.defineProvider({
     `https://www.buda.com/api/v2/markets/${`${base}-${quote}`.toLowerCase()}/ticker`,
 
   interval: 60,
+
+  parseCatalog: parseBudaCatalog,
 });

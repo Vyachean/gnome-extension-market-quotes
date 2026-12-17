@@ -92,6 +92,55 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
 }
 
+async function checkCexioEvidenceStatus(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  settings.set_strv("indicators", [
+    JSON.stringify({ api: "cexio", base: "BTC", format: "{v}", quote: "USD" }),
+    "invalid JSON",
+  ]);
+  button(page, "Discard and reload").emit("clicked");
+  const editor = [...descendants(page)].find(
+    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+  );
+  assert(editor instanceof Adw.ExpanderRow, "CEX.IO catalog editor missing");
+  editor.expanded = true;
+  const status = find(
+    editor,
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
+    "Market suggestion status",
+  );
+  setCatalogFetcherForTests(() =>
+    Promise.resolve({
+      data: { pairs: [{ symbol1: "BTC", symbol2: "USD" }] },
+      e: "currency_limits",
+      ok: "ok",
+    }),
+  );
+  button(editor, "Load markets").emit("clicked");
+  await settleCatalogPromises();
+  assert(
+    (status.subtitle ?? "").includes("current trading status is unverified"),
+    "CEX.IO status did not distinguish pair hints from verified trading status",
+  );
+  const quote = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+  quote.text = "EUR";
+  button(page, "Apply").emit("clicked");
+  await settleCatalogPromises();
+  const applied = parseIndicator(saved(settings));
+  assert(applied.api === "cexio" && applied.quote === "EUR", "CEX.IO manual Apply lost edits");
+  setCatalogFetcherForTests(undefined);
+  settings.set_strv("indicators", [initial, "invalid JSON"]);
+  button(page, "Discard and reload").emit("clicked");
+}
+
 async function checkRateBaseEdit(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -150,5 +199,6 @@ export async function checkEditorCatalogBaseChanges(
   initial: string,
 ): Promise<void> {
   await checkPairBaseEdit(page, settings);
+  await checkCexioEvidenceStatus(page, settings, initial);
   await checkRateBaseEdit(page, settings, initial);
 }

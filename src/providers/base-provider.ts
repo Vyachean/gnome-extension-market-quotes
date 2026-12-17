@@ -36,6 +36,8 @@ export interface MarketCatalog {
   readonly pairs: readonly MarketPair[];
   /** Public exchange catalogs may omit markets, so they are hints rather than validation. */
   readonly exhaustive: boolean;
+  /** Present when the source establishes pair identity but not whether trading is active. */
+  readonly currentTradingStatus?: "unverified";
 }
 
 export interface BaseQuoteSuggestions {
