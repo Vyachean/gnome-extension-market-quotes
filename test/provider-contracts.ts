@@ -2,6 +2,84 @@ import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 import { getProvider, Providers } from "../src/providers/index.js";
 import { parseIndicator } from "../src/settings.js";
+import {
+  parseBinanceCatalog,
+  parseHitBtcCatalog,
+  parseKrakenCatalog,
+} from "../src/providers/catalog.js";
+
+await describe("provider catalogs", async () => {
+  await it("parses pair relationships and keeps only active markets", () => {
+    const binance = parseBinanceCatalog({
+      symbols: [
+        { baseAsset: "BTC", quoteAsset: "USDT", status: "TRADING" },
+        { baseAsset: "BAD", quoteAsset: "USDT", status: "BREAK" },
+      ],
+    });
+    assert.deepEqual(binance.pairs, [{ base: "BTC", quote: "USDT" }]);
+    const kraken = parseKrakenCatalog({
+      error: [],
+      result: {
+        XXBTZEUR: {
+          altname: "XBTEUR",
+          base: "XXBT",
+          quote: "ZEUR",
+          status: "cancel_only",
+          wsname: "XBT/EUR",
+        },
+        XXBTZUSD: {
+          altname: "XBTUSD",
+          base: "XXBT",
+          quote: "ZUSD",
+          status: "online",
+          wsname: "XBT/USD",
+        },
+      },
+    });
+    assert.deepEqual(kraken.pairs, [
+      { base: "XXBT", baseName: "XBT", quote: "ZUSD", quoteName: "USD" },
+    ]);
+    assert.throws(() =>
+      parseKrakenCatalog({
+        error: [],
+        result: {
+          WRONGKEY: {
+            altname: "XBTUSD",
+            base: "XXBT",
+            quote: "ZUSD",
+            status: "online",
+            wsname: "XBT/USD",
+          },
+        },
+      }),
+    );
+    const hitbtc = parseHitBtcCatalog({
+      BTCUSDT: {
+        base_currency: "BTC",
+        quote_currency: "USDT",
+        status: "working",
+        type: "spot",
+      },
+    });
+    assert.deepEqual(hitbtc.pairs, [{ base: "BTC", quote: "USDT" }]);
+  });
+});
+await it("rejects malformed, empty and oversized provider catalogs", () => {
+  assert.throws(() =>
+    parseBinanceCatalog({ symbols: [{ baseAsset: "", quoteAsset: "USD", status: "TRADING" }] }),
+  );
+  assert.throws(() => parseKrakenCatalog({ error: ["maintenance"], result: {} }));
+  assert.throws(() => parseHitBtcCatalog({}));
+  assert.throws(() =>
+    parseBinanceCatalog({
+      symbols: Array.from({ length: 20_001 }, () => ({
+        baseAsset: "BTC",
+        quoteAsset: "USD",
+        status: "TRADING",
+      })),
+    }),
+  );
+});
 
 await describe("provider API contracts", async () => {
   await it("rejects a Coinbase response for a different base", () => {

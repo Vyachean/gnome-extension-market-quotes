@@ -6,8 +6,16 @@ import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
+import { hideMarketChoices, syncMarketChoices } from "./market-selector.js";
+import { addMarketCatalogControls } from "./market-catalog-controls.js";
 
 export type Translate = (message: string) => string;
+const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
+
+export function disposeIndicatorEditor(row: Adw.ExpanderRow): void {
+  rowDisposers.get(row)?.();
+  rowDisposers.delete(row);
+}
 
 interface EditorActions {
   readonly changed: () => void;
@@ -24,7 +32,7 @@ function button(label: string, callback: () => void): Gtk.Button {
 
 function entry(title: string, value: string, changed: (text: string) => void): Adw.EntryRow {
   const row = new Adw.EntryRow({ text: value, title, use_markup: false });
-  row.connect("changed", () => {
+  row.connect("notify::text", () => {
     changed(row.text);
   });
   return row;
@@ -34,6 +42,7 @@ function providerRow(
   options: IndicatorOptions,
   translate: Translate,
   changed: () => void,
+  providerChanged: (previous: string) => void,
 ): Adw.ComboRow {
   const keys = Object.keys(Providers).filter(
     (key) => options.api === key || (key !== "huobi" && !getProvider(key).retired),
@@ -46,7 +55,9 @@ function providerRow(
   row.connect("notify::selected", () => {
     const selected = keys[row.selected];
     if (selected !== undefined) {
+      const previous = options.api;
       options.api = selected;
+      providerChanged(previous);
       changed();
     }
   });
@@ -82,19 +93,39 @@ function addFields(
   changed: () => void,
   translate: Translate,
 ): void {
-  row.add_row(providerRow(options, translate, changed));
+  const providerUpdate: { current?: (provider: string) => void; dispose?: () => void } = {};
   row.add_row(
-    entry(translate("Base"), options.base, (text) => {
-      options.base = text.trim();
-      changed();
+    providerRow(options, translate, changed, () => {
+      providerUpdate.current?.(options.api);
+      hideMarketChoices(options, translate);
     }),
   );
-  row.add_row(
-    entry(translate("Quote"), options.quote, (text) => {
-      options.quote = text.trim();
-      changed();
-    }),
+  const baseEntry = entry(translate("Base"), options.base, (text) => {
+    options.base = text.trim();
+    syncMarketChoices(options);
+    changed();
+  });
+  row.add_row(baseEntry);
+  const quoteEntry = entry(translate("Quote"), options.quote, (text) => {
+    options.quote = text.trim();
+    syncMarketChoices(options);
+    changed();
+  });
+  row.add_row(quoteEntry);
+  const catalogControls = addMarketCatalogControls(
+    row,
+    options,
+    baseEntry,
+    quoteEntry,
+    changed,
+    translate,
   );
+  providerUpdate.current = catalogControls.providerChanged;
+  providerUpdate.dispose = catalogControls.dispose;
+  rowDisposers.set(row, () => {
+    hideMarketChoices(options, translate);
+    providerUpdate.dispose?.();
+  });
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;
     changed();

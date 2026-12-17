@@ -13,7 +13,7 @@ import {
   serializeDrafts,
   type IndicatorDraft,
 } from "./drafts.js";
-import { indicatorEditor, type Translate } from "./indicator-editor.js";
+import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
 
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
 
@@ -109,6 +109,7 @@ export class PreferencesController {
       if (row.expanded) {
         expanded.add(draft);
       }
+      disposeIndicatorEditor(row);
       this.group.remove(row);
     }
     this.rows.clear();
@@ -206,6 +207,9 @@ export class PreferencesController {
 
   public close(window: PreferencesWindow): boolean {
     if (!this.dirty) {
+      for (const row of this.rows.values()) {
+        disposeIndicatorEditor(row);
+      }
       return false;
     }
     if (this.confirming) {

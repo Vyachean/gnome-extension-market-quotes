@@ -194,6 +194,41 @@ msgstr "valor original sem formatação adicional"
 msgid "Quote is outdated"
 msgstr "A cotação está desatualizada"
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr "Catálogo indisponível. Informe as moedas manualmente e aplique normalmente."
+
+msgid "Load markets"
+msgstr "Carregar mercados"
+
+msgid "Manual value"
+msgstr "Valor manual"
+
+msgid "Loading provider markets…"
+msgstr "Carregando mercados do provedor…"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "A busca de mercados está indisponível; informe as moedas manualmente."
+
+msgid "Market suggestions"
+msgstr "Sugestões de mercado"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Provedor alterado. Carregue os mercados do provedor selecionado."
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr "Exibindo sugestões antigas do cache; valores manuais continuam disponíveis"
+
+msgid "Suggested base"
+msgstr "Base sugerida"
+
+msgid "Suggested quote"
+msgstr "Cotação sugerida"
+
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr "Catálogo parcial do provedor carregado; valores manuais continuam disponíveis"
+
+msgid "Provider catalog loaded"
+msgstr "Catálogo do provedor carregado"
 msgid "Refresh"
 msgstr "Atualizar"
 

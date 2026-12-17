@@ -194,6 +194,41 @@ msgstr "Unformatierter Ausgangswert"
 msgid "Quote is outdated"
 msgstr "Kurs ist veraltet"
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr "Katalog nicht verfügbar. Geben Sie Währungen manuell ein und wenden Sie die Änderungen wie gewohnt an."
+
+msgid "Load markets"
+msgstr "Märkte laden"
+
+msgid "Manual value"
+msgstr "Manueller Wert"
+
+msgid "Loading provider markets…"
+msgstr "Anbietermärkte werden geladen …"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "Die Marktsuche ist nicht verfügbar. Geben Sie Währungen manuell ein."
+
+msgid "Market suggestions"
+msgstr "Marktvorschläge"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Anbieter geändert. Laden Sie die Märkte für den ausgewählten Anbieter."
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr "Veraltete zwischengespeicherte Vorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
+
+msgid "Suggested base"
+msgstr "Vorgeschlagene Basiswährung"
+
+msgid "Suggested quote"
+msgstr "Vorgeschlagene Kurswährung"
+
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr "Teilweiser Anbieterkatalog geladen; manuelle Werte sind weiterhin möglich"
+
+msgid "Provider catalog loaded"
+msgstr "Anbieterkatalog geladen"
 msgid "Refresh"
 msgstr "Aktualisieren"
 

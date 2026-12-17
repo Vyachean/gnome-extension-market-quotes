@@ -90,6 +90,10 @@ jobs:
         run: npm run test:gjs
         if: ${{ !cancelled() && steps.build_test.outcome == 'success' }}
 
+      - name: Verify gettext catalogs
+        run: bash scripts/check-translations.sh
+        if: ${{ !cancelled() && steps.build_test.outcome == 'success' }}
+
       - name: Package and verify
         id: package
         run: npm run package
