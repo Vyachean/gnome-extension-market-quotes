@@ -8,6 +8,14 @@
 - Run npm run check before merging. Do not weaken strict compiler or lint rules to bypass failures. Track work in GitHub Issues.
 - Keep the independent fork UUID `market-quotes@vyachean.github.io`, schema `org.gnome.shell.extensions.market-quotes` and provider keys stable. Never reuse the upstream UUID or silently migrate or overwrite settings. Document and test any explicitly agreed identity or settings migration.
 
+## Efficient preflight and handoff
+
+- Select the smallest sufficient set of local checks based on changed files, affected behavior and regression risk. Run cheap relevant checks early; run targeted regression tests after implementation. Avoid repeated full suites, unrelated checks and expensive runtime setup when required CI already covers them.
+- For TypeScript changes, run typecheck, type-aware lint and formatting checks before handoff; build and run affected Node tests when behavior changes. Use broader tests for shared infrastructure or cross-cutting changes. For translations, packaging or workflows, run the relevant gettext, packaging, syntax or offline workflow tests instead. Documentation-only changes need only relevant documentation/diff checks.
+- Fix known failures attributable to the change before declaring it ready. Do not suppress checks, weaken rules or remove tests to obtain a pass. If a required check cannot run locally, identify the missing prerequisite and rely on the corresponding CI gate; do not claim it passed.
+- Report the checks actually run, their results, remaining acceptance gaps and any checks deferred to CI. An incomplete or failing change is not ready for acceptance; report a genuine blocker explicitly rather than claiming completion.
+- Local preflight complements, not replaces, required CI and release/runtime verification. Keep the full merge gate unchanged.
+
 ## External data and reliability
 
 - Treat every network response, settings value, release manifest and other external input as unknown until runtime validation succeeds. Type assertions are not validation.

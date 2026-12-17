@@ -1,5 +1,6 @@
 import Gio from "gi://Gio";
 import St from "gi://St";
+import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
@@ -89,6 +90,21 @@ function hasLabel(index: number, prefix: string): boolean {
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
+function checkRefreshMenu(): void {
+  const button = Main.panel.statusArea[`${PREFIX}0`];
+  assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
+  const menu: unknown = button.menu;
+  assert(menu instanceof PopupMenu.PopupMenu, "Indicator uses a non-native popup menu");
+  const labels = menu.box.get_children().flatMap((item) => {
+    if (item instanceof PopupMenu.PopupMenuItem) {
+      return [item.label.text];
+    }
+    return [];
+  });
+  assert(labels.includes("Refresh"), "Native menu has no Refresh action");
+  assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
+}
+
 async function checkSettings(
   settings: Gio.Settings,
   valid: readonly [string, string],
@@ -96,6 +112,7 @@ async function checkSettings(
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
+  checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
   settings.set_strv("indicators", [first, second, first]);

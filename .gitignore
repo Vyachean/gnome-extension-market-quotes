@@ -36,3 +36,8 @@ Thumbs.db
 /dist/
 *.mo
 gschemas.compiled
+
+
+# Python bytecode
+__pycache__/
+*.py[cod]

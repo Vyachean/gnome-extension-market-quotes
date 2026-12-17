@@ -226,3 +226,17 @@ msgstr "Teilweiser Anbieterkatalog geladen; manuelle Werte sind weiterhin mögli
 
 msgid "Provider catalog loaded"
 msgstr "Anbieterkatalog geladen"
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Refresh queued"
+msgstr "Aktualisierung vorgemerkt"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "Aktualisierung wartet auf die Anfragepause"
+
+msgid "Refreshing quote"
+msgstr "Kurs wird aktualisiert"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Offline; die Aktualisierung wird bei bestehender Verbindung fortgesetzt"

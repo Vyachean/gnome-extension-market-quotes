@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { getProvider } from "../src/providers/index.js";
 import { collectTargets, nextUrl, sameTargets } from "../src/poll-targets.js";
 import { QuoteHistory } from "../src/quote-history.js";
+import { RefreshQueue } from "../src/refresh-queue.js";
 import type { PriceData, Subscriber } from "../src/poll-types.js";
 
 function subscriber(quote: string, values: number[], errors: Error[]): Subscriber {
@@ -24,6 +25,14 @@ function subscriber(quote: string, values: number[], errors: Error[]): Subscribe
 }
 
 await describe("poll targets", async () => {
+  await it("removes a manually queued URL when an ordinary poll takes it", () => {
+    const queue = new RefreshQueue();
+    queue.enqueue("manual");
+    queue.enqueue("ordinary");
+    assert.equal(queue.take("ordinary"), "ordinary");
+    assert.equal(queue.take(), "manual");
+    assert.equal(queue.take(), undefined);
+  });
   await it("groups duplicate pairs and chooses unrequested URLs first", () => {
     const provider = getProvider("coinbase");
     const one = subscriber("USD", [], []);
@@ -73,5 +82,29 @@ await describe("poll targets", async () => {
     history.retain([]);
     history.replay(target);
     assert.deepEqual(values, [100, 100]);
+  });
+});
+
+await describe("refresh queue", async () => {
+  await it("coalesces URLs and alternates queued work with ordinary polling", () => {
+    const queue = new RefreshQueue();
+    queue.enqueue("a");
+    queue.enqueue("a");
+    queue.enqueue("b");
+    assert.equal(queue.take("ordinary"), "ordinary");
+    assert.equal(queue.take("ordinary"), "a");
+    assert.equal(queue.take("ordinary"), "ordinary");
+    assert.equal(queue.take("ordinary"), "b");
+  });
+
+  await it("retains only configured URLs and clears on disable", () => {
+    const queue = new RefreshQueue();
+    queue.enqueue("removed");
+    queue.enqueue("kept");
+    queue.retain(new Set(["kept"]));
+    assert.equal(queue.take(), "kept");
+    queue.enqueue("kept");
+    queue.clear();
+    assert.equal(queue.take(), undefined);
   });
 });

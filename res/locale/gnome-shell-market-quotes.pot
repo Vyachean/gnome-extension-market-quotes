@@ -217,3 +217,18 @@ msgstr ""
 
 msgid "Provider catalog loaded"
 msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Refresh queued"
+msgstr ""
+
+msgid "Refresh waiting for request cooldown"
+msgstr ""
+
+msgid "Refreshing quote"
+msgstr ""
+
+msgid "Offline; refresh will resume when connected"
+msgstr ""

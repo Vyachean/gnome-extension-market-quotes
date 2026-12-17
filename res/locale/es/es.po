@@ -226,3 +226,17 @@ msgstr "Catálogo parcial del proveedor cargado; puedes seguir introduciendo val
 
 msgid "Provider catalog loaded"
 msgstr "Catálogo del proveedor cargado"
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Refresh queued"
+msgstr "Actualización en cola"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "La actualización espera el intervalo entre solicitudes"
+
+msgid "Refreshing quote"
+msgstr "Actualizando cotización"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"

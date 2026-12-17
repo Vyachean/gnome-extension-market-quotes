@@ -11,6 +11,9 @@ export interface Subscriber {
   readonly onUpdateStale?: () => void;
   readonly onUpdateError: (error: Error, opts?: { ticker: BaseProvider.Ticker }) => void;
   readonly onUpdatePriceData: (priceData: PriceData[]) => void;
+  readonly onRefreshQueued?: (
+    state: "queued" | "cooldown" | "loading" | "offline" | "idle",
+  ) => void;
 }
 
 export interface Target {

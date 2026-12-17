@@ -1,0 +1,108 @@
+name: Prepare version PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Stable SemVer increment
+        type: choice
+        required: true
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-version
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Calculate version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          current="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          next="$(python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import next_version; print(next_version(sys.argv[1], sys.argv[2]))' "$current" "$BUMP")"
+          python3 scripts/tools/check_version.py
+          prs="$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=open&base=master&per_page=100")"
+          python3 -c 'import json,sys; pages=json.load(sys.stdin); rows=[p for page in pages for p in page]; candidates=[p for p in rows if p.get("base",{}).get("ref")=="master" and p.get("head",{}).get("ref","").startswith("release/version-")]; other=[p for p in candidates if p["head"]["ref"] != "release/version-"+sys.argv[1]]; other and sys.exit("Another version PR is open: "+", ".join(p["head"]["ref"] for p in other))' "$next" <<<"$prs"
+          python3 - "$next" <<'PY'
+          import json, subprocess, sys
+          from scripts.tools.release_automation import version_tuple
+          candidate = version_tuple(sys.argv[1])
+          tags = subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines()
+          stable = []
+          for tag in tags:
+              try: stable.append(version_tuple(tag.removeprefix('v')))
+              except ValueError: pass
+          if stable and candidate <= max(stable): raise SystemExit('Version must be greater than every existing stable version tag')
+          PY
+          tag="v$next"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then echo "Version tag exists" >&2; exit 1; fi
+          # gh api returns nonzero for 404, but auth/network errors must fail closed.
+          response="$(gh api -i "repos/$GH_REPO/releases/tags/$tag" 2>&1)" && request_status=0 || request_status=$?
+          http_status="$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<<"$response" | tail -1)"
+          if [[ "$http_status" == 404 ]]; then :
+          elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then echo "Release already exists" >&2; exit 1
+          else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "branch=release/version-$next" >> "$GITHUB_OUTPUT"
+      - name: Reuse or create the matching review PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          prs="$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=open&base=master&per_page=100")"
+          while IFS= read -r open_branch; do
+            [[ -z "$open_branch" ]] && continue
+            [[ "$open_branch" == release/version-* ]] || continue
+            [[ "$open_branch" == "$BRANCH" ]] || { echo "Another version PR is open: $open_branch" >&2; exit 1; }
+          done < <(python3 -c 'import json,sys; pages=json.load(sys.stdin); print("\n".join(p["head"]["ref"] for page in pages for p in page if p.get("base",{}).get("ref")=="master"))' <<<"$prs")
+          existing="$(python3 -c 'import json,sys; pages=json.load(sys.stdin); print(next((p["head"]["ref"] for page in pages for p in page if p.get("base",{}).get("ref")=="master" and p["head"]["ref"] == sys.argv[1]), ""))' "$BRANCH" <<<"$prs")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          git fetch origin master
+          if [[ "$existing" == "$BRANCH" ]]; then
+            gh pr checkout "$BRANCH"
+          elif [[ -n "$(git ls-remote --heads origin "$BRANCH")" ]]; then
+            # Recover a successful branch push whose preceding PR creation failed.
+            git fetch origin "$BRANCH"
+            git switch -C "$BRANCH" FETCH_HEAD
+          else
+            git switch -c "$BRANCH"
+            python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts/tools"); from release_automation import update_versions; update_versions(Path("."), sys.argv[1])' "$VERSION"
+            git add package.json package-lock.json
+            git commit -m "chore: prepare v$VERSION"
+          fi
+          # Rebase the single version intent onto current master so unrelated master advances
+          # do not strand a matching PR. The exact version-only check rejects other edits.
+          git rebase origin/master
+          python3 scripts/tools/release_automation.py verify-version-only "$(git rev-parse origin/master)" "$(git rev-parse HEAD)"
+          test "$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')" = "$VERSION"
+          python3 scripts/tools/check_version.py
+          git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          if [[ "$existing" == "$BRANCH" ]]; then
+            echo "Reused existing matching PR for v$VERSION"
+          else
+            gh pr create --base master --head "$BRANCH" --title "chore: prepare v$VERSION" --body "Automated version preparation for v$VERSION. Review the version-only diff and required PR checks before merging. The GITHUB_TOKEN-created PR checks may require maintainer approval in Actions."
+          fi
