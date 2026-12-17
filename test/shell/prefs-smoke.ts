@@ -3,8 +3,8 @@ import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { PreferencesController } from "../../src/prefs/controller.js";
-import { showMarketChoices } from "../../src/prefs/market-selector.js";
-import type { MarketCatalog } from "../../src/providers/base-provider.js";
+import type { getJSON } from "../../src/http.js";
+import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
 import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { checkCatalogRequestLifecycle } from "./prefs-catalog-smoke.js";
@@ -58,6 +58,31 @@ function quote(page: Adw.PreferencesPage): Adw.EntryRow {
   );
 }
 
+const catalogFixture: typeof getJSON = () =>
+  Promise.resolve({
+    error: [],
+    result: {
+      BTCUSD: {
+        altname: "BTCUSD",
+        base: "BTC",
+        quote: "USD",
+        status: "online",
+        wsname: "BTC/USD",
+      },
+      ETHEUR: {
+        altname: "ETHEUR",
+        base: "ETH",
+        quote: "EUR",
+        status: "online",
+        wsname: "ETH/EUR",
+      },
+    },
+  });
+
+function selected(dropdown: Gtk.DropDown): number {
+  return dropdown.selected;
+}
+
 async function checkCatalogSelection(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -65,7 +90,6 @@ async function checkCatalogSelection(
 ): Promise<void> {
   const [saved] = settings.get_strv("indicators");
   assert(saved !== undefined, "Catalog fixture indicator missing");
-  const options = parseIndicator(saved);
   const [editor] = rows(page);
   assert(editor !== undefined, "Catalog fixture editor missing");
   const baseEntry = find(
@@ -78,52 +102,39 @@ async function checkCatalogSelection(
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
   );
-  const status = new Adw.ActionRow({ title: "Catalog fixture" });
-  let changeCount = 0;
-  const catalog: MarketCatalog = {
-    exhaustive: false,
-    pairs: [
-      { base: "BTC", quote: "USD" },
-      { base: "ETH", quote: "EUR" },
-    ],
-  };
-  showMarketChoices(
-    editor,
-    catalog,
-    false,
-    options,
-    baseEntry,
-    quoteEntry,
-    () => {
-      changeCount += 1;
-    },
-    status,
-    (text) => text,
-  );
-  const selectors = [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown);
-  const [baseDrop, quoteDrop] = selectors;
-  assert(baseDrop !== undefined && quoteDrop !== undefined, "Catalog selectors missing");
-  baseDrop.selected = 1;
-  assert(options.base === "ETH", "Base selector did not update manual base");
-  assert(options.quote === "USD", "Incompatible existing quote was silently changed");
-  assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
-  quoteEntry.text = "JPY";
-  assert(
-    JSON.stringify(options.quote) === JSON.stringify("JPY"),
-    "Manual quote edit did not synchronize",
-  );
-  assert(changeCount > 0, "Manual edits did not request apply-state refresh");
-  button(page, "Apply").emit("clicked");
-  await settle();
-  const [applied] = settings.get_strv("indicators");
-  assert(applied !== undefined, "Catalog edit was not saved");
-  const savedOptions = parseIndicator(applied);
-  assert(
-    savedOptions.base === "ETH" && savedOptions.quote === "JPY",
-    "Manual Apply did not preserve selector edits",
-  );
-  settings.set_strv("indicators", [initial]);
-  button(page, "Discard and reload").emit("clicked");
+  setCatalogFetcherForTests(catalogFixture);
+  try {
+    button(editor, "Load markets").emit("clicked");
+    await settle();
+    const selectors = [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown);
+    const [baseDrop, quoteDrop] = selectors;
+    assert(baseDrop !== undefined && quoteDrop !== undefined, "Catalog selectors missing");
+    assert(selected(baseDrop) === 0, "Base dropdown did not reflect the manual base");
+    assert(selected(quoteDrop) === 0, "Quote dropdown did not reflect the manual quote");
+    baseDrop.selected = 1;
+    assert(baseEntry.text === "ETH", "Base selector did not update manual base");
+    assert(selected(quoteDrop) === Gtk.INVALID_LIST_POSITION, "Incompatible quote was selected");
+    assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
+    quoteEntry.text = "JPY";
+    assert(quoteEntry.text === "JPY", "Manual quote edit was not retained");
+    assert(
+      selected(quoteDrop) === Gtk.INVALID_LIST_POSITION,
+      "Manual quote edit selected a different market",
+    );
+    button(page, "Apply").emit("clicked");
+    await settle();
+    const [applied] = settings.get_strv("indicators");
+    assert(applied !== undefined, "Catalog edit was not saved");
+    const savedOptions = parseIndicator(applied);
+    assert(
+      savedOptions.base === "ETH" && savedOptions.quote === "JPY",
+      "Manual Apply did not preserve selector edits",
+    );
+  } finally {
+    setCatalogFetcherForTests(undefined);
+    settings.set_strv("indicators", [initial, "invalid JSON"]);
+    button(page, "Discard and reload").emit("clicked");
+  }
 }
 
 function firstSaved(settings: Gio.Settings): string {
@@ -219,7 +230,7 @@ function checkOverflow(page: Adw.PreferencesPage, settings: Gio.Settings, initia
 async function main(): Promise<void> {
   Adw.init();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
-  const initial = JSON.stringify({ api: "coinbase", base: "BTC", format: "{q} {v}", quote: "USD" });
+  const initial = JSON.stringify({ api: "kraken", base: "BTC", format: "{q} {v}", quote: "USD" });
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
 
