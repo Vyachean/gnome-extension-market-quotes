@@ -200,6 +200,9 @@ msgstr "Каталог недоступен. Введите валюты вру�
 msgid "Load markets"
 msgstr "Загрузить рынки"
 
+msgid "Manual value"
+msgstr "Ручное значение"
+
 msgid "Loading provider markets…"
 msgstr "Загрузка рынков поставщика…"
 

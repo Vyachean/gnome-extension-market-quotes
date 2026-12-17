@@ -200,6 +200,9 @@ msgstr "Katalog nicht verfügbar. Geben Sie Währungen manuell ein und wenden Si
 msgid "Load markets"
 msgstr "Märkte laden"
 
+msgid "Manual value"
+msgstr "Manueller Wert"
+
 msgid "Loading provider markets…"
 msgstr "Anbietermärkte werden geladen …"
 

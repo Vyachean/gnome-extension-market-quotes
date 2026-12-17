@@ -191,6 +191,9 @@ msgstr ""
 msgid "Load markets"
 msgstr ""
 
+msgid "Manual value"
+msgstr ""
+
 msgid "Loading provider markets…"
 msgstr ""
 

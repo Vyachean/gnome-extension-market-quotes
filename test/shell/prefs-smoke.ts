@@ -83,6 +83,48 @@ function selected(dropdown: Gtk.DropDown): number {
   return dropdown.selected;
 }
 
+function entryText(entry: Adw.EntryRow): string {
+  return entry.text;
+}
+
+function checkSelectorContract(
+  baseDrop: Gtk.DropDown,
+  quoteDrop: Gtk.DropDown,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+): void {
+  const baseModel = baseDrop.model;
+  const quoteModel = quoteDrop.model;
+  assert(
+    baseModel instanceof Gtk.StringList && quoteModel instanceof Gtk.StringList,
+    "Selector models missing",
+  );
+  assert(baseModel.get_string(0) === "Manual value", "Base placeholder missing");
+  assert(quoteModel.get_string(0) === "Manual value", "Quote placeholder missing");
+  assert(selected(baseDrop) === 1, "Base dropdown did not reflect the manual base");
+  assert(selected(quoteDrop) === 1, "Quote dropdown did not reflect the manual quote");
+  baseDrop.selected = 2;
+  assert(baseEntry.text === "ETH", "Base selector did not update manual base");
+  assert(selected(quoteDrop) === 0, "Incompatible quote did not map to manual placeholder");
+  assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
+  quoteDrop.selected = 1;
+  assert(entryText(quoteEntry) === "EUR", "Valid quote selection did not update manual quote");
+  baseDrop.selected = 1;
+  assert(entryText(baseEntry) === "BTC", "Reverse base selection did not update manual base");
+  assert(selected(quoteDrop) === 0, "Incompatible EUR did not map to manual placeholder");
+  quoteDrop.selected = 1;
+  assert(
+    entryText(quoteEntry) === "USD",
+    "Valid reverse quote selection did not update manual quote",
+  );
+  baseDrop.selected = 2;
+  assert(entryText(quoteEntry) === "USD", "Changing base mutated the incompatible manual quote");
+  assert(selected(quoteDrop) === 0, "Incompatible USD did not show the manual placeholder");
+  quoteEntry.text = "JPY";
+  assert(quoteEntry.text === "JPY", "Manual quote edit was not retained");
+  assert(selected(quoteDrop) === 0, "Manual quote edit did not retain placeholder selection");
+}
+
 async function checkCatalogSelection(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -109,21 +151,7 @@ async function checkCatalogSelection(
     const selectors = [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown);
     const [baseDrop, quoteDrop] = selectors;
     assert(baseDrop !== undefined && quoteDrop !== undefined, "Catalog selectors missing");
-    assert(selected(baseDrop) === 0, "Base dropdown did not reflect the manual base");
-    assert(selected(quoteDrop) === 0, "Quote dropdown did not reflect the manual quote");
-    baseDrop.selected = 1;
-    assert(baseEntry.text === "ETH", "Base selector did not update manual base");
-    assert(
-      selected(quoteDrop) === Gtk.INVALID_LIST_POSITION,
-      `Incompatible quote was selected (selected=${selected(quoteDrop)})`,
-    );
-    assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
-    quoteEntry.text = "JPY";
-    assert(quoteEntry.text === "JPY", "Manual quote edit was not retained");
-    assert(
-      selected(quoteDrop) === Gtk.INVALID_LIST_POSITION,
-      `Manual quote edit selected a different market (selected=${selected(quoteDrop)})`,
-    );
+    checkSelectorContract(baseDrop, quoteDrop, baseEntry, quoteEntry);
     button(page, "Apply").emit("clicked");
     await settle();
     const [applied] = settings.get_strv("indicators");
