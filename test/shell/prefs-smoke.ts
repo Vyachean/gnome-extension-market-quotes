@@ -113,13 +113,16 @@ async function checkCatalogSelection(
     assert(selected(quoteDrop) === 0, "Quote dropdown did not reflect the manual quote");
     baseDrop.selected = 1;
     assert(baseEntry.text === "ETH", "Base selector did not update manual base");
-    assert(selected(quoteDrop) === Gtk.INVALID_LIST_POSITION, "Incompatible quote was selected");
+    assert(
+      selected(quoteDrop) === Gtk.INVALID_LIST_POSITION,
+      `Incompatible quote was selected (selected=${selected(quoteDrop)})`,
+    );
     assert(quoteEntry.text === "USD", "Manual quote entry changed with incompatible base");
     quoteEntry.text = "JPY";
     assert(quoteEntry.text === "JPY", "Manual quote edit was not retained");
     assert(
       selected(quoteDrop) === Gtk.INVALID_LIST_POSITION,
-      "Manual quote edit selected a different market",
+      `Manual quote edit selected a different market (selected=${selected(quoteDrop)})`,
     );
     button(page, "Apply").emit("clicked");
     await settle();

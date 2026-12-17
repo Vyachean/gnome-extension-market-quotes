@@ -1,5 +1,6 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
+import GLib from "gi://GLib";
 import type { MarketCatalog } from "../providers/base-provider.js";
 import type { IndicatorOptions } from "../settings.js";
 import type { Translate } from "./indicator-editor.js";
@@ -59,7 +60,18 @@ function connectSelectorEvents(
   quoteDrop: Gtk.DropDown,
 ): { dispose: () => void; sync: () => void } {
   let syncing = false;
+  let syncGeneration = 0;
   const disposed = { value: false };
+  const releaseSyncAfterNotifications = (): void => {
+    syncGeneration += 1;
+    const generation = syncGeneration;
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      if (generation === syncGeneration) {
+        syncing = false;
+      }
+      return GLib.SOURCE_REMOVE;
+    });
+  };
   baseDrop.connect("notify::selected", () => {
     if (syncing || disposed.value) {
       return;
@@ -70,15 +82,15 @@ function connectSelectorEvents(
     }
     syncing = true;
     try {
+      options.base = base;
       const quotes = quotesForBase(catalog, base);
       quoteDrop.set_model(Gtk.StringList.new(quotes));
       quoteDrop.selected = selectionIndex(quotes, options.quote);
+      baseEntry.text = base;
+      changed();
     } finally {
-      syncing = false;
+      releaseSyncAfterNotifications();
     }
-    options.base = base;
-    baseEntry.text = base;
-    changed();
   });
   quoteDrop.connect("notify::selected", () => {
     if (syncing || disposed.value) {
@@ -107,7 +119,7 @@ function connectSelectorEvents(
         quoteDrop.set_model(Gtk.StringList.new(quotes));
         quoteDrop.selected = selectionIndex(quotes, options.quote);
       } finally {
-        syncing = false;
+        releaseSyncAfterNotifications();
       }
     },
   };
