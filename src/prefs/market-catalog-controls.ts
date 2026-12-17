@@ -27,6 +27,7 @@ function updateProviderStatus(
 
 function requestCatalog(
   key: string,
+  base: string,
   cancellable: Gio.Cancellable,
   currentGeneration: number,
   generation: () => number,
@@ -40,11 +41,12 @@ function requestCatalog(
   status: Adw.ActionRow,
   translate: Translate,
 ): void {
-  loadProviderCatalog(key, cancellable)
+  loadProviderCatalog(key, base, cancellable)
     .then(({ catalog, stale }) => {
       if (
         generation() === currentGeneration &&
         options.api === key &&
+        options.base === base &&
         !cancellable.is_cancelled()
       ) {
         showMarketChoices(
@@ -64,6 +66,7 @@ function requestCatalog(
       if (
         generation() === currentGeneration &&
         options.api === key &&
+        options.base === base &&
         !cancellable.is_cancelled()
       ) {
         status.subtitle = translate(
@@ -95,11 +98,12 @@ export function addMarketCatalogControls(
     active?.cancel();
     const cancellable = new Gio.Cancellable();
     active = cancellable;
-    const key = options.api;
+    const { api: key, base } = options;
     load.sensitive = false;
     status.subtitle = translate("Loading provider markets…");
     requestCatalog(
       key,
+      base,
       cancellable,
       currentGeneration,
       () => generation,
@@ -126,6 +130,12 @@ export function addMarketCatalogControls(
     active = undefined;
     updateProviderStatus(load, status, provider, translate);
   };
+  baseEntry.connect("notify::text", () => {
+    generation += 1;
+    active?.cancel();
+    active = undefined;
+    load.sensitive = getProvider(options.api).catalogUrl !== undefined;
+  });
   return {
     dispose: () => {
       generation += 1;

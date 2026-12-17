@@ -38,6 +38,16 @@ export interface MarketCatalog {
   readonly exhaustive: boolean;
 }
 
+export interface BaseQuoteSuggestions {
+  readonly kind: "base-quotes";
+  readonly base: string;
+  readonly quotes: readonly string[];
+}
+
+export type ProviderSuggestions =
+  | (MarketCatalog & { readonly kind?: "pairs" })
+  | BaseQuoteSuggestions;
+
 export interface Options extends Ticker {
   api: string;
   base: string;
@@ -54,8 +64,8 @@ interface ProviderDefinition {
   readonly getUrl: (ticker: Ticker) => string;
   readonly getLast: (data: unknown, ticker: Ticker) => unknown;
   readonly getDefaultTicker?: () => Ticker;
-  readonly getCatalog?: () => string;
-  readonly parseCatalog?: (data: unknown) => MarketCatalog;
+  readonly getCatalog?: (base?: string) => string;
+  readonly parseCatalog?: (data: unknown, base?: string) => ProviderSuggestions;
   readonly retired?: boolean;
 }
 
@@ -63,8 +73,8 @@ export interface Api extends Omit<Required<ProviderDefinition>, "getCatalog" | "
   readonly getLabel: (ticker: Ticker) => string;
   readonly getTicker: (options: Options) => Ticker;
   readonly parseData: (data: unknown, ticker: Ticker) => number;
-  readonly loadCatalog: ((data: unknown) => MarketCatalog) | undefined;
-  readonly catalogUrl: (() => string) | undefined;
+  readonly loadCatalog: ((data: unknown, base?: string) => ProviderSuggestions) | undefined;
+  readonly catalogUrl: ((base?: string) => string) | undefined;
 }
 
 function checkedTicker(ticker: Ticker): Ticker {

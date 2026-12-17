@@ -1,7 +1,15 @@
-import { record, list, field, type MarketCatalog, type MarketPair } from "./base-provider.js";
-import { validateSymbol } from "../validation.js";
+import {
+  record,
+  list,
+  field,
+  type BaseQuoteSuggestions,
+  type MarketCatalog,
+  type MarketPair,
+} from "./base-provider.js";
+import { positivePrice, validateSymbol } from "../validation.js";
 
 const MAX_PAIRS = 20_000;
+const MAX_QUOTE_SUGGESTIONS = 2000;
 const MAX_NAME_LENGTH = 100;
 
 function pair(base: unknown, quote: unknown, baseName?: unknown, quoteName?: unknown): MarketPair {
@@ -33,6 +41,47 @@ export function parseBinanceCatalog(data: unknown): MarketCatalog {
     rows
       .filter((row) => field(row, "status") === "TRADING")
       .map((row) => pair(field(row, "baseAsset"), field(row, "quoteAsset"))),
+  );
+}
+
+function baseQuotes(
+  baseValue: string | undefined,
+  quotes: Iterable<unknown>,
+): BaseQuoteSuggestions {
+  const base = validateSymbol(baseValue).toUpperCase();
+  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))].toSorted();
+  if (values.length === 0 || values.length > MAX_QUOTE_SUGGESTIONS) {
+    throw new Error("invalid quote suggestions size");
+  }
+  return { base, kind: "base-quotes", quotes: values };
+}
+
+export function parseBitPayRates(data: unknown, base: string | undefined): BaseQuoteSuggestions {
+  const rows = list(data);
+  return baseQuotes(
+    base,
+    rows.map((row) => {
+      const code = field(row, "code");
+      positivePrice(field(row, "rate"));
+      return code;
+    }),
+  );
+}
+
+export function parseCoinbaseRates(data: unknown, base: string | undefined): BaseQuoteSuggestions {
+  const normalizedBase = validateSymbol(base).toUpperCase();
+  const payload = field(data, "data");
+  if (field(payload, "currency") !== normalizedBase) {
+    throw new Error("unexpected base currency");
+  }
+  const rates = record(field(payload, "rates"));
+  return baseQuotes(
+    normalizedBase,
+    Object.entries(rates).map(([quote, rate]) => {
+      validateSymbol(quote);
+      positivePrice(rate);
+      return quote;
+    }),
   );
 }
 

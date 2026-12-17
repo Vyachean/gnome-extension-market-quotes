@@ -1,8 +1,9 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
-import type { MarketCatalog } from "../providers/base-provider.js";
+import type { MarketCatalog, ProviderSuggestions } from "../providers/base-provider.js";
 import type { IndicatorOptions } from "../settings.js";
 import type { Translate } from "./indicator-editor.js";
+import { baseQuoteStatus } from "./base-quote-status.js";
 
 const previousSelectors = new WeakMap<
   IndicatorOptions,
@@ -142,7 +143,70 @@ function connectSelectorEvents(
   };
 }
 
-export function showMarketChoices(
+function showBaseQuoteChoices(
+  editor: Adw.ExpanderRow,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  stale: boolean,
+  options: IndicatorOptions,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  hideMarketChoices(options, translate);
+  const placeholder = translate("Manual value");
+  const row = new Adw.ActionRow({ title: translate("Suggested quote"), use_markup: false });
+  const dropdown = new Gtk.DropDown({
+    enable_search: true,
+    hexpand: true,
+    model: Gtk.StringList.new(choices(catalog.quotes, placeholder)),
+    selected: selectionIndex(catalog.quotes, options.quote),
+  });
+  row.add_suffix(dropdown);
+  const state = { disposed: false, syncing: false };
+  dropdown.connect("notify::selected", () => {
+    if (state.disposed || state.syncing || options.base.toUpperCase() !== catalog.base) {
+      return;
+    }
+    const quote = catalog.quotes[dropdown.selected - 1];
+    if (quote !== undefined) {
+      options.quote = quote;
+      quoteEntry.text = quote;
+      changed();
+    }
+  });
+  editor.add_row(row);
+  previousSelectors.set(options, {
+    dispose: () => {
+      state.disposed = true;
+    },
+    editor,
+    rows: [row],
+    status,
+    sync: () => {
+      if (state.disposed) {
+        return;
+      }
+      state.syncing = true;
+      if (options.base.toUpperCase() === catalog.base) {
+        dropdown.set_model(Gtk.StringList.new(choices(catalog.quotes, placeholder)));
+        dropdown.selected = selectionIndex(catalog.quotes, options.quote);
+      } else {
+        dropdown.set_model(Gtk.StringList.new([placeholder]));
+        dropdown.selected = 0;
+      }
+      status.subtitle = baseQuoteStatus(
+        options.base.toUpperCase() === catalog.base,
+        stale,
+        translate,
+      );
+      state.syncing = false;
+    },
+  });
+  status.subtitle = baseQuoteStatus(options.base.toUpperCase() === catalog.base, stale, translate);
+}
+
+function showPairChoices(
   editor: Adw.ExpanderRow,
   catalog: MarketCatalog,
   stale: boolean,
@@ -198,4 +262,32 @@ export function showMarketChoices(
     status,
   });
   previousSelectors.set(options, selectorState);
+}
+
+export function showMarketChoices(
+  editor: Adw.ExpanderRow,
+  catalog: ProviderSuggestions,
+  stale: boolean,
+  options: IndicatorOptions,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  if (catalog.kind === "base-quotes") {
+    showBaseQuoteChoices(editor, catalog, stale, options, quoteEntry, changed, status, translate);
+    return;
+  }
+  showPairChoices(
+    editor,
+    catalog,
+    stale,
+    options,
+    baseEntry,
+    quoteEntry,
+    changed,
+    status,
+    translate,
+  );
 }

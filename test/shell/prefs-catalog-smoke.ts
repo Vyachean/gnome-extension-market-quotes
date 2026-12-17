@@ -1,11 +1,16 @@
 import Gio from "gi://Gio";
+import Adw from "gi://Adw";
+import Gtk from "gi://Gtk";
 import GLib from "gi://GLib";
 import type { getJSON } from "../../src/http.js";
 import {
+  expireProviderCatalogForTests,
   loadProviderCatalog,
   setCatalogFetcherForTests,
 } from "../../src/prefs/provider-catalog.js";
 import { assert } from "./assert.js";
+import { showMarketChoices, syncMarketChoices } from "../../src/prefs/market-selector.js";
+import { parseIndicator } from "../../src/settings.js";
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void;
@@ -28,6 +33,13 @@ const catalogResponse = {
   },
 };
 
+async function checkStaleFallback(): Promise<void> {
+  setCatalogFetcherForTests(() => Promise.reject(new Error("offline refresh")), true);
+  expireProviderCatalogForTests("kraken", "BTC");
+  const stale = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
+  assert(stale.stale, "Failed refresh did not expose the validated stale catalog");
+}
+
 export async function checkCatalogRequestLifecycle(): Promise<void> {
   let fetchCount = 0;
   let sharedCancellable: Gio.Cancellable | undefined;
@@ -43,12 +55,12 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   setCatalogFetcherForTests(fetcher);
   const first = new Gio.Cancellable();
   const second = new Gio.Cancellable();
-  const firstResult = loadProviderCatalog("kraken", first);
+  const firstResult = loadProviderCatalog("kraken", "BTC", first);
   const firstOutcome = firstResult.then(
     () => ({ rejected: false }),
     () => ({ rejected: true }),
   );
-  const secondResult = loadProviderCatalog("kraken", second);
+  const secondResult = loadProviderCatalog("kraken", "BTC", second);
   assert(readFetchCount() === 1, "Concurrent catalog loads were not shared");
   first.cancel();
   const firstCancellation = await firstOutcome;
@@ -57,8 +69,10 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   complete(catalogResponse);
   await secondResult;
   assert(readFetchCount() === 1, "Shared request unexpectedly refetched");
-  const cached = await loadProviderCatalog("kraken", new Gio.Cancellable());
+  const cached = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(!cached.stale && readFetchCount() === 1, "Successful result was not cached");
+
+  await checkStaleFallback();
 
   const deferredResponse = deferred<unknown>();
   setCatalogFetcherForTests((_url, options) => {
@@ -67,7 +81,7 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
     return deferredResponse.promise;
   });
   const cancelled = new Gio.Cancellable();
-  const cancelledResult = loadProviderCatalog("kraken", cancelled);
+  const cancelledResult = loadProviderCatalog("kraken", "BTC", cancelled);
   const cancelledOutcome = cancelledResult.then(
     () => ({ rejected: false }),
     () => ({ rejected: true }),
@@ -90,9 +104,65 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
     sharedCancellable = options.cancellable ?? undefined;
     return retryResponse.promise;
   });
-  const retry = loadProviderCatalog("kraken", new Gio.Cancellable());
+  const retry = loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(readFetchCount() === beforeRetry + 1, "Cancelled late response populated the cache");
   retryResponse.resolve(catalogResponse);
   await retry;
   setCatalogFetcherForTests(undefined);
+}
+
+export function checkBaseConditionedGtkChoices(): void {
+  const editor = new Adw.ExpanderRow();
+  const baseEntry = new Adw.EntryRow({ text: "BTC" });
+  const quoteEntry = new Adw.EntryRow({ text: "JPY" });
+  const status = new Adw.ActionRow();
+  const options = parseIndicator(JSON.stringify({ api: "coinbase", base: "BTC", quote: "JPY" }));
+  let changed = 0;
+  showMarketChoices(
+    editor,
+    { base: "BTC", kind: "base-quotes", quotes: ["EUR", "USD"] },
+    true,
+    options,
+    baseEntry,
+    quoteEntry,
+    () => {
+      changed += 1;
+    },
+    status,
+    (value) => value,
+  );
+  const row = editor.get_first_child();
+  assert(row instanceof Adw.ActionRow, "Base-conditioned quote row missing");
+  let dropdown: Gtk.DropDown | undefined;
+  function findDropdown(widget: Gtk.Widget): void {
+    if (widget instanceof Gtk.DropDown) {
+      dropdown = widget;
+    }
+    for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
+      findDropdown(child);
+    }
+  }
+  findDropdown(row);
+  assert(dropdown !== undefined, "Base-conditioned quote selector missing");
+  assert(
+    typeof status.subtitle === "string" && status.subtitle.includes("stale"),
+    "Stale rates were not identified in GTK status",
+  );
+  dropdown.selected = 1;
+  assert(options.quote === "EUR" && quoteEntry.text === "EUR", "Quote suggestion was not applied");
+  assert(changed === 1, "Quote suggestion did not mark the editor changed");
+  options.quote = "JPY";
+  quoteEntry.text = "JPY";
+  syncMarketChoices(options);
+  const preservedQuote = (): string => quoteEntry.text;
+  const beforeBaseChange = preservedQuote();
+  options.base = "ETH";
+  baseEntry.text = "ETH";
+  syncMarketChoices(options);
+  const { model } = dropdown;
+  assert(
+    model instanceof Gtk.StringList && model.get_n_items() === 1,
+    "Base change retained incompatible rates",
+  );
+  assert(preservedQuote() === beforeBaseChange, "Base change overwrote the user's quote value");
 }
