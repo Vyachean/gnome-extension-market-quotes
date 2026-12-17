@@ -107,3 +107,16 @@ export function reconcileTransport(
   }
   return next;
 }
+
+export function resumeAfterTransportChange(
+  state: FailureState,
+  now: number,
+  hasTargets: boolean,
+  online: boolean,
+  hasCancellable: boolean,
+  checkAge: () => void,
+  schedule: () => void,
+  setState: (next: FailureState) => void,
+): void {
+  setState(reconcileTransport(state, now, hasTargets, online, hasCancellable, checkAge, schedule));
+}

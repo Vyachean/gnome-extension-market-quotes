@@ -11,7 +11,11 @@ import { RefreshQueue } from "./refresh-queue.js";
 import { requestSubscriberRefresh, updateNetworkAvailability } from "./poll-refresh.js";
 import { reportTargets, schedulePoll } from "./poll-timers.js";
 import { updateAgeTimer } from "./poll-age.js";
-import { reconcileTransport, reportTransportError, transportDeadlines } from "./poll-transport.js";
+import {
+  reportTransportError,
+  resumeAfterTransportChange,
+  transportDeadlines,
+} from "./poll-transport.js";
 import { receiveQuote } from "./poll-receive.js";
 import { runPoll } from "./poll-runner.js";
 export class PollLoop {
@@ -202,7 +206,7 @@ export class PollLoop {
     this.breaker.recordSuccess();
   }
   private resumeAfterTransportChange(): void {
-    const state = reconcileTransport(
+    resumeAfterTransportChange(
       {
         blockedError: this.blockedError,
         blockedUntil: this.blockedUntil,
@@ -222,9 +226,11 @@ export class PollLoop {
         this.cancellable = cancellable;
         this.schedule(cancellable);
       },
+      (state) => {
+        this.blockedUntil = state.blockedUntil;
+        this.blockedError = state.blockedError;
+      },
     );
-    this.blockedUntil = state.blockedUntil;
-    this.blockedError = state.blockedError;
   }
   private receive(url: string, data: unknown): void {
     receiveQuote(
