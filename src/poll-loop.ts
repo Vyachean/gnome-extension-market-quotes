@@ -18,6 +18,7 @@ import {
 } from "./poll-transport.js";
 import { receiveQuote } from "./poll-receive.js";
 import { runPoll } from "./poll-runner.js";
+import type { FailureState } from "./poll-failures.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -140,12 +141,7 @@ export class PollLoop {
       this.online,
       this.activeUrl,
       this.now(),
-      transportDeadlines(
-        this.nextAllowed,
-        this.blockedUntil,
-        this.rateLimitUntil,
-        this.serverBlockedUntil,
-      ),
+      this.deadlines(),
       this.refreshIntents,
       this.refreshQueue,
       () => {
@@ -169,18 +165,9 @@ export class PollLoop {
     if (this.cancellable !== cancellable || this.targets.length === 0 || !this.online) {
       return;
     }
-    this.source = schedulePoll(
-      this.now(),
-      transportDeadlines(
-        this.nextAllowed,
-        this.blockedUntil,
-        this.rateLimitUntil,
-        this.serverBlockedUntil,
-      ),
-      () => {
-        this.start(cancellable);
-      },
-    );
+    this.source = schedulePoll(this.now(), this.deadlines(), () => {
+      this.start(cancellable);
+    });
   }
   private checkAge(): void {
     this.ageSource = updateAgeTimer(
@@ -205,22 +192,31 @@ export class PollLoop {
     this.blockedError = undefined;
     this.breaker.recordSuccess();
   }
+  private deadlines(): readonly number[] {
+    return transportDeadlines(
+      this.nextAllowed,
+      this.blockedUntil,
+      this.rateLimitUntil,
+      this.serverBlockedUntil,
+    );
+  }
+  private failureState(): FailureState {
+    return {
+      blockedError: this.blockedError,
+      blockedUntil: this.blockedUntil,
+      failures: this.failures,
+      rateLimitUntil: this.rateLimitUntil,
+      serverBlockedUntil: this.serverBlockedUntil,
+    };
+  }
   private resumeAfterTransportChange(): void {
     resumeAfterTransportChange(
-      {
-        blockedError: this.blockedError,
-        blockedUntil: this.blockedUntil,
-        failures: this.failures,
-        rateLimitUntil: this.rateLimitUntil,
-        serverBlockedUntil: this.serverBlockedUntil,
-      },
+      this.failureState(),
       this.now(),
       this.targets.length > 0,
       this.online,
       this.cancellable !== undefined,
-      () => {
-        this.checkAge();
-      },
+      this.checkAge.bind(this),
       () => {
         const cancellable = new Gio.Cancellable();
         this.cancellable = cancellable;
@@ -243,12 +239,8 @@ export class PollLoop {
       this.refreshIntents,
       this.now(),
       new Date(),
-      () => {
-        this.resetRecovery();
-      },
-      () => {
-        this.checkAge();
-      },
+      this.resetRecovery.bind(this),
+      this.checkAge.bind(this),
     );
   }
   private reportTransportError(url: string, error: unknown): void {
@@ -261,13 +253,7 @@ export class PollLoop {
       this.breaker,
       this.now(),
       this.interval,
-      {
-        blockedError: this.blockedError,
-        blockedUntil: this.blockedUntil,
-        failures: this.failures,
-        rateLimitUntil: this.rateLimitUntil,
-        serverBlockedUntil: this.serverBlockedUntil,
-      },
+      this.failureState(),
       (state) => {
         this.failures = state.failures;
         this.blockedUntil = state.blockedUntil;
@@ -287,26 +273,14 @@ export class PollLoop {
       attempts: this.attempts,
       breakerOpen: () => this.breaker.isOpen(),
       cancellable: () => this.cancellable,
-      deadlines: () =>
-        transportDeadlines(
-          this.nextAllowed,
-          this.blockedUntil,
-          this.rateLimitUntil,
-          this.serverBlockedUntil,
-        ),
-      fail: (url, error) => {
-        this.reportTransportError(url, error);
-      },
+      deadlines: () => this.deadlines(),
+      fail: this.reportTransportError.bind(this),
       interval: this.interval,
       now: this.now,
       queue: this.refreshQueue,
-      receive: (url, data) => {
-        this.receive(url, data);
-      },
+      receive: this.receive.bind(this),
       request: this.request,
-      schedule: (active) => {
-        this.schedule(active);
-      },
+      schedule: this.schedule.bind(this),
       setActiveUrl: (url) => {
         this.activeUrl = url;
       },
