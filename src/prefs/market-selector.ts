@@ -49,6 +49,45 @@ function selectionIndex(values: readonly string[], selected: string): number {
   return index === INDEX_NOT_FOUND ? Gtk.INVALID_LIST_POSITION : index;
 }
 
+function createSyncGuard(): {
+  active: () => boolean;
+  begin: () => void;
+  releaseAfterNotifications: () => void;
+  dispose: () => void;
+} {
+  let syncing = false;
+  let generation = 0;
+  let idleSource: number | undefined;
+  let disposed = false;
+  return {
+    active: () => syncing,
+    begin: () => {
+      syncing = true;
+    },
+    dispose: () => {
+      disposed = true;
+      if (idleSource !== undefined) {
+        GLib.source_remove(idleSource);
+        idleSource = undefined;
+      }
+    },
+    releaseAfterNotifications: () => {
+      generation += 1;
+      if (idleSource !== undefined || disposed) {
+        return;
+      }
+      const currentGeneration = generation;
+      idleSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        idleSource = undefined;
+        if (!disposed && currentGeneration === generation) {
+          syncing = false;
+        }
+        return GLib.SOURCE_REMOVE;
+      });
+    },
+  };
+}
+
 function connectSelectorEvents(
   catalog: MarketCatalog,
   bases: readonly string[],
@@ -59,28 +98,17 @@ function connectSelectorEvents(
   baseDrop: Gtk.DropDown,
   quoteDrop: Gtk.DropDown,
 ): { dispose: () => void; sync: () => void } {
-  let syncing = false;
-  let syncGeneration = 0;
   const disposed = { value: false };
-  const releaseSyncAfterNotifications = (): void => {
-    syncGeneration += 1;
-    const generation = syncGeneration;
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      if (generation === syncGeneration) {
-        syncing = false;
-      }
-      return GLib.SOURCE_REMOVE;
-    });
-  };
+  const syncGuard = createSyncGuard();
   baseDrop.connect("notify::selected", () => {
-    if (syncing || disposed.value) {
+    if (syncGuard.active() || disposed.value) {
       return;
     }
     const base = bases[baseDrop.selected];
     if (base === undefined) {
       return;
     }
-    syncing = true;
+    syncGuard.begin();
     try {
       options.base = base;
       const quotes = quotesForBase(catalog, base);
@@ -89,11 +117,11 @@ function connectSelectorEvents(
       baseEntry.text = base;
       changed();
     } finally {
-      releaseSyncAfterNotifications();
+      syncGuard.releaseAfterNotifications();
     }
   });
   quoteDrop.connect("notify::selected", () => {
-    if (syncing || disposed.value) {
+    if (syncGuard.active() || disposed.value) {
       return;
     }
     const selectedBase = bases[baseDrop.selected] ?? options.base;
@@ -107,19 +135,20 @@ function connectSelectorEvents(
   return {
     dispose: () => {
       disposed.value = true;
+      syncGuard.dispose();
     },
     sync: () => {
       if (disposed.value) {
         return;
       }
-      syncing = true;
+      syncGuard.begin();
       try {
         baseDrop.selected = selectionIndex(bases, options.base);
         const quotes = quotesForBase(catalog, options.base);
         quoteDrop.set_model(Gtk.StringList.new(quotes));
         quoteDrop.selected = selectionIndex(quotes, options.quote);
       } finally {
-        releaseSyncAfterNotifications();
+        syncGuard.releaseAfterNotifications();
       }
     },
   };
