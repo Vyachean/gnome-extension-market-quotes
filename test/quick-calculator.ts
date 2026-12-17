@@ -38,3 +38,23 @@ await test("calculator formats tiny and large values as parseable decimal text",
   assert.equal(parseAmount(commaFormatted, ","), Number(commaFormatted.replace(",", ".")));
   assert.equal(formatAmount(1.23456789012345, "."), "1.23456789012");
 });
+
+await test("calculator preserves integer zeros and round-trips in both locales", () => {
+  for (const value of [100_000_000_000, 123_456_789_010]) {
+    for (const separator of [".", ","]) {
+      const formatted = formatAmount(value, separator);
+      assert.equal(parseAmount(formatted, separator), value);
+      assert.equal(formatAmount(parseAmount(formatted, separator), separator), formatted);
+    }
+  }
+});
+
+await test("calculator formatting near MAX_VALUE never reparses as Infinity", () => {
+  for (const separator of [".", ","]) {
+    const formatted = formatAmount(Number.MAX_VALUE, separator);
+    const reparsed = parseAmount(formatted, separator);
+    assert.notEqual(reparsed, undefined);
+    assert.equal(Number.isFinite(reparsed), true);
+    assert.equal(formatAmount(reparsed, separator), formatted);
+  }
+});

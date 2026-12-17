@@ -47,7 +47,15 @@ export function formatAmount(value: number | undefined, decimalSeparator: string
   if (value === 0) {
     return "0";
   }
-  const [mantissa = "", exponent = ""] = value.toPrecision(OUTPUT_SIGNIFICANT_DIGITS).split("e");
-  const trimmed = mantissa.replace(/\.?0+$/u, "");
+  let rounded = value.toPrecision(OUTPUT_SIGNIFICANT_DIGITS);
+  // Rounding near Number.MAX_VALUE can produce a decimal that parses as Infinity.
+  // Keep the original shortest round-trippable representation in that case.
+  if (!Number.isFinite(Number(rounded))) {
+    rounded = value.toString();
+  }
+  const [mantissa = "", exponent = ""] = rounded.split("e");
+  const trimmed = mantissa.includes(".")
+    ? mantissa.replace(/0+$/u, "").replace(/\.$/u, "")
+    : mantissa;
   return `${trimmed.replace(".", decimalSeparator)}${exponent === "" ? "" : `e${exponent}`}`;
 }
