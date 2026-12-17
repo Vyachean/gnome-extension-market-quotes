@@ -255,3 +255,12 @@ msgstr "Используется последний известный курс;
 
 msgid "Rate"
 msgstr "Курс"
+
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
+msgstr "Базовая валюта изменена. Загрузите предложения для выбранной базовой валюты повторно или введите валюты вручную."
+
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Загружены предложения курсов для базовой валюты; это не торговые пары"
+
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Показаны устаревшие предложения курсов для базовой валюты; ручной ввод по-прежнему доступен"

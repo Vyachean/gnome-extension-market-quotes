@@ -1,4 +1,5 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseBtcMarketsCatalog } from "./catalog.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -7,6 +8,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "BTCMarkets",
+
+  getCatalog: (): string => "https://api.btcmarkets.net/v3/markets",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "AUD" }),
 
@@ -22,4 +25,6 @@ export const provider = BaseProvider.defineProvider({
     `https://api.btcmarkets.net/v3/markets/${`${base}-${quote}`.toUpperCase()}/ticker`,
 
   interval: 10,
+
+  parseCatalog: parseBtcMarketsCatalog,
 });

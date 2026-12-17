@@ -1,0 +1,154 @@
+import Adw from "gi://Adw";
+import Gtk from "gi://Gtk";
+import type Gio from "gi://Gio";
+import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
+import { parseIndicator } from "../../src/settings.js";
+import { assert } from "./assert.js";
+
+function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
+  yield widget;
+  for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
+    yield* descendants(child);
+  }
+}
+
+function find<T extends Gtk.Widget>(
+  root: Gtk.Widget,
+  predicate: (widget: Gtk.Widget) => widget is T,
+  description: string,
+): T {
+  const widget = [...descendants(root)].find((candidate) => predicate(candidate));
+  assert(widget !== undefined, `Missing widget: ${description}`);
+  return widget;
+}
+
+function button(root: Gtk.Widget, label: string): Gtk.Button {
+  return find(
+    root,
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === label,
+    label,
+  );
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function saved(settings: Gio.Settings): string {
+  const [raw] = settings.get_strv("indicators");
+  assert(raw !== undefined, "Saved indicator missing");
+  return raw;
+}
+
+const PROMISE_TURNS_TO_SETTLE = 8;
+
+async function settlePromiseTurns(turns: number): Promise<void> {
+  if (turns > 0) {
+    await Promise.resolve();
+    await settlePromiseTurns(turns - 1);
+  }
+}
+
+async function settleCatalogPromises(): Promise<void> {
+  await settlePromiseTurns(PROMISE_TURNS_TO_SETTLE);
+}
+
+function baseEntry(editor: Adw.ExpanderRow): Adw.EntryRow {
+  return find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Base",
+    "Base",
+  );
+}
+
+async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
+  const editor = [...descendants(page)].find(
+    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+  );
+  assert(editor instanceof Adw.ExpanderRow, "Catalog editor missing");
+  editor.expanded = true;
+  const pair = deferred<unknown>();
+  setCatalogFetcherForTests(() => pair.promise);
+  button(editor, "Load markets").emit("clicked");
+  baseEntry(editor).text = "ETH";
+  pair.resolve({
+    error: [],
+    result: {
+      BTCUSD: { altname: "BTCUSD", base: "BTC", quote: "USD", status: "online", wsname: "BTC/USD" },
+      ETHEUR: { altname: "ETHEUR", base: "ETH", quote: "EUR", status: "online", wsname: "ETH/EUR" },
+    },
+  });
+  await settleCatalogPromises();
+  assert(
+    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 2,
+    "Base edit discarded an in-flight pair catalog",
+  );
+  button(page, "Apply").emit("clicked");
+  await settleCatalogPromises();
+  assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
+}
+
+async function checkRateBaseEdit(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  settings.set_strv("indicators", [
+    JSON.stringify({ api: "coinbase", base: "BTC", format: "{v}", quote: "JPY" }),
+    "invalid JSON",
+  ]);
+  button(page, "Discard and reload").emit("clicked");
+  const editor = [...descendants(page)].find(
+    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+  );
+  assert(editor instanceof Adw.ExpanderRow, "Rate catalog editor missing");
+  editor.expanded = true;
+  const base = baseEntry(editor);
+  const quote = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+  const lateRates = deferred<unknown>();
+  setCatalogFetcherForTests(() => lateRates.promise);
+  button(editor, "Load markets").emit("clicked");
+  base.text = "ETH";
+  const status = find(
+    editor,
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
+    "Market suggestion status",
+  );
+  const subtitle = status.subtitle ?? "";
+  assert(
+    subtitle.includes("Load suggestions again") && subtitle.includes("manually"),
+    "Cancelled rate load did not give reload and manual fallback guidance",
+  );
+  lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
+  await settleCatalogPromises();
+  assert(
+    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
+    "Late rate completion replaced suggestions for the changed base",
+  );
+  assert(quote.text === "JPY", "Late rate completion changed the manual quote");
+  button(page, "Apply").emit("clicked");
+  await settleCatalogPromises();
+  const applied = parseIndicator(saved(settings));
+  assert(applied.base === "ETH" && applied.quote === "JPY", "Rate editor Apply lost manual edits");
+  setCatalogFetcherForTests(undefined);
+  settings.set_strv("indicators", [initial, "invalid JSON"]);
+  button(page, "Discard and reload").emit("clicked");
+}
+
+export async function checkEditorCatalogBaseChanges(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  await checkPairBaseEdit(page, settings);
+  await checkRateBaseEdit(page, settings, initial);
+}

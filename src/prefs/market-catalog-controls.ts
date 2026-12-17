@@ -7,12 +7,6 @@ import { loadProviderCatalog } from "./provider-catalog.js";
 import { showMarketChoices } from "./market-selector.js";
 import type { Translate } from "./indicator-editor.js";
 
-function button(label: string, callback: () => void): Gtk.Button {
-  const widget = new Gtk.Button({ label, valign: Gtk.Align.CENTER });
-  widget.connect("clicked", callback);
-  return widget;
-}
-
 function updateProviderStatus(
   load: Gtk.Button,
   status: Adw.ActionRow,
@@ -25,12 +19,36 @@ function updateProviderStatus(
     : translate("Market discovery is unavailable; enter currencies manually.");
 }
 
+function connectBaseEdit(
+  baseEntry: Adw.EntryRow,
+  options: IndicatorOptions,
+  load: Gtk.Button,
+  status: Adw.ActionRow,
+  translate: Translate,
+  hasActiveLoad: () => boolean,
+  cancelActiveLoad: () => void,
+): void {
+  baseEntry.connect("notify::text", () => {
+    if (!getProvider(options.api).catalogBaseConditioned || !hasActiveLoad()) {
+      return;
+    }
+    cancelActiveLoad();
+    load.sensitive = getProvider(options.api).catalogUrl !== undefined;
+    status.subtitle = translate(
+      "Base changed. Load suggestions again for the selected base, or enter currencies manually.",
+    );
+  });
+}
+
 function requestCatalog(
   key: string,
+  base: string,
+  baseConditioned: boolean,
   cancellable: Gio.Cancellable,
   currentGeneration: number,
   generation: () => number,
   active: () => Gio.Cancellable | undefined,
+  clearActive: (cancellable: Gio.Cancellable) => void,
   options: IndicatorOptions,
   row: Adw.ExpanderRow,
   baseEntry: Adw.EntryRow,
@@ -40,11 +58,12 @@ function requestCatalog(
   status: Adw.ActionRow,
   translate: Translate,
 ): void {
-  loadProviderCatalog(key, cancellable)
+  loadProviderCatalog(key, base, cancellable)
     .then(({ catalog, stale }) => {
       if (
         generation() === currentGeneration &&
         options.api === key &&
+        (!baseConditioned || options.base.trim().toUpperCase() === base.trim().toUpperCase()) &&
         !cancellable.is_cancelled()
       ) {
         showMarketChoices(
@@ -64,6 +83,7 @@ function requestCatalog(
       if (
         generation() === currentGeneration &&
         options.api === key &&
+        (!baseConditioned || options.base.trim().toUpperCase() === base.trim().toUpperCase()) &&
         !cancellable.is_cancelled()
       ) {
         status.subtitle = translate(
@@ -72,10 +92,59 @@ function requestCatalog(
       }
     })
     .finally(() => {
-      if (generation() === currentGeneration && active() === cancellable) {
+      if (active() === cancellable) {
+        clearActive(cancellable);
         load.sensitive = getProvider(options.api).catalogUrl !== undefined;
       }
     });
+}
+
+interface CatalogControlState {
+  generation: number;
+  active: Gio.Cancellable | undefined;
+}
+
+function startCatalogLoad(
+  state: CatalogControlState,
+  options: IndicatorOptions,
+  row: Adw.ExpanderRow,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  load: Gtk.Button,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  state.generation += 1;
+  const currentGeneration = state.generation;
+  state.active?.cancel();
+  const cancellable = new Gio.Cancellable();
+  state.active = cancellable;
+  const { api: key, base } = options;
+  load.sensitive = false;
+  status.subtitle = translate("Loading provider markets…");
+  requestCatalog(
+    key,
+    base,
+    getProvider(key).catalogBaseConditioned,
+    cancellable,
+    currentGeneration,
+    () => state.generation,
+    () => state.active,
+    (completed) => {
+      if (state.active === completed) {
+        state.active = undefined;
+      }
+    },
+    options,
+    row,
+    baseEntry,
+    quoteEntry,
+    changed,
+    load,
+    status,
+    translate,
+  );
 }
 
 export function addMarketCatalogControls(
@@ -87,32 +156,10 @@ export function addMarketCatalogControls(
   translate: Translate,
 ): { providerChanged: (provider: string) => void; dispose: () => void } {
   const status = new Adw.ActionRow({ title: translate("Market suggestions") });
-  let generation = 0;
-  let active: Gio.Cancellable | undefined;
-  const load = button(translate("Load markets"), () => {
-    generation += 1;
-    const currentGeneration = generation;
-    active?.cancel();
-    const cancellable = new Gio.Cancellable();
-    active = cancellable;
-    const key = options.api;
-    load.sensitive = false;
-    status.subtitle = translate("Loading provider markets…");
-    requestCatalog(
-      key,
-      cancellable,
-      currentGeneration,
-      () => generation,
-      () => active,
-      options,
-      row,
-      baseEntry,
-      quoteEntry,
-      changed,
-      load,
-      status,
-      translate,
-    );
+  const state: CatalogControlState = { active: undefined, generation: 0 };
+  const load = new Gtk.Button({ label: translate("Load markets"), valign: Gtk.Align.CENTER });
+  load.connect("clicked", () => {
+    startCatalogLoad(state, options, row, baseEntry, quoteEntry, changed, load, status, translate);
   });
   load.sensitive = getProvider(options.api).catalogUrl !== undefined;
   status.subtitle = load.sensitive
@@ -121,16 +168,29 @@ export function addMarketCatalogControls(
   status.add_suffix(load);
   row.add_row(status);
   const providerChanged = (provider: string): void => {
-    generation += 1;
-    active?.cancel();
-    active = undefined;
+    state.generation += 1;
+    state.active?.cancel();
+    state.active = undefined;
     updateProviderStatus(load, status, provider, translate);
   };
+  connectBaseEdit(
+    baseEntry,
+    options,
+    load,
+    status,
+    translate,
+    () => state.active !== undefined,
+    () => {
+      state.generation += 1;
+      state.active?.cancel();
+      state.active = undefined;
+    },
+  );
   return {
     dispose: () => {
-      generation += 1;
-      active?.cancel();
-      active = undefined;
+      state.generation += 1;
+      state.active?.cancel();
+      state.active = undefined;
     },
     providerChanged,
   };

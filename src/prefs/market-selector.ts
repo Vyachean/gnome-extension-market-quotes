@@ -1,8 +1,9 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
-import type { MarketCatalog } from "../providers/base-provider.js";
+import type { MarketCatalog, ProviderSuggestions } from "../providers/base-provider.js";
 import type { IndicatorOptions } from "../settings.js";
 import type { Translate } from "./indicator-editor.js";
+import { baseQuoteStatus } from "./base-quote-status.js";
 
 const previousSelectors = new WeakMap<
   IndicatorOptions,
@@ -31,7 +32,6 @@ export function hideMarketChoices(options: IndicatorOptions, translate: Translat
   previous.status.subtitle = translate("Provider changed. Load markets for the selected provider.");
   previousSelectors.delete(options);
 }
-
 function quotesForBase(catalog: MarketCatalog, base: string): string[] {
   const values = [
     ...new Set(
@@ -40,18 +40,14 @@ function quotesForBase(catalog: MarketCatalog, base: string): string[] {
   ].toSorted();
   return values;
 }
-
 function choices(values: readonly string[], placeholder: string): string[] {
   return [placeholder, ...values];
 }
-
 const INDEX_NOT_FOUND = -1;
-
 function selectionIndex(values: readonly string[], selected: string): number {
   const index = values.indexOf(selected);
   return index === INDEX_NOT_FOUND ? 0 : index + 1;
 }
-
 function modelMatches(dropdown: Gtk.DropDown, values: readonly string[]): boolean {
   const model = dropdown.get_model();
   if (!(model instanceof Gtk.StringList) || model.get_n_items() !== values.length) {
@@ -74,11 +70,12 @@ function updateQuoteModel(
 }
 
 function withSyncGuard(syncing: { value: boolean }, update: () => void): void {
+  const previous = syncing.value;
   syncing.value = true;
   try {
     update();
   } finally {
-    syncing.value = false;
+    syncing.value = previous;
   }
 }
 
@@ -142,7 +139,81 @@ function connectSelectorEvents(
   };
 }
 
-export function showMarketChoices(
+function syncBaseQuoteChoices(
+  options: IndicatorOptions,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  dropdown: Gtk.DropDown,
+  placeholder: string,
+  status: Adw.ActionRow,
+  stale: boolean,
+  translate: Translate,
+): void {
+  const matches = options.base.trim().toUpperCase() === catalog.base;
+  const values = matches ? choices(catalog.quotes, placeholder) : [placeholder];
+  if (!modelMatches(dropdown, values)) {
+    dropdown.set_model(Gtk.StringList.new(values));
+  }
+  dropdown.selected = matches ? selectionIndex(catalog.quotes, options.quote) : 0;
+  status.subtitle = baseQuoteStatus(matches, stale, translate);
+}
+
+function showBaseQuoteChoices(
+  editor: Adw.ExpanderRow,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  stale: boolean,
+  options: IndicatorOptions,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  hideMarketChoices(options, translate);
+  const placeholder = translate("Manual value");
+  const row = new Adw.ActionRow({ title: translate("Suggested quote"), use_markup: false });
+  const dropdown = new Gtk.DropDown({
+    enable_search: true,
+    hexpand: true,
+    model: Gtk.StringList.new(choices(catalog.quotes, placeholder)),
+    selected: selectionIndex(catalog.quotes, options.quote),
+  });
+  row.add_suffix(dropdown);
+  const state = { disposed: false };
+  const syncGuard = { value: false };
+  dropdown.connect("notify::selected", () => {
+    if (state.disposed || syncGuard.value || options.base.trim().toUpperCase() !== catalog.base) {
+      return;
+    }
+    const quote = catalog.quotes[dropdown.selected - 1];
+    if (quote !== undefined) {
+      withSyncGuard(syncGuard, () => {
+        options.quote = quote;
+        quoteEntry.text = quote;
+        changed();
+      });
+    }
+  });
+  editor.add_row(row);
+  previousSelectors.set(options, {
+    dispose: () => {
+      state.disposed = true;
+    },
+    editor,
+    rows: [row],
+    status,
+    sync: () => {
+      if (!state.disposed) {
+        withSyncGuard(syncGuard, () => {
+          syncBaseQuoteChoices(options, catalog, dropdown, placeholder, status, stale, translate);
+        });
+      }
+    },
+  });
+  withSyncGuard(syncGuard, () => {
+    syncBaseQuoteChoices(options, catalog, dropdown, placeholder, status, stale, translate);
+  });
+}
+
+function showPairChoices(
   editor: Adw.ExpanderRow,
   catalog: MarketCatalog,
   stale: boolean,
@@ -198,4 +269,32 @@ export function showMarketChoices(
     status,
   });
   previousSelectors.set(options, selectorState);
+}
+
+export function showMarketChoices(
+  editor: Adw.ExpanderRow,
+  catalog: ProviderSuggestions,
+  stale: boolean,
+  options: IndicatorOptions,
+  baseEntry: Adw.EntryRow,
+  quoteEntry: Adw.EntryRow,
+  changed: () => void,
+  status: Adw.ActionRow,
+  translate: Translate,
+): void {
+  if (catalog.kind === "base-quotes") {
+    showBaseQuoteChoices(editor, catalog, stale, options, quoteEntry, changed, status, translate);
+    return;
+  }
+  showPairChoices(
+    editor,
+    catalog,
+    stale,
+    options,
+    baseEntry,
+    quoteEntry,
+    changed,
+    status,
+    translate,
+  );
 }

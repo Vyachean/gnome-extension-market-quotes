@@ -1,10 +1,16 @@
 import * as BaseProvider from "./base-provider.js";
 import { DefaultTickers } from "../defaults.js";
+import { validateSymbol } from "../validation.js";
+import { parseBitPayRates } from "./catalog.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://bitpay.com/api"]],
 
   apiName: "BitPay",
+  catalogBaseConditioned: true,
+
+  getCatalog: (base?: string): string =>
+    `https://bitpay.com/api/rates/${encodeURIComponent(validateSymbol(base).toUpperCase())}`,
 
   getDefaultTicker: (): BaseProvider.Ticker => DefaultTickers.BTC_USD,
 
@@ -21,4 +27,6 @@ export const provider = BaseProvider.defineProvider({
   getUrl: ({ base }: BaseProvider.Ticker): string => `https://bitpay.com/api/rates/${base}`,
 
   interval: 60,
+
+  parseCatalog: parseBitPayRates,
 });

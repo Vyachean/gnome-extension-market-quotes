@@ -1,7 +1,15 @@
-import { record, list, field, type MarketCatalog, type MarketPair } from "./base-provider.js";
-import { validateSymbol } from "../validation.js";
+import {
+  record,
+  list,
+  field,
+  type BaseQuoteSuggestions,
+  type MarketCatalog,
+  type MarketPair,
+} from "./base-provider.js";
+import { positivePrice, validateSymbol } from "../validation.js";
 
 const MAX_PAIRS = 20_000;
+const MAX_QUOTE_SUGGESTIONS = 2000;
 const MAX_NAME_LENGTH = 100;
 
 function pair(base: unknown, quote: unknown, baseName?: unknown, quoteName?: unknown): MarketPair {
@@ -33,6 +41,47 @@ export function parseBinanceCatalog(data: unknown): MarketCatalog {
     rows
       .filter((row) => field(row, "status") === "TRADING")
       .map((row) => pair(field(row, "baseAsset"), field(row, "quoteAsset"))),
+  );
+}
+
+function baseQuotes(
+  baseValue: string | undefined,
+  quotes: Iterable<unknown>,
+): BaseQuoteSuggestions {
+  const base = validateSymbol(baseValue).toUpperCase();
+  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))].toSorted();
+  if (values.length === 0 || values.length > MAX_QUOTE_SUGGESTIONS) {
+    throw new Error("invalid quote suggestions size");
+  }
+  return { base, kind: "base-quotes", quotes: values };
+}
+
+export function parseBitPayRates(data: unknown, base: string | undefined): BaseQuoteSuggestions {
+  const rows = list(data);
+  return baseQuotes(
+    base,
+    rows.map((row) => {
+      const code = field(row, "code");
+      positivePrice(field(row, "rate"));
+      return code;
+    }),
+  );
+}
+
+export function parseCoinbaseRates(data: unknown, base: string | undefined): BaseQuoteSuggestions {
+  const normalizedBase = validateSymbol(base).toUpperCase();
+  const payload = field(data, "data");
+  if (field(payload, "currency") !== normalizedBase) {
+    throw new Error("unexpected base currency");
+  }
+  const rates = record(field(payload, "rates"));
+  return baseQuotes(
+    normalizedBase,
+    Object.entries(rates).map(([quote, rate]) => {
+      validateSymbol(quote);
+      positivePrice(rate);
+      return quote;
+    }),
   );
 }
 
@@ -88,5 +137,67 @@ export function parseHitBtcCatalog(data: unknown): MarketCatalog {
         ? [pair(base, quote)]
         : [];
     }),
+  );
+}
+
+export function parseBitsoCatalog(data: unknown): MarketCatalog {
+  if (field(data, "success") !== true) {
+    throw new Error("Bitso catalog unsuccessful");
+  }
+  const rows = list(field(data, "payload"));
+  return catalog(
+    rows.map((row) => {
+      const book = field(row, "book");
+      if (typeof book !== "string") {
+        throw new TypeError("invalid Bitso book");
+      }
+      const separator = book.indexOf("_");
+      if (separator <= 0 || separator !== book.lastIndexOf("_")) {
+        throw new Error("invalid Bitso book");
+      }
+      return pair(book.slice(0, separator), book.slice(separator + 1));
+    }),
+  );
+}
+
+export function parseBtcMarketsCatalog(data: unknown): MarketCatalog {
+  return catalog(
+    list(data)
+      .filter((row) => field(row, "status") === "Online")
+      .map((row) => {
+        const marketId = field(row, "marketId");
+        const base = field(row, "baseAssetName");
+        const quote = field(row, "quoteAssetName");
+        if (
+          typeof marketId !== "string" ||
+          typeof base !== "string" ||
+          typeof quote !== "string" ||
+          marketId !== `${base}-${quote}`
+        ) {
+          throw new Error("invalid BTC Markets identifier");
+        }
+        return pair(base, quote);
+      }),
+  );
+}
+
+export function parsePoloniexCatalog(data: unknown): MarketCatalog {
+  return catalog(
+    list(data)
+      .filter((row) => field(row, "state") === "NORMAL")
+      .map((row) => {
+        const symbol = field(row, "symbol");
+        const base = field(row, "baseCurrencyName");
+        const quote = field(row, "quoteCurrencyName");
+        if (
+          typeof symbol !== "string" ||
+          typeof base !== "string" ||
+          typeof quote !== "string" ||
+          symbol !== `${base}_${quote}`
+        ) {
+          throw new Error("invalid Poloniex market identifier");
+        }
+        return pair(base, quote);
+      }),
   );
 }
