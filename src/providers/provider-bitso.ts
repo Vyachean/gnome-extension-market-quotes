@@ -1,4 +1,5 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseBitsoCatalog } from "./catalog.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -7,6 +8,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "Bitso",
+
+  getCatalog: (): string => "https://api.bitso.com/v3/available_books",
 
   getLast: (data: unknown, ticker: BaseProvider.Ticker): unknown => {
     if (BaseProvider.field(data, "success") !== true) {
@@ -29,4 +32,6 @@ export const provider = BaseProvider.defineProvider({
    * > requests in a minute, you get locked out for one minute.
    */
   interval: 10,
+
+  parseCatalog: parseBitsoCatalog,
 });

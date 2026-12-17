@@ -90,3 +90,65 @@ export function parseHitBtcCatalog(data: unknown): MarketCatalog {
     }),
   );
 }
+
+export function parseBitsoCatalog(data: unknown): MarketCatalog {
+  if (field(data, "success") !== true) {
+    throw new Error("Bitso catalog unsuccessful");
+  }
+  const rows = list(field(data, "payload"));
+  return catalog(
+    rows.map((row) => {
+      const book = field(row, "book");
+      if (typeof book !== "string") {
+        throw new TypeError("invalid Bitso book");
+      }
+      const separator = book.indexOf("_");
+      if (separator <= 0 || separator !== book.lastIndexOf("_")) {
+        throw new Error("invalid Bitso book");
+      }
+      return pair(book.slice(0, separator), book.slice(separator + 1));
+    }),
+  );
+}
+
+export function parseBtcMarketsCatalog(data: unknown): MarketCatalog {
+  return catalog(
+    list(data)
+      .filter((row) => field(row, "status") === "Online")
+      .map((row) => {
+        const marketId = field(row, "marketId");
+        const base = field(row, "baseAssetName");
+        const quote = field(row, "quoteAssetName");
+        if (
+          typeof marketId !== "string" ||
+          typeof base !== "string" ||
+          typeof quote !== "string" ||
+          marketId !== `${base}-${quote}`
+        ) {
+          throw new Error("invalid BTC Markets identifier");
+        }
+        return pair(base, quote);
+      }),
+  );
+}
+
+export function parsePoloniexCatalog(data: unknown): MarketCatalog {
+  return catalog(
+    list(data)
+      .filter((row) => field(row, "state") === "NORMAL")
+      .map((row) => {
+        const symbol = field(row, "symbol");
+        const base = field(row, "baseCurrencyName");
+        const quote = field(row, "quoteCurrencyName");
+        if (
+          typeof symbol !== "string" ||
+          typeof base !== "string" ||
+          typeof quote !== "string" ||
+          symbol !== `${base}_${quote}`
+        ) {
+          throw new Error("invalid Poloniex market identifier");
+        }
+        return pair(base, quote);
+      }),
+  );
+}

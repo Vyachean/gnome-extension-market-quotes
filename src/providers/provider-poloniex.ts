@@ -1,4 +1,5 @@
 import * as BaseProvider from "./base-provider.js";
+import { parsePoloniexCatalog } from "./catalog.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -7,6 +8,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "Poloniex",
+
+  getCatalog: (): string => "https://api.poloniex.com/markets",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
@@ -22,4 +25,6 @@ export const provider = BaseProvider.defineProvider({
   getUrl: (_options: BaseProvider.Ticker): string => "https://api.poloniex.com/markets/ticker24h",
 
   interval: 10,
+
+  parseCatalog: parsePoloniexCatalog,
 });
