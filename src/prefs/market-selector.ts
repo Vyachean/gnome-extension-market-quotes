@@ -52,6 +52,36 @@ function selectionIndex(values: readonly string[], selected: string): number {
   return index === INDEX_NOT_FOUND ? 0 : index + 1;
 }
 
+function modelMatches(dropdown: Gtk.DropDown, values: readonly string[]): boolean {
+  const model = dropdown.get_model();
+  if (!(model instanceof Gtk.StringList) || model.get_n_items() !== values.length) {
+    return false;
+  }
+  return values.every((value, index) => model.get_string(index) === value);
+}
+
+function updateQuoteModel(
+  dropdown: Gtk.DropDown,
+  quotes: readonly string[],
+  placeholder: string,
+  selectedQuote: string,
+): void {
+  const quoteChoices = choices(quotes, placeholder);
+  if (!modelMatches(dropdown, quoteChoices)) {
+    dropdown.set_model(Gtk.StringList.new(quoteChoices));
+  }
+  dropdown.selected = selectionIndex(quotes, selectedQuote);
+}
+
+function withSyncGuard(syncing: { value: boolean }, update: () => void): void {
+  syncing.value = true;
+  try {
+    update();
+  } finally {
+    syncing.value = false;
+  }
+}
+
 function connectSelectorEvents(
   catalog: MarketCatalog,
   bases: readonly string[],
@@ -64,31 +94,35 @@ function connectSelectorEvents(
   placeholder: string,
 ): { dispose: () => void; sync: () => void } {
   const disposed = { value: false };
+  const syncing = { value: false };
   baseDrop.connect("notify::selected", () => {
-    if (disposed.value) {
+    if (disposed.value || syncing.value) {
       return;
     }
     const base = bases[baseDrop.selected - 1];
     if (base === undefined) {
       return;
     }
-    options.base = base;
-    const quotes = quotesForBase(catalog, base);
-    quoteDrop.set_model(Gtk.StringList.new(choices(quotes, placeholder)));
-    quoteDrop.selected = selectionIndex(quotes, options.quote);
-    baseEntry.text = base;
-    changed();
+    withSyncGuard(syncing, () => {
+      options.base = base;
+      const quotes = quotesForBase(catalog, base);
+      updateQuoteModel(quoteDrop, quotes, placeholder, options.quote);
+      baseEntry.text = base;
+      changed();
+    });
   });
   quoteDrop.connect("notify::selected", () => {
-    if (disposed.value) {
+    if (disposed.value || syncing.value) {
       return;
     }
     const selectedBase = bases[baseDrop.selected - 1] ?? options.base;
     const quote = quotesForBase(catalog, selectedBase)[quoteDrop.selected - 1];
     if (quote !== undefined) {
-      options.quote = quote;
-      quoteEntry.text = quote;
-      changed();
+      withSyncGuard(syncing, () => {
+        options.quote = quote;
+        quoteEntry.text = quote;
+        changed();
+      });
     }
   });
   return {
@@ -99,10 +133,11 @@ function connectSelectorEvents(
       if (disposed.value) {
         return;
       }
-      baseDrop.selected = selectionIndex(bases, options.base);
-      const quotes = quotesForBase(catalog, options.base);
-      quoteDrop.set_model(Gtk.StringList.new(choices(quotes, placeholder)));
-      quoteDrop.selected = selectionIndex(quotes, options.quote);
+      withSyncGuard(syncing, () => {
+        baseDrop.selected = selectionIndex(bases, options.base);
+        const quotes = quotesForBase(catalog, options.base);
+        updateQuoteModel(quoteDrop, quotes, placeholder, options.quote);
+      });
     },
   };
 }
