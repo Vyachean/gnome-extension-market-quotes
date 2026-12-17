@@ -30,12 +30,14 @@ export function createCalculatorMenuItems(
   const decimalSeparator =
     new Intl.NumberFormat().formatToParts(DECIMAL_SAMPLE).find((part) => part.type === "decimal")
       ?.value ?? ".";
-  const row = new PopupMenu.PopupBaseMenuItem({ activate: false, can_focus: false });
-  row.set_style("spacing: 6px; padding: 4px 8px;");
+  const baseRow = new PopupMenu.PopupBaseMenuItem({ activate: false, can_focus: false });
+  const quoteRow = new PopupMenu.PopupBaseMenuItem({ activate: false, can_focus: false });
+  baseRow.set_style("spacing: 8px; padding: 2px 8px;");
+  quoteRow.set_style("spacing: 8px; padding: 2px 8px;");
   const baseLabel = new St.Label({ text: options.base, y_align: Clutter.ActorAlign.CENTER });
   const quoteLabel = new St.Label({ text: options.quote, y_align: Clutter.ActorAlign.CENTER });
-  baseLabel.set_style("max-width: 5em;");
-  quoteLabel.set_style("max-width: 5em;");
+  baseLabel.set_style("min-width: 5em;");
+  quoteLabel.set_style("min-width: 5em;");
   const baseEntry = new St.Entry({
     can_focus: true,
     hint_text: extension.gettext("Amount"),
@@ -52,13 +54,15 @@ export function createCalculatorMenuItems(
   quoteEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
   baseEntry.accessible_name = `${options.base} ${extension.gettext("Amount")}`;
   quoteEntry.accessible_name = `${options.quote} ${extension.gettext("Amount")}`;
-  row.add_child(baseLabel);
-  row.add_child(baseEntry);
-  row.add_child(quoteLabel);
-  row.add_child(quoteEntry);
-  menu.addMenuItem(row);
+  baseRow.add_child(baseLabel);
+  baseRow.add_child(baseEntry);
+  quoteRow.add_child(quoteLabel);
+  quoteRow.add_child(quoteEntry);
+  menu.addMenuItem(baseRow);
+  menu.addMenuItem(quoteRow);
   const hint = new PopupMenu.PopupMenuItem("", { activate: false, can_focus: false, hover: false });
   hint.label.set_style("max-width: 18em;");
+  hint.label.clutter_text.set_line_wrap(true);
   menu.addMenuItem(hint);
   baseEntry.clutter_text.connect("text-changed", () => {
     onEdit("base");

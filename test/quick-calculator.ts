@@ -10,7 +10,10 @@ await test("calculator converts in both directions using raw rates", () => {
 
 await test("calculator validates locale amounts without grouping or coercion", () => {
   assert.equal(parseAmount("1,25", ","), 1.25);
-  for (const value of ["", ".", "-1", "1,000", "Infinity", "1e3", "x".repeat(65)]) {
+  assert.equal(parseAmount("1.25", ","), undefined);
+  assert.equal(parseAmount("1.000", ","), undefined);
+  assert.equal(parseAmount("1.000,25", ","), undefined);
+  for (const value of ["", ".", "-1", "1,000", "Infinity", "1e325", "x".repeat(65)]) {
     assert.equal(parseAmount(value, "."), undefined, value);
   }
   assert.equal(parseAmount(".", ","), undefined);
@@ -25,8 +28,13 @@ await test("calculator clears invalid, overflowing and unavailable results", () 
   assert.equal(calculate(2, "base", 0), undefined);
 });
 
-await test("calculator keeps zero and small representable values visible", () => {
+await test("calculator formats tiny and large values as parseable decimal text", () => {
   assert.equal(formatAmount(0, ","), "0");
-  assert.match(formatAmount(1e-200, "."), /e-200$/u);
+  for (const value of [1e-200, 1e200, Number.MIN_VALUE, Number.MAX_VALUE, 0.0000000000012345]) {
+    const formatted = formatAmount(value, ".");
+    assert.equal(parseAmount(formatted, "."), Number(formatted));
+  }
+  const commaFormatted = formatAmount(1e-200, ",");
+  assert.equal(parseAmount(commaFormatted, ","), Number(commaFormatted.replace(",", ".")));
   assert.equal(formatAmount(1.23456789012345, "."), "1.23456789012");
 });

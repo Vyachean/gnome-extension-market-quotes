@@ -180,11 +180,17 @@ export class MarketIndicator implements Subscriber {
     }
 
     this.indicatorView.text = format(current.value, this.options);
-    this.lastUpdate = current.date;
-    this.calculatorRate =
-      Number.isFinite(current.value) && current.value > 0 ? current.value : undefined;
-    this.stale = false;
-    this.lastError = undefined;
+    if (Number.isFinite(current.value) && current.value > 0) {
+      this.calculatorRate = current.value;
+      this.lastUpdate = current.date;
+      this.stale = false;
+      this.lastError = undefined;
+    } else {
+      // Keep the last usable conversion rate, but surface this incoming quote
+      // Mark it unavailable/outdated instead of replacing the good value.
+      this.stale = true;
+      this.lastError = new TypeError("Received an invalid quote rate");
+    }
     this.updatePopup();
     this.recalculateDerived();
   }

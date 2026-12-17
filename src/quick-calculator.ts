@@ -7,9 +7,17 @@ export function parseAmount(text: string, decimalSeparator: string): number | un
   if (text.length === 0 || text.length > MAX_AMOUNT_LENGTH || decimalSeparator.length !== 1) {
     return undefined;
   }
-  // A single locale decimal mark is accepted; grouping and signs are deliberately rejected.
-  const normalized = text.replace(decimalSeparator, ".");
-  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/u.test(normalized)) {
+  // Accept only the active locale's decimal mark. In particular, a dot is not
+  // Silently treat it as decimal punctuation in comma locales.
+  const normalized = decimalSeparator === "." ? text : text.replace(decimalSeparator, ".");
+  if (decimalSeparator !== "." && text.includes(".")) {
+    return undefined;
+  }
+  if (
+    !/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?(?:[0-9]|[1-9][0-9]{1,2}|3(?:0[0-8]|1[0-9]|2[0-4])))?$/iu.test(
+      normalized,
+    )
+  ) {
     return undefined;
   }
   const value = Number(normalized);
@@ -31,7 +39,7 @@ export function calculate(
   return Number.isFinite(result) ? result : undefined;
 }
 
-/** 12 significant digits; exponential notation retains representable small crypto values. */
+/** 12 significant digits; bounded scientific notation preserves tiny values within input limits. */
 export function formatAmount(value: number | undefined, decimalSeparator: string): string {
   if (value === undefined || !Number.isFinite(value)) {
     return "";
@@ -39,8 +47,7 @@ export function formatAmount(value: number | undefined, decimalSeparator: string
   if (value === 0) {
     return "0";
   }
-  return value
-    .toPrecision(OUTPUT_SIGNIFICANT_DIGITS)
-    .replace(/(?:\.0+|(?:(?<fraction>\.\d*?)0+))(?<exponent>e|$)/u, "$<fraction>$<exponent>")
-    .replace(".", decimalSeparator);
+  const [mantissa = "", exponent = ""] = value.toPrecision(OUTPUT_SIGNIFICANT_DIGITS).split("e");
+  const trimmed = mantissa.replace(/\.?0+$/u, "");
+  return `${trimmed.replace(".", decimalSeparator)}${exponent === "" ? "" : `e${exponent}`}`;
 }
