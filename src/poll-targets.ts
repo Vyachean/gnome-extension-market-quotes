@@ -1,6 +1,8 @@
 import { getProvider, type BaseProvider } from "./providers/index.js";
 import { toError } from "./api-service-utils.js";
 import type { Subscriber, Target } from "./poll-types.js";
+import type { RefreshQueue } from "./refresh-queue.js";
+import type { QuoteHistory } from "./quote-history.js";
 
 /** Subscriber failures must not interrupt another indicator or the polling loop. */
 export function notify(subscriber: Subscriber, callback: () => void): void {
@@ -42,6 +44,56 @@ export function collectTargets(
     }
   }
   return [...targets.values()];
+}
+
+export function retainTargetState(
+  next: readonly Target[],
+  history: QuoteHistory,
+  queue: RefreshQueue,
+  intents: Set<string>,
+  attempts: Map<string, number>,
+): Set<string> {
+  const urls = new Set(next.map((target) => target.url));
+  history.retain(next);
+  queue.retain(urls);
+  for (const url of intents) {
+    if (!urls.has(url)) {
+      intents.delete(url);
+    }
+  }
+  for (const url of attempts.keys()) {
+    if (!urls.has(url)) {
+      attempts.delete(url);
+    }
+  }
+  return urls;
+}
+
+export function configureTargets(
+  provider: BaseProvider.Api,
+  subscribers: readonly Subscriber[],
+  history: QuoteHistory,
+  queue: RefreshQueue,
+  intents: Set<string>,
+  attempts: Map<string, number>,
+  activeUrl: string | undefined,
+  cancel: () => void,
+  clearAge: () => void,
+): Target[] {
+  const next = collectTargets(provider, subscribers);
+  const urls = retainTargetState(next, history, queue, intents, attempts);
+  if (next.length === 0 || (activeUrl !== undefined && !urls.has(activeUrl))) {
+    cancel();
+  }
+  if (next.length === 0) {
+    queue.clear();
+    clearAge();
+  } else {
+    for (const target of next) {
+      history.replay(target);
+    }
+  }
+  return next;
 }
 
 export function sameTargets(left: readonly Target[], right: readonly Target[]): boolean {

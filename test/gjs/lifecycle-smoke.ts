@@ -6,6 +6,7 @@ import { PollLoop } from "../../src/poll-loop.js";
 import type { Subscriber } from "../../src/poll-types.js";
 import { getProvider } from "../../src/providers/index.js";
 import { activeSourceCount, removeAllTimeouts, timeoutAdd } from "../../src/timeouts.js";
+import { checkManualRefreshLifecycle } from "./refresh-lifecycle.js";
 function assert(condition: boolean, message: string): void {
   if (!condition) {
     throw new Error(message);
@@ -20,8 +21,16 @@ function subscriber(
   onStale: (() => void) | null = null,
   onError: ((_error: Error) => void) | null = null,
   onPrice: ((price: number) => void) | null = null,
+  onRefresh:
+    | ((state: "queued" | "cooldown" | "loading" | "offline" | "idle") => void)
+    | null = null,
 ): Subscriber {
   return {
+    onRefreshQueued:
+      onRefresh ??
+      (() => {
+        assert(true, "refresh callback");
+      }),
     onUpdateError:
       onError ??
       (() => {
@@ -236,6 +245,7 @@ function checkNativeError(): void {
   );
 }
 try {
+  await checkManualRefreshLifecycle();
   await checkSignalsAndCancellation();
   await checkStaleAgeAndEmptyTargets();
   await checkRetryAfterAcrossReconnect();

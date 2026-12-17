@@ -1,4 +1,4 @@
-import type { Target } from "./poll-types.js";
+import type { Subscriber, Target } from "./poll-types.js";
 import { notifyRefresh } from "./poll-targets.js";
 import type { RefreshQueue } from "./refresh-queue.js";
 
@@ -26,6 +26,33 @@ export function requestRefresh(
   const deadline = Math.max(...deadlines);
   notifyRefresh(targets, url, deadline > now ? "cooldown" : "queued");
   schedule();
+}
+
+export function requestSubscriberRefresh(
+  subscriber: Subscriber,
+  targets: readonly Target[],
+  online: boolean,
+  activeUrl: string | undefined,
+  now: number,
+  deadlines: readonly number[],
+  intents: Set<string>,
+  queue: RefreshQueue,
+  schedule: () => void,
+): void {
+  const target = targets.find((candidate) => candidate.subscribers.includes(subscriber));
+  if (target !== undefined) {
+    requestRefresh(
+      target.url,
+      online,
+      activeUrl,
+      now,
+      targets,
+      deadlines,
+      intents,
+      queue,
+      schedule,
+    );
+  }
 }
 
 export function updateNetworkAvailability(

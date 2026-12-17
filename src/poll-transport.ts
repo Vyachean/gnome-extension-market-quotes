@@ -4,6 +4,7 @@ import type { QuoteHistory } from "./quote-history.js";
 import type { Target } from "./poll-types.js";
 import { updateFailureState, type FailureState } from "./poll-failures.js";
 import { targetsForUrl } from "./poll-targets.js";
+import type { RefreshQueue } from "./refresh-queue.js";
 
 export function reportTransportFailure(
   url: string,
@@ -29,8 +30,49 @@ export function reportTransportFailure(
   }
 }
 
+export function reportTransportError(
+  url: string,
+  error: unknown,
+  provider: BaseProvider.Api,
+  targets: readonly Target[],
+  history: QuoteHistory,
+  breaker: CircuitBreaker,
+  now: number,
+  interval: number,
+  state: FailureState,
+  setState: (next: FailureState) => void,
+  reportAll: (error: Error) => void,
+  intents: Set<string>,
+  queue: RefreshQueue,
+): void {
+  intents.delete(url);
+  queue.delete(url);
+  reportTransportFailure(
+    url,
+    error,
+    provider,
+    targets,
+    history,
+    breaker,
+    now,
+    interval,
+    state,
+    setState,
+    reportAll,
+  );
+}
+
 export function canResume(state: FailureState, now: number): boolean {
   return state.rateLimitUntil <= now && state.serverBlockedUntil <= now;
+}
+
+export function transportDeadlines(
+  nextAllowed: number,
+  blockedUntil: number,
+  rateLimitUntil: number,
+  serverBlockedUntil: number,
+): readonly number[] {
+  return [nextAllowed, blockedUntil, rateLimitUntil, serverBlockedUntil];
 }
 
 export function preserveRateLimit(state: FailureState): boolean {
@@ -45,4 +87,23 @@ export function resumeTransport(state: FailureState, now: number): FailureState 
     rateLimitUntil: state.rateLimitUntil,
     serverBlockedUntil: state.serverBlockedUntil,
   };
+}
+
+export function reconcileTransport(
+  state: FailureState,
+  now: number,
+  hasTargets: boolean,
+  online: boolean,
+  hasCancellable: boolean,
+  checkAge: () => void,
+  schedule: () => void,
+): FailureState {
+  const next = resumeTransport(state, now);
+  if (hasTargets) {
+    checkAge();
+  }
+  if (online && hasTargets && !hasCancellable) {
+    schedule();
+  }
+  return next;
 }

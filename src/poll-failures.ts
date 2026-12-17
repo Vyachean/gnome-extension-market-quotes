@@ -31,6 +31,7 @@ export function updateFailureState(
       blockedUntil: 0,
       failures: 0,
       rateLimitUntil: 0,
+      serverBlockedUntil: next.serverBlockedUntil,
     };
     breaker.recordSuccess();
     return { blocked: undefined, state: recovered };

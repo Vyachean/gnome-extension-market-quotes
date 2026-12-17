@@ -4,13 +4,16 @@ import { CircuitBreaker, toError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import { timeoutRemove } from "./timeouts.js";
 import type { Subscriber, Target } from "./poll-types.js";
-import { collectTargets, nextUrl, startUpdates, targetsForUrl } from "./poll-targets.js";
+import { configureTargets } from "./poll-targets.js";
 import { QuoteHistory } from "./quote-history.js";
 import * as PollConstants from "./poll-constants.js";
 import { RefreshQueue } from "./refresh-queue.js";
-import { requestRefresh, updateNetworkAvailability } from "./poll-refresh.js";
-import { checkAge, reportTargets, schedulePoll } from "./poll-timers.js";
-import { reportTransportFailure, resumeTransport } from "./poll-transport.js";
+import { requestSubscriberRefresh, updateNetworkAvailability } from "./poll-refresh.js";
+import { reportTargets, schedulePoll } from "./poll-timers.js";
+import { updateAgeTimer } from "./poll-age.js";
+import { reconcileTransport, reportTransportError, transportDeadlines } from "./poll-transport.js";
+import { receiveQuote } from "./poll-receive.js";
+import { runPoll } from "./poll-runner.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -74,32 +77,25 @@ export class PollLoop {
   }
   public setSubscribers(subscribers: readonly Subscriber[], userAgent: string): void {
     this.userAgent = userAgent;
-    const next = collectTargets(this.provider, subscribers);
+    const next = configureTargets(
+      this.provider,
+      subscribers,
+      this.history,
+      this.refreshQueue,
+      this.refreshIntents,
+      this.attempts,
+      this.activeUrl,
+      () => {
+        this.cancelRequest();
+      },
+      () => {
+        timeoutRemove(this.ageSource);
+        this.ageSource = undefined;
+      },
+    );
     this.targets = next;
-    this.history.retain(next);
-    const urls = new Set(next.map((target) => target.url));
-    this.refreshQueue.retain(urls);
-    for (const url of this.refreshIntents) {
-      if (!urls.has(url)) {
-        this.refreshIntents.delete(url);
-      }
-    }
-    for (const url of this.attempts.keys()) {
-      if (!urls.has(url)) {
-        this.attempts.delete(url);
-      }
-    }
-    if (next.length === 0 || (this.activeUrl !== undefined && !urls.has(this.activeUrl))) {
-      this.cancelRequest();
-    }
     if (next.length === 0) {
-      this.refreshQueue.clear();
-      timeoutRemove(this.ageSource);
-      this.ageSource = undefined;
       return;
-    }
-    for (const target of next) {
-      this.history.replay(target);
     }
     this.checkAge();
     if (
@@ -134,17 +130,18 @@ export class PollLoop {
     this.resumeAfterTransportChange();
   }
   public requestRefresh(subscriber: Subscriber): void {
-    const target = this.targets.find((candidate) => candidate.subscribers.includes(subscriber));
-    if (target === undefined) {
-      return;
-    }
-    requestRefresh(
-      target.url,
+    requestSubscriberRefresh(
+      subscriber,
+      this.targets,
       this.online,
       this.activeUrl,
       this.now(),
-      this.targets,
-      [this.nextAllowed, this.blockedUntil, this.rateLimitUntil, this.serverBlockedUntil],
+      transportDeadlines(
+        this.nextAllowed,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+      ),
       this.refreshIntents,
       this.refreshQueue,
       () => {
@@ -170,27 +167,29 @@ export class PollLoop {
     }
     this.source = schedulePoll(
       this.now(),
-      [this.nextAllowed, this.blockedUntil, this.rateLimitUntil, this.serverBlockedUntil],
+      transportDeadlines(
+        this.nextAllowed,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+      ),
       () => {
         this.start(cancellable);
       },
     );
   }
   private checkAge(): void {
-    this.ageSource = checkAge(
+    this.ageSource = updateAgeTimer(
       this.targets,
       this.history,
       this.now(),
       this.interval,
       this.ageSource,
       () => {
-        this.ageExpired();
+        this.ageSource = undefined;
+        this.checkAge();
       },
     );
-  }
-  private ageExpired(): void {
-    this.ageSource = undefined;
-    this.checkAge();
   }
   private reportAll(error: Error): void {
     reportTargets(this.targets, this.history, error);
@@ -203,10 +202,7 @@ export class PollLoop {
     this.breaker.recordSuccess();
   }
   private resumeAfterTransportChange(): void {
-    if (this.targets.length > 0) {
-      this.checkAge();
-    }
-    const state = resumeTransport(
+    const state = reconcileTransport(
       {
         blockedError: this.blockedError,
         blockedUntil: this.blockedUntil,
@@ -215,29 +211,42 @@ export class PollLoop {
         serverBlockedUntil: this.serverBlockedUntil,
       },
       this.now(),
+      this.targets.length > 0,
+      this.online,
+      this.cancellable !== undefined,
+      () => {
+        this.checkAge();
+      },
+      () => {
+        const cancellable = new Gio.Cancellable();
+        this.cancellable = cancellable;
+        this.schedule(cancellable);
+      },
     );
     this.blockedUntil = state.blockedUntil;
     this.blockedError = state.blockedError;
-    if (this.online && this.targets.length > 0 && this.cancellable === undefined) {
-      const cancellable = new Gio.Cancellable();
-      this.cancellable = cancellable;
-      this.schedule(cancellable);
-    }
   }
   private receive(url: string, data: unknown): void {
-    const date = new Date();
-    this.resetRecovery();
-    this.refreshIntents.delete(url);
-    this.refreshQueue.delete(url);
-    for (const target of targetsForUrl(this.targets, url)) {
-      this.history.receive(this.provider, target, data, date, this.now());
-    }
-    this.checkAge();
+    receiveQuote(
+      this.provider,
+      url,
+      data,
+      this.targets,
+      this.history,
+      this.refreshQueue,
+      this.refreshIntents,
+      this.now(),
+      new Date(),
+      () => {
+        this.resetRecovery();
+      },
+      () => {
+        this.checkAge();
+      },
+    );
   }
   private reportTransportError(url: string, error: unknown): void {
-    this.refreshIntents.delete(url);
-    this.refreshQueue.delete(url);
-    reportTransportFailure(
+    reportTransportError(
       url,
       error,
       this.provider,
@@ -263,53 +272,43 @@ export class PollLoop {
       (blocked) => {
         this.reportAll(blocked);
       },
+      this.refreshIntents,
+      this.refreshQueue,
     );
   }
   private async run(cancellable: Gio.Cancellable): Promise<void> {
-    try {
-      if (this.cancellable !== cancellable) {
-        return;
-      }
-      if (
-        this.blockedUntil > this.now() ||
-        this.rateLimitUntil > this.now() ||
-        this.serverBlockedUntil > this.now() ||
-        this.nextAllowed > this.now()
-      ) {
-        return;
-      }
-      if (this.breaker.isOpen()) {
-        this.blockedUntil = this.now() + this.interval;
-        return;
-      }
-      const url = this.refreshQueue.take(nextUrl(this.targets, this.attempts));
-      if (url === undefined) {
-        return;
-      }
-      this.attempts.set(url, this.now());
-      this.activeUrl = url;
-      this.nextAllowed = this.now() + this.interval;
-      startUpdates(this.targets, url);
-      if (this.cancellable !== cancellable) {
-        return;
-      }
-      try {
-        const data = await this.request(url, { cancellable, userAgent: this.userAgent });
-        if (this.cancellable === cancellable) {
-          this.receive(url, data);
-        }
-      } catch (error: unknown) {
-        if (this.cancellable === cancellable) {
-          this.reportTransportError(url, error);
-        }
-      } finally {
-        if (this.cancellable === cancellable) {
-          this.activeUrl = undefined;
-          this.nextAllowed = this.now() + this.interval;
-        }
-      }
-    } finally {
-      this.schedule(cancellable);
-    }
+    await runPoll(cancellable, {
+      attempts: this.attempts,
+      breakerOpen: () => this.breaker.isOpen(),
+      cancellable: () => this.cancellable,
+      deadlines: () =>
+        transportDeadlines(
+          this.nextAllowed,
+          this.blockedUntil,
+          this.rateLimitUntil,
+          this.serverBlockedUntil,
+        ),
+      fail: (url, error) => {
+        this.reportTransportError(url, error);
+      },
+      interval: this.interval,
+      now: this.now,
+      queue: this.refreshQueue,
+      receive: (url, data) => {
+        this.receive(url, data);
+      },
+      request: this.request,
+      schedule: (active) => {
+        this.schedule(active);
+      },
+      setActiveUrl: (url) => {
+        this.activeUrl = url;
+      },
+      setNextAllowed: (time) => {
+        this.nextAllowed = time;
+      },
+      targets: () => this.targets,
+      userAgent: () => this.userAgent,
+    });
   }
 }
