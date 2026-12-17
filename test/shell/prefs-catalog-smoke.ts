@@ -44,12 +44,14 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   const first = new Gio.Cancellable();
   const second = new Gio.Cancellable();
   const firstResult = loadProviderCatalog("kraken", first);
+  const firstOutcome = firstResult.then(
+    () => ({ rejected: false }),
+    () => ({ rejected: true }),
+  );
   const secondResult = loadProviderCatalog("kraken", second);
   assert(readFetchCount() === 1, "Concurrent catalog loads were not shared");
   first.cancel();
-  await firstResult.then(() => {
-    throw new Error("Cancelled subscriber received a result");
-  });
+  assert((await firstOutcome).rejected, "Cancelled subscriber received a result");
   assert(sharedCancellable?.is_cancelled() === false, "One subscriber cancelled shared work");
   complete(catalogResponse);
   await secondResult;
@@ -65,10 +67,12 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   });
   const cancelled = new Gio.Cancellable();
   const cancelledResult = loadProviderCatalog("kraken", cancelled);
+  const cancelledOutcome = cancelledResult.then(
+    () => ({ rejected: false }),
+    () => ({ rejected: true }),
+  );
   cancelled.cancel();
-  await cancelledResult.then(() => {
-    throw new Error("Cancelled final subscriber received a result");
-  });
+  assert((await cancelledOutcome).rejected, "Cancelled final subscriber received a result");
   assert(sharedCancellable.is_cancelled(), "Last subscriber did not cancel shared work");
   deferredResponse.resolve(catalogResponse);
   await new Promise<void>((resolve) => {
