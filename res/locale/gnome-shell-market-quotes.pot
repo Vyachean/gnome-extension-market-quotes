@@ -248,7 +248,7 @@ msgstr ""
 msgid "Rate"
 msgstr ""
 
-msgid "Base changed. Load suggestions again for the selected base."
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
 msgstr ""
 
 msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"

@@ -2,6 +2,7 @@ import Gio from "gi://Gio";
 import { getJSON } from "../http.js";
 import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
+import { validateSymbol } from "../validation.js";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -12,6 +13,10 @@ const FRESH_MS = FRESH_HOURS * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MILLISECO
 const MAX_CATALOG_PAIRS = 20_000;
 const MAX_QUOTE_SUGGESTIONS = 2000;
 const cache = new Map<string, { catalog: ProviderSuggestions; fetchedAt: number }>();
+function catalogCacheKey(key: string, baseConditioned: boolean, base: string): string {
+  return baseConditioned ? `${key}:${validateSymbol(base).toUpperCase()}` : key;
+}
+
 interface SharedRequest {
   readonly cancellable: Gio.Cancellable;
   readonly promise: Promise<ProviderSuggestions>;
@@ -36,7 +41,8 @@ export function setCatalogFetcherForTests(
 }
 
 export function expireProviderCatalogForTests(key: string, base: string): void {
-  const cacheKey = `${key}:${base}`;
+  const provider = getProvider(key);
+  const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
   const cached = cache.get(cacheKey);
   if (cached !== undefined) {
     cached.fetchedAt = 0;
@@ -114,7 +120,7 @@ export async function loadProviderCatalog(
   if (provider.catalogUrl === undefined || provider.loadCatalog === undefined) {
     throw new Error("Market discovery is unavailable for this provider");
   }
-  const cacheKey = `${key}:${base}`;
+  const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
   const cached = cache.get(cacheKey);
   if (cached !== undefined && Date.now() - cached.fetchedAt < FRESH_MS) {
     return { catalog: cached.catalog, stale: false };

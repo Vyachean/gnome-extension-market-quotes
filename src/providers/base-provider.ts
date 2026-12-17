@@ -66,6 +66,8 @@ interface ProviderDefinition {
   readonly getDefaultTicker?: () => Ticker;
   readonly getCatalog?: (base?: string) => string;
   readonly parseCatalog?: (data: unknown, base?: string) => ProviderSuggestions;
+  /** Catalog response depends on the requested base currency. */
+  readonly catalogBaseConditioned?: boolean;
   readonly retired?: boolean;
 }
 
@@ -75,6 +77,7 @@ export interface Api extends Omit<Required<ProviderDefinition>, "getCatalog" | "
   readonly parseData: (data: unknown, ticker: Ticker) => number;
   readonly loadCatalog: ((data: unknown, base?: string) => ProviderSuggestions) | undefined;
   readonly catalogUrl: ((base?: string) => string) | undefined;
+  readonly catalogBaseConditioned: boolean;
 }
 
 function checkedTicker(ticker: Ticker): Ticker {
@@ -86,6 +89,7 @@ export function defineProvider(definition: ProviderDefinition): Api {
   return Object.freeze({
     apiDocs: definition.apiDocs,
     apiName: definition.apiName,
+    catalogBaseConditioned: definition.catalogBaseConditioned ?? false,
     catalogUrl: definition.getCatalog,
     getDefaultTicker: (): Ticker => checkedTicker(getDefaultTicker()),
     getLabel: ({ base, quote }: Ticker): string => `${definition.apiName} ${base}/${quote}`,

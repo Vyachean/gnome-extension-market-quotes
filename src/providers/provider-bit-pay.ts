@@ -7,6 +7,7 @@ export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://bitpay.com/api"]],
 
   apiName: "BitPay",
+  catalogBaseConditioned: true,
 
   getCatalog: (base?: string): string =>
     `https://bitpay.com/api/rates/${encodeURIComponent(validateSymbol(base).toUpperCase())}`,

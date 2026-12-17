@@ -20,6 +20,37 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve };
 }
 
+async function checkCacheKeyCapabilities(catalogResponse: unknown): Promise<void> {
+  const pairAcrossBases = deferred<unknown>();
+  let pairFetches = 0;
+  const pairFetchCount = (): number => pairFetches;
+  setCatalogFetcherForTests(() => {
+    pairFetches += 1;
+    return pairAcrossBases.promise;
+  });
+  const pairOne = loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
+  const pairTwo = loadProviderCatalog("kraken", "ETH", new Gio.Cancellable());
+  assert(pairFetchCount() === 1, "Pair catalogs across bases did not share a request");
+  pairAcrossBases.resolve(catalogResponse);
+  await Promise.all([pairOne, pairTwo]);
+  await loadProviderCatalog("kraken", "ETH", new Gio.Cancellable());
+  assert(pairFetchCount() === 1, "Pair catalog cache was incorrectly base-qualified");
+
+  let rateFetches = 0;
+  const rateBases = new Set<string>();
+  setCatalogFetcherForTests((url) => {
+    rateFetches += 1;
+    const base = url.slice(url.indexOf("currency=") + "currency=".length);
+    rateBases.add(base);
+    return Promise.resolve({ data: { currency: base, rates: { EUR: "0.9", USD: "1" } } });
+  });
+  await loadProviderCatalog("coinbase", "btc", new Gio.Cancellable());
+  await loadProviderCatalog("coinbase", "BTC", new Gio.Cancellable());
+  await loadProviderCatalog("coinbase", "ETH", new Gio.Cancellable());
+  assert(rateFetches === 2, "Normalized rate bases did not cache independently");
+  assert(rateBases.size === 2, "Rate request URLs mixed normalized bases");
+}
+
 const catalogResponse = {
   error: [],
   result: {
@@ -73,6 +104,7 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   assert(!cached.stale && readFetchCount() === 1, "Successful result was not cached");
 
   await checkStaleFallback();
+  await checkCacheKeyCapabilities(catalogResponse);
 
   const deferredResponse = deferred<unknown>();
   setCatalogFetcherForTests((_url, options) => {
@@ -118,6 +150,9 @@ export function checkBaseConditionedGtkChoices(): void {
   const status = new Adw.ActionRow();
   const options = parseIndicator(JSON.stringify({ api: "coinbase", base: "BTC", quote: "JPY" }));
   let changed = 0;
+  quoteEntry.connect("notify::text", () => {
+    syncMarketChoices(options);
+  });
   showMarketChoices(
     editor,
     { base: "BTC", kind: "base-quotes", quotes: ["EUR", "USD"] },
@@ -168,4 +203,12 @@ export function checkBaseConditionedGtkChoices(): void {
     "Base change retained incompatible rates",
   );
   assert(preservedQuote() === beforeBaseChange, "Base change overwrote the user's quote value");
+  options.base = "BTC";
+  baseEntry.text = "BTC";
+  syncMarketChoices(options);
+  const stableModel = dropdown.model;
+  options.quote = "USD";
+  quoteEntry.text = "USD";
+  syncMarketChoices(options);
+  assert(dropdown.model === stableModel, "Unchanged rate suggestions recreated the GTK model");
 }

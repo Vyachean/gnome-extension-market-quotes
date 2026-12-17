@@ -7,6 +7,7 @@ export const provider = BaseProvider.defineProvider({
   apiDocs: [["API Docs", "https://developers.coinbase.com/api/v2#exchange-rates"]],
 
   apiName: "Coinbase",
+  catalogBaseConditioned: true,
 
   getCatalog: (base?: string): string =>
     `https://api.coinbase.com/v2/exchange-rates?currency=${encodeURIComponent(validateSymbol(base).toUpperCase())}`,

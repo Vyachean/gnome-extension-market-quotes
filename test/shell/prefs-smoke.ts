@@ -11,6 +11,7 @@ import {
   checkBaseConditionedGtkChoices,
   checkCatalogRequestLifecycle,
 } from "./prefs-catalog-smoke.js";
+import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -283,6 +284,7 @@ async function main(): Promise<void> {
     await checkCatalogRequestLifecycle();
     checkBaseConditionedGtkChoices();
     await checkCatalogSelection(page, settings, initial);
+    await checkEditorCatalogBaseChanges(page, settings, initial);
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
     checkOverflow(page, settings, initial);

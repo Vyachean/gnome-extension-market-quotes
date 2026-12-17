@@ -32,7 +32,6 @@ export function hideMarketChoices(options: IndicatorOptions, translate: Translat
   previous.status.subtitle = translate("Provider changed. Load markets for the selected provider.");
   previousSelectors.delete(options);
 }
-
 function quotesForBase(catalog: MarketCatalog, base: string): string[] {
   const values = [
     ...new Set(
@@ -41,18 +40,14 @@ function quotesForBase(catalog: MarketCatalog, base: string): string[] {
   ].toSorted();
   return values;
 }
-
 function choices(values: readonly string[], placeholder: string): string[] {
   return [placeholder, ...values];
 }
-
 const INDEX_NOT_FOUND = -1;
-
 function selectionIndex(values: readonly string[], selected: string): number {
   const index = values.indexOf(selected);
   return index === INDEX_NOT_FOUND ? 0 : index + 1;
 }
-
 function modelMatches(dropdown: Gtk.DropDown, values: readonly string[]): boolean {
   const model = dropdown.get_model();
   if (!(model instanceof Gtk.StringList) || model.get_n_items() !== values.length) {
@@ -75,11 +70,12 @@ function updateQuoteModel(
 }
 
 function withSyncGuard(syncing: { value: boolean }, update: () => void): void {
+  const previous = syncing.value;
   syncing.value = true;
   try {
     update();
   } finally {
-    syncing.value = false;
+    syncing.value = previous;
   }
 }
 
@@ -143,6 +139,24 @@ function connectSelectorEvents(
   };
 }
 
+function syncBaseQuoteChoices(
+  options: IndicatorOptions,
+  catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
+  dropdown: Gtk.DropDown,
+  placeholder: string,
+  status: Adw.ActionRow,
+  stale: boolean,
+  translate: Translate,
+): void {
+  const matches = options.base.trim().toUpperCase() === catalog.base;
+  const values = matches ? choices(catalog.quotes, placeholder) : [placeholder];
+  if (!modelMatches(dropdown, values)) {
+    dropdown.set_model(Gtk.StringList.new(values));
+  }
+  dropdown.selected = matches ? selectionIndex(catalog.quotes, options.quote) : 0;
+  status.subtitle = baseQuoteStatus(matches, stale, translate);
+}
+
 function showBaseQuoteChoices(
   editor: Adw.ExpanderRow,
   catalog: Extract<ProviderSuggestions, { kind: "base-quotes" }>,
@@ -163,16 +177,19 @@ function showBaseQuoteChoices(
     selected: selectionIndex(catalog.quotes, options.quote),
   });
   row.add_suffix(dropdown);
-  const state = { disposed: false, syncing: false };
+  const state = { disposed: false };
+  const syncGuard = { value: false };
   dropdown.connect("notify::selected", () => {
-    if (state.disposed || state.syncing || options.base.toUpperCase() !== catalog.base) {
+    if (state.disposed || syncGuard.value || options.base.trim().toUpperCase() !== catalog.base) {
       return;
     }
     const quote = catalog.quotes[dropdown.selected - 1];
     if (quote !== undefined) {
-      options.quote = quote;
-      quoteEntry.text = quote;
-      changed();
+      withSyncGuard(syncGuard, () => {
+        options.quote = quote;
+        quoteEntry.text = quote;
+        changed();
+      });
     }
   });
   editor.add_row(row);
@@ -184,26 +201,16 @@ function showBaseQuoteChoices(
     rows: [row],
     status,
     sync: () => {
-      if (state.disposed) {
-        return;
+      if (!state.disposed) {
+        withSyncGuard(syncGuard, () => {
+          syncBaseQuoteChoices(options, catalog, dropdown, placeholder, status, stale, translate);
+        });
       }
-      state.syncing = true;
-      if (options.base.toUpperCase() === catalog.base) {
-        dropdown.set_model(Gtk.StringList.new(choices(catalog.quotes, placeholder)));
-        dropdown.selected = selectionIndex(catalog.quotes, options.quote);
-      } else {
-        dropdown.set_model(Gtk.StringList.new([placeholder]));
-        dropdown.selected = 0;
-      }
-      status.subtitle = baseQuoteStatus(
-        options.base.toUpperCase() === catalog.base,
-        stale,
-        translate,
-      );
-      state.syncing = false;
     },
   });
-  status.subtitle = baseQuoteStatus(options.base.toUpperCase() === catalog.base, stale, translate);
+  withSyncGuard(syncGuard, () => {
+    syncBaseQuoteChoices(options, catalog, dropdown, placeholder, status, stale, translate);
+  });
 }
 
 function showPairChoices(
