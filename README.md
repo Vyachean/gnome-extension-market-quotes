@@ -60,14 +60,23 @@ Preference suggestions are available from 15 configured providers. Kraken, HitBT
 
 ## Quote refresh and freshness
 
-Each provider has a shared sequential request budget. Unique URLs take turns; indicators
-sharing a URL reuse its response. For example, three distinct Coinbase base currencies
-take approximately three minutes plus request time to refresh, not one minute. Settings
-changes cannot bypass the shared interval or server cooldown.
+Each provider has one in-flight request at a time. Its configured interval is the
+minimum delay after a response completes before the next URL can be requested. Unique
+URLs take turns; indicators sharing a URL reuse its response and do not consume another
+request slot. There is no faster per-URL cadence: with N unique URLs, a URL is revisited
+after N request slots. For three distinct Coinbase base currencies, that is at least
+three minutes, plus the time spent on the requests in between. A request is bounded to
+30 seconds. The HTTP transport also enforces a rolling per-host budget of eight requests
+per second; provider scheduling is slower and single-flight. Settings changes cannot
+bypass the shared interval or server cooldown. Adding, removing, or reordering targets
+preserves attempt times for URLs that remain configured, and oldest-attempt-first
+selection prevents a configured URL from being skipped indefinitely.
 
 A warning marks a failed or outdated quote without discarding its last valid value. The
 age threshold accounts for the number of unique URLs, the request interval and the
-30-second request deadline. Receipt time is not the market source timestamp. Age checks
+30-second request deadline. That threshold is a stale-warning bound, not a guarantee
+that a provider will return a fresh market value; outages and server cooldowns can
+extend it. Receipt time is not the market source timestamp. Age checks
 use monotonic elapsed time and conservatively account for wall-clock advances (including
 suspend); a forward clock adjustment can also mark a quote outdated.
 
@@ -157,4 +166,3 @@ On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log outp
 - https://github.com/omerta - Buda support
 - https://github.com/sha-265 - Bit2C support
 - https://github.com/proro485 - Gate.io, MEXC support
-
