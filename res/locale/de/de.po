@@ -227,6 +227,9 @@ msgstr "Vorgeschlagene Kurswährung"
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr "Teilweiser Anbieterkatalog geladen; manuelle Werte sind weiterhin möglich"
 
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Paarhinweise geladen; der aktuelle Handelsstatus ist nicht verifiziert. Manuelle Werte sind weiterhin möglich"
+
 msgid "Provider catalog loaded"
 msgstr "Anbieterkatalog geladen"
 msgid "Refresh"

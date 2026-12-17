@@ -70,7 +70,7 @@ export function parseCexioCatalog(data: unknown): MarketCatalog {
   const pairs = list(field(payload, "pairs")).map((row) =>
     pair(field(row, "symbol1"), field(row, "symbol2")),
   );
-  return catalog(pairs);
+  return Object.assign(catalog(pairs), { currentTradingStatus: "unverified" as const });
 }
 
 export function parseGateCatalog(data: unknown): MarketCatalog {

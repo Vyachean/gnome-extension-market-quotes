@@ -218,6 +218,9 @@ msgstr ""
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
 
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr ""
+
 msgid "Provider catalog loaded"
 msgstr ""
 

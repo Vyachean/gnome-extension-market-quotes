@@ -3,7 +3,7 @@ import Gtk from "gi://Gtk";
 import type { MarketCatalog, ProviderSuggestions } from "../providers/base-provider.js";
 import type { IndicatorOptions } from "../settings.js";
 import type { Translate } from "./indicator-editor.js";
-import { baseQuoteStatus } from "./base-quote-status.js";
+import { baseQuoteStatus, pairCatalogStatus } from "./base-quote-status.js";
 
 const previousSelectors = new WeakMap<
   IndicatorOptions,
@@ -225,12 +225,12 @@ function showPairChoices(
   translate: Translate,
 ): void {
   hideMarketChoices(options, translate);
-  status.subtitle = catalog.exhaustive
-    ? translate("Provider catalog loaded")
-    : translate("Partial provider catalog loaded; manual values remain supported");
-  if (stale) {
-    status.subtitle = translate("Showing stale cached suggestions; manual values remain supported");
-  }
+  status.subtitle = pairCatalogStatus(
+    catalog.currentTradingStatus,
+    catalog.exhaustive,
+    stale,
+    translate,
+  );
   const bases = [...new Set(catalog.pairs.map((market) => market.base))].toSorted();
   const placeholder = translate("Manual value");
   const initialQuotes = quotesForBase(catalog, options.base);

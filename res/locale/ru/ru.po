@@ -227,6 +227,9 @@ msgstr "Предлагаемая валюта котировки"
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr "Загружен неполный каталог поставщика; валюты по-прежнему можно вводить вручную"
 
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Подсказки пар загружены; текущий статус торгов не проверен. Валюты по-прежнему можно вводить вручную"
+
 msgid "Provider catalog loaded"
 msgstr "Каталог поставщика загружен"
 msgid "Refresh"

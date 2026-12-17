@@ -227,6 +227,9 @@ msgstr "Cotización sugerida"
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr "Catálogo parcial del proveedor cargado; puedes seguir introduciendo valores manualmente"
 
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Sugerencias de pares cargadas; el estado actual de negociación no está verificado. Puedes seguir introduciendo valores manualmente"
+
 msgid "Provider catalog loaded"
 msgstr "Catálogo del proveedor cargado"
 msgid "Refresh"
