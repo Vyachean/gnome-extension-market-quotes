@@ -36,7 +36,32 @@ function subscriber(
   };
 }
 
-export async function checkManualRefreshLifecycle(): Promise<void> {
+async function checkOfflineReconnect(): Promise<void> {
+  let reconnectCalls = 0;
+  const states: string[] = [];
+  const reconnectSubscriber = subscriber((state) => {
+    states.push(state);
+  });
+  const reconnectLoop = new PollLoop(getProvider("coinbase"), () => {
+    reconnectCalls += 1;
+    return Promise.resolve({ data: { currency: "BTC", rates: { GEL: "200" } } });
+  });
+  try {
+    reconnectLoop.setNetworkAvailable(false);
+    reconnectLoop.setSubscribers([reconnectSubscriber], "test");
+    reconnectLoop.requestRefresh(reconnectSubscriber);
+    reconnectLoop.setNetworkAvailable(true);
+    await wait(30);
+    assert(reconnectCalls === 1, "Offline manual refresh did not resume on reconnect");
+    assert(states.includes("queued"), "Reconnect did not restore queued refresh feedback");
+  } finally {
+    reconnectLoop.destroy();
+  }
+}
+
+async function checkManualRefreshLifecycle(): Promise<void> {
+  await checkOfflineReconnect();
+
   let now = 0;
   let calls = 0;
   let resolveFirst: ((value: unknown) => void) | undefined;
@@ -66,6 +91,11 @@ export async function checkManualRefreshLifecycle(): Promise<void> {
     assert(calls === 1, "Shared URL started duplicate automatic requests");
     loop.requestRefresh(first);
     assert(states.includes("first:loading"), "Active request did not show loading feedback");
+    loop.invalidateTransport();
+    now = 60_000;
+    loop.requestRefresh(first);
+    await wait(30);
+    assert(calls === 2, "Transport invalidation lost the active manual refresh intent");
     loop.setNetworkAvailable(false);
     loop.requestRefresh(shared);
     assert(states.includes("shared:offline"), "Offline refresh did not show offline feedback");
@@ -73,11 +103,11 @@ export async function checkManualRefreshLifecycle(): Promise<void> {
     resolveFirst?.({ data: { currency: "BTC", rates: { GEL: "100" } } });
     loop.setNetworkAvailable(true);
     await wait(30);
-    assert(calls === 1, "Reconnect started duplicate request before request budget elapsed");
-    now = 60_000;
+    assert(calls === 2, "Reconnect started duplicate request before request budget elapsed");
+    now = 120_000;
     loop.invalidateTransport();
     await wait(30);
-    assert(calls === 2, "Pending offline refresh did not resume after the request budget");
+    assert(calls === 3, "Pending offline refresh did not resume after the request budget");
     loop.requestRefresh(first);
     assert(states.includes("first:cooldown"), "Refresh during cooldown did not report cooldown");
     loop.setSubscribers([shared], "test");
@@ -88,3 +118,5 @@ export async function checkManualRefreshLifecycle(): Promise<void> {
     loop.destroy();
   }
 }
+
+export { checkManualRefreshLifecycle };

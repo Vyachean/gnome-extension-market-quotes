@@ -116,9 +116,11 @@ export class PollLoop {
     }
   }
   public setNetworkAvailable(available: boolean): void {
-    this.online = updateNetworkAvailability(
+    const previous = this.online;
+    this.online = available;
+    updateNetworkAvailability(
       available,
-      this.online,
+      previous,
       this.refreshIntents,
       this.targets,
       this.refreshQueue,
@@ -131,6 +133,9 @@ export class PollLoop {
     );
   }
   public invalidateTransport(): void {
+    if (this.activeUrl !== undefined && this.refreshIntents.has(this.activeUrl)) {
+      this.refreshQueue.enqueue(this.activeUrl);
+    }
     this.cancelRequest();
     this.resumeAfterTransportChange();
   }
