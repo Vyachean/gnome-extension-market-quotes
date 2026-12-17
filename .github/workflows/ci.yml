@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source_sha:
+        description: Exact commit to check
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -15,13 +20,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source:
+    runs-on: ubuntu-26.04
+    outputs:
+      sha: ${{ steps.validate.outputs.sha }}
+    steps:
+      - id: validate
+        env:
+          INPUT_SHA: ${{ inputs.source_sha }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="${INPUT_SHA:-$EVENT_SHA}"
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+
   quality:
     name: Required quality checks
+    needs: source
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -44,6 +66,9 @@ jobs:
         run: |
           python3 scripts/tools/check_version.py
           python3 -m unittest discover -s scripts/tools -p 'test_*.py'
+
+      - name: Lint GitHub workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
 
       - name: Typecheck
         run: npm run typecheck
@@ -112,12 +137,13 @@ jobs:
 
   shell-integration:
     name: GNOME Shell 51 integration
-    needs: quality
+    needs: [source, quality]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

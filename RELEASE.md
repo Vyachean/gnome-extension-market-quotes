@@ -1,18 +1,16 @@
-# Release process
+# Release procedure
 
-1. Merge reviewed changes to master only after required CI checks pass. Confirm both required checks, including the real headless GNOME Shell 51 integration test and GTK preferences localization. Review scheduled live API results separately. The quality job also verifies the exact built ZIP with the published Extstream 1.0.0 binary, pinned by SHA-256.
-2. Update `package.json` and both version entries in `package-lock.json` in a reviewed PR. The release gate requires the tag to exactly match the package version with a `v` prefix. Keep the independent fork UUID `market-quotes@vyachean.github.io` and settings schema `org.gnome.shell.extensions.market-quotes`; GNOME metadata `version`, if present, is a positive integer independent of SemVer.
-3. Create a new SemVer-style tag on the verified master commit, e.g. `v1.2.3`. Stable tags must have three numeric components without leading zeroes; suffixes are reserved for prereleases.
-4. Dispatch the release workflow against that tag:
+1. Run **Prepare version PR** from `master` and choose one stable bump. The workflow refuses nonmonotonic versions and concurrent version candidates. It reuses an already open matching version PR.
+2. Review that the PR changes only `version` in `package.json`, `package-lock.json`, and the lockfile root package entry. The automated release gate enforces this version-only JSON criterion.
+3. The generated PR triggers CI through its `pull_request` event. GitHub may hold workflow runs caused by `GITHUB_TOKEN`-created PRs for approval. A maintainer must approve those PR runs in Actions, then verify both required PR checks passed before merging. A manually dispatched CI run on the branch does not attach checks to the PR and does not satisfy required status checks.
+4. A merge that changes package version on master triggers release preparation. It validates the version-only diff and monotonicity against existing stable tags, runs the reusable CI workflow against the exact source SHA, and rechecks that SHA is still current master before creating or verifying the tag. It then creates or resumes a **draft** release and uploads the verified ZIP and SHA256 checksum. It never publishes.
+5. If preparation fails before tag creation, after tag creation, or while creating/uploading a draft, resolve the cause and run **Prepare draft release** manually with the `master` ref selected. Set `retry_sha` to the full SHA of the exact merged version-bump commit shown in the PR merge history. The workflow verifies that SHA is an ancestor of current master, that its first-parent change is version-only and monotonic against stable tags, and reruns CI on that SHA. It binds the artifact and tag to that same commit. A retry can create a missing tag, verify an existing tag at that SHA, create a missing draft, or replace matching draft assets. It refuses mismatched tags, published releases, and release-state lookup errors. Never delete/recreate or move tags. Stable version tags use three numeric components without leading zeroes; the bump workflow does not produce prerelease suffixes.
+6. Review the draft notes, archive and runtime evidence. Publish manually only when runtime validation is recorded.
 
-   ```sh
-   gh workflow run release.yml --ref v1.2.3 --repo Vyachean/gnome-extension-market-quotes
-   ```
-
-5. The workflow validates the tag, runs the shared quality/build workflow and creates a **draft** GitHub release with ZIP and SHA256 checksum. Review the archive and release notes. Tags with a prerelease suffix are automatically marked as prereleases. Publish manually only when runtime validation is recorded.
-
-There is no automatic AUR or GNOME Extensions publication and no workflow directly modifies master. Do not reuse or overwrite published version tags.
+There is no automatic AUR or GNOME Extensions publication and no automatic release publication. Workflow write permissions are limited to version branch/PR creation and tag/draft creation. In repository **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**; this is the minimum setting needed for the token-created version PR. GitHub may still hold its CI runs for maintainer approval; approve them in Actions and verify both PR checks before merging. Configure master protection and tag rules independently; do not weaken required checks or permit tag updates. Confirm the #13 ruleset allows the workflow's initial tag creation while prohibiting updates/deletion.
 
 ## Installation and rollback
 
-Publish a standard extension ZIP with a stable asset filename and GitHub asset SHA-256 digest, following [Extstream's publishing guide](https://github.com/Vyachean/extstream/blob/main/docs/extension-publishing.md). No separate installer is maintained. Use consistent numeric stable tags and verify the published asset digest, archive eligibility, and registration with Extstream. The independent fork has its own UUID and GSettings path; refer to the README for explicit migration from the upstream extension. Manual verified ZIP installation remains available.
+Publish a standard extension ZIP with a stable asset filename and its SHA-256 digest, following [Extstream's publishing guide](https://github.com/Vyachean/extstream/blob/main/docs/extension-publishing.md). Verify the published asset digest, archive eligibility and registration with Extstream. Manual verified ZIP installation remains available. Keep this fork's UUID and settings schema independent; use the README for migration details. Native updates do not create a rollback backup, so retain a previously verified ZIP for manual rollback.
+
+The automated draft uploads `market-quotes.shell-extension.zip` and `market-quotes.shell-extension.zip.sha256`; the latter contains the archive's SHA-256 digest. Verify it with `sha256sum -c market-quotes.shell-extension.zip.sha256` after downloading both assets.
