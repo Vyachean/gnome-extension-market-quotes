@@ -193,3 +193,18 @@ msgstr "исходное значение без форматирования"
 
 msgid "Quote is outdated"
 msgstr "Котировка устарела"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Refresh queued"
+msgstr "Обновление в очереди"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "Обновление ожидает окончания паузы между запросами"
+
+msgid "Refreshing quote"
+msgstr "Обновление котировки"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Нет подключения; обновление продолжится после восстановления связи"

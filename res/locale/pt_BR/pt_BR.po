@@ -193,3 +193,18 @@ msgstr "valor original sem formatação adicional"
 
 msgid "Quote is outdated"
 msgstr "A cotação está desatualizada"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Refresh queued"
+msgstr "Atualização na fila"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "A atualização aguarda o intervalo entre solicitações"
+
+msgid "Refreshing quote"
+msgstr "Atualizando cotação"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Sem conexão; a atualização será retomada quando houver conexão"

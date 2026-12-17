@@ -98,6 +98,19 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
   }
 }
 
+/** Queue a refresh through the owning provider loop and its existing budgets. */
+export function requestRefresh(subscriber: Subscriber): void {
+  try {
+    const provider = getProvider(subscriber.options.api);
+    const loop = pollLoops.find((candidate) => candidate.owns(provider));
+    loop?.requestRefresh(subscriber);
+  } catch (error: unknown) {
+    notify(subscriber, () => {
+      subscriber.onUpdateError(toError(error));
+    });
+  }
+}
+
 export function destroy(): void {
   if (networkSignal !== 0) {
     GObject.signal_handler_disconnect(networkMonitor, networkSignal);

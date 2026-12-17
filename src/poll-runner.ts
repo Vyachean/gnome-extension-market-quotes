@@ -1,0 +1,69 @@
+import type Gio from "gi://Gio";
+import type { Target } from "./poll-types.js";
+import type { RefreshQueue } from "./refresh-queue.js";
+import { nextUrl, startUpdates } from "./poll-targets.js";
+
+export interface PollRunner {
+  readonly cancellable: () => Gio.Cancellable | undefined;
+  readonly request: (
+    url: string,
+    options: { cancellable: Gio.Cancellable; userAgent: string },
+  ) => Promise<unknown>;
+  readonly targets: () => readonly Target[];
+  readonly attempts: Map<string, number>;
+  readonly queue: RefreshQueue;
+  readonly now: () => number;
+  readonly deadlines: () => readonly number[];
+  readonly interval: number;
+  readonly breakerOpen: () => boolean;
+  readonly userAgent: () => string;
+  readonly receive: (url: string, data: unknown) => void;
+  readonly fail: (url: string, error: unknown) => void;
+  readonly setActiveUrl: (url: string | undefined) => void;
+  readonly setNextAllowed: (time: number) => void;
+  readonly schedule: (cancellable: Gio.Cancellable) => void;
+}
+
+export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner): Promise<void> {
+  try {
+    if (runner.cancellable() !== cancellable) {
+      return;
+    }
+    const now = runner.now();
+    if (runner.deadlines().some((deadline) => deadline > now)) {
+      return;
+    }
+    if (runner.breakerOpen()) {
+      runner.setNextAllowed(now + runner.interval);
+      return;
+    }
+    const url = runner.queue.take(nextUrl(runner.targets(), runner.attempts));
+    if (url === undefined) {
+      return;
+    }
+    runner.attempts.set(url, now);
+    runner.setActiveUrl(url);
+    runner.setNextAllowed(now + runner.interval);
+    startUpdates(runner.targets(), url);
+    if (runner.cancellable() !== cancellable) {
+      return;
+    }
+    try {
+      const data = await runner.request(url, { cancellable, userAgent: runner.userAgent() });
+      if (runner.cancellable() === cancellable) {
+        runner.receive(url, data);
+      }
+    } catch (error: unknown) {
+      if (runner.cancellable() === cancellable) {
+        runner.fail(url, error);
+      }
+    } finally {
+      if (runner.cancellable() === cancellable) {
+        runner.setActiveUrl(undefined);
+        runner.setNextAllowed(runner.now() + runner.interval);
+      }
+    }
+  } finally {
+    runner.schedule(cancellable);
+  }
+}
