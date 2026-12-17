@@ -121,3 +121,48 @@ export function parseKucoinCatalog(data: unknown): MarketCatalog {
     });
   return catalog(pairs);
 }
+
+export function parseHTXCatalog(data: unknown): MarketCatalog {
+  if (field(data, "status") !== "ok") {
+    throw new Error("HTX catalog unsuccessful");
+  }
+  const rows = list(field(data, "data"));
+  const pairs = rows
+    .filter((row) => field(row, "state") === "online")
+    .map((row) => {
+      const base = field(row, "base-currency");
+      const quote = field(row, "quote-currency");
+      const symbol = field(row, "symbol");
+      if (
+        typeof base !== "string" ||
+        typeof quote !== "string" ||
+        typeof symbol !== "string" ||
+        symbol !== `${base}${quote}`
+      ) {
+        throw new Error("invalid HTX market identifier");
+      }
+      return pair(base, quote);
+    });
+  return catalog(pairs);
+}
+
+export function parseMexcCatalog(data: unknown): MarketCatalog {
+  const rows = list(field(data, "symbols"));
+  const pairs = rows
+    .filter((row) => field(row, "status") === "1")
+    .map((row) => {
+      const base = field(row, "baseAsset");
+      const quote = field(row, "quoteAsset");
+      const symbol = field(row, "symbol");
+      if (
+        typeof base !== "string" ||
+        typeof quote !== "string" ||
+        typeof symbol !== "string" ||
+        symbol !== `${base}${quote}`
+      ) {
+        throw new Error("invalid MEXC market identifier");
+      }
+      return pair(base, quote);
+    });
+  return catalog(pairs);
+}

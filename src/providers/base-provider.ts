@@ -40,15 +40,23 @@ export interface MarketCatalog {
   readonly currentTradingStatus?: "unverified";
 }
 
-export interface BaseQuoteSuggestions {
-  readonly kind: "base-quotes";
+interface BaseConditionedSuggestions {
   readonly base: string;
   readonly quotes: readonly string[];
 }
 
+export interface BaseQuoteSuggestions extends BaseConditionedSuggestions {
+  readonly kind: "base-quotes";
+}
+
+export interface BaseTargetSuggestions extends BaseConditionedSuggestions {
+  readonly kind: "base-targets";
+}
+
 export type ProviderSuggestions =
   | (MarketCatalog & { readonly kind?: "pairs" })
-  | BaseQuoteSuggestions;
+  | BaseQuoteSuggestions
+  | BaseTargetSuggestions;
 
 export interface Options extends Ticker {
   api: string;

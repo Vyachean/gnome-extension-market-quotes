@@ -9,6 +9,7 @@ import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import {
   checkBaseConditionedGtkChoices,
+  checkCoinGeckoTargetGtkChoices,
   checkCatalogRequestLifecycle,
 } from "./prefs-catalog-smoke.js";
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
@@ -283,6 +284,7 @@ async function main(): Promise<void> {
     assert(window.get_mapped(), "Preferences not mapped");
     await checkCatalogRequestLifecycle();
     checkBaseConditionedGtkChoices();
+    checkCoinGeckoTargetGtkChoices();
     await checkCatalogSelection(page, settings, initial);
     await checkEditorCatalogBaseChanges(page, settings, initial);
     await checkEditing(page, settings, initial);

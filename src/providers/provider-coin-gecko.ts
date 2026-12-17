@@ -1,12 +1,19 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseCoinGeckoTargets } from "./catalog.js";
+import { validateSymbol } from "../validation.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
-    ["API Docs", "https://docs.coingecko.com/reference/coins-id-tickers"],
+    ["API Docs", "https://docs.coingecko.com/demo/reference/coins-id-tickers"],
     ["Coins List (JSON)", "https://api.coingecko.com/api/v3/coins/list"],
   ],
 
   apiName: "CoinGecko",
+
+  catalogBaseConditioned: true,
+
+  getCatalog: (base?: string): string =>
+    `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(validateSymbol(base).toLowerCase())}/tickers?page=1`,
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "bitcoin", quote: "usd" }),
 
@@ -29,4 +36,6 @@ export const provider = BaseProvider.defineProvider({
     `https://api.coingecko.com/api/v3/coins/${base}/tickers`.toLowerCase(),
 
   interval: 60,
+
+  parseCatalog: parseCoinGeckoTargets,
 });

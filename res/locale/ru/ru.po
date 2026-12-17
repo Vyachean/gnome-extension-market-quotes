@@ -267,3 +267,9 @@ msgstr "Загружены предложения курсов для базов
 
 msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
 msgstr "Показаны устаревшие предложения курсов для базовой валюты; ручной ввод по-прежнему доступен"
+
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Загружены предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Показаны устаревшие предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"

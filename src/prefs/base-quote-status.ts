@@ -3,6 +3,7 @@ import type { Translate } from "./indicator-editor.js";
 export function baseQuoteStatus(
   baseMatches: boolean,
   stale: boolean,
+  kind: "base-quotes" | "base-targets",
   translate: Translate,
 ): string {
   if (!baseMatches) {
@@ -11,9 +12,17 @@ export function baseQuoteStatus(
     );
   }
   if (stale) {
+    if (kind === "base-targets") {
+      return translate(
+        "Showing stale exchange ticker target suggestions; manual values remain supported",
+      );
+    }
     return translate(
       "Showing stale base-conditioned rate suggestions; manual values remain supported",
     );
+  }
+  if (kind === "base-targets") {
+    return translate("Exchange ticker target suggestions loaded; manual values remain supported");
   }
   return translate("Base-conditioned rate suggestions loaded; they are not exchange pairs");
 }

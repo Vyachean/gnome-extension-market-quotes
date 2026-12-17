@@ -267,3 +267,9 @@ msgstr "Se cargaron sugerencias de tipos condicionadas por la moneda base; no so
 
 msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
 msgstr "Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; puedes seguir introduciendo valores manualmente"
+
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Se cargaron sugerencias de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Se muestran sugerencias antiguas de objetivos de cotización de exchanges; los valores manuales siguen disponibles"

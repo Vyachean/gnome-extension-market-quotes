@@ -1,4 +1,5 @@
 import * as BaseProvider from "./base-provider.js";
+import { parseHTXCatalog } from "./catalog-additional.js";
 
 export const provider = BaseProvider.defineProvider({
   apiDocs: [
@@ -6,6 +7,8 @@ export const provider = BaseProvider.defineProvider({
   ],
 
   apiName: "HTX",
+
+  getCatalog: (): string => "https://api.huobi.pro/v1/common/symbols",
 
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "btc", quote: "usdt" }),
 
@@ -26,4 +29,6 @@ export const provider = BaseProvider.defineProvider({
   // Each API Key can send maximum of 100 https requests within 10 seconds
   // So 15 should be safe.
   interval: 15,
+
+  parseCatalog: parseHTXCatalog,
 });

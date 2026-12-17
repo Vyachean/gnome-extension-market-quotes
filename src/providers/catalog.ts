@@ -3,6 +3,7 @@ import {
   list,
   field,
   type BaseQuoteSuggestions,
+  type BaseTargetSuggestions,
   type MarketCatalog,
   type MarketPair,
 } from "./base-provider.js";
@@ -44,16 +45,23 @@ export function parseBinanceCatalog(data: unknown): MarketCatalog {
   );
 }
 
+function baseQuotes(baseValue: string | undefined, quotes: Iterable<unknown>): BaseQuoteSuggestions;
 function baseQuotes(
   baseValue: string | undefined,
   quotes: Iterable<unknown>,
-): BaseQuoteSuggestions {
+  kind: "base-targets",
+): BaseTargetSuggestions;
+function baseQuotes(
+  baseValue: string | undefined,
+  quotes: Iterable<unknown>,
+  kind: "base-quotes" | "base-targets" = "base-quotes",
+): BaseQuoteSuggestions | BaseTargetSuggestions {
   const base = validateSymbol(baseValue).toUpperCase();
   const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))].toSorted();
   if (values.length === 0 || values.length > MAX_QUOTE_SUGGESTIONS) {
     throw new Error("invalid quote suggestions size");
   }
-  return { base, kind: "base-quotes", quotes: values };
+  return { base, kind, quotes: values };
 }
 
 export function parseBitPayRates(data: unknown, base: string | undefined): BaseQuoteSuggestions {
@@ -83,6 +91,26 @@ export function parseCoinbaseRates(data: unknown, base: string | undefined): Bas
       return quote;
     }),
   );
+}
+
+export function parseCoinGeckoTargets(
+  data: unknown,
+  baseValue: string | undefined,
+): BaseTargetSuggestions {
+  const base = validateSymbol(baseValue).toUpperCase();
+  const requestedId = base.toLowerCase();
+  const rows = list(field(data, "tickers"));
+  const targets = rows.flatMap((row) => {
+    if (
+      field(row, "coin_id") !== requestedId ||
+      field(row, "is_stale") !== false ||
+      field(row, "is_anomaly") !== false
+    ) {
+      return [];
+    }
+    return [field(row, "target")];
+  });
+  return baseQuotes(base, targets, "base-targets");
 }
 
 export function parseKrakenCatalog(data: unknown): MarketCatalog {
