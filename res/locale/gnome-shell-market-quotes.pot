@@ -199,3 +199,15 @@ msgstr ""
 
 msgid "Offline; refresh will resume when connected"
 msgstr ""
+
+msgid "Amount"
+msgstr ""
+
+msgid "No valid rate; conversion unavailable"
+msgstr ""
+
+msgid "Using the last known rate; quote is outdated"
+msgstr ""
+
+msgid "Rate"
+msgstr ""

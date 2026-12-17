@@ -69,6 +69,15 @@ age threshold accounts for the number of unique URLs, the request interval and t
 use monotonic elapsed time and conservatively account for wall-clock advances (including
 suspend); a forward clock adjustment can also mark a quote outdated.
 
+## Quick currency calculator
+
+Each indicator popup includes base and quote amount fields. Enter an amount in either
+field to convert using the latest valid positive rate for that indicator. The edited
+amount stays intact when a new quote arrives; an outdated quote remains usable and is
+identified as the last known rate. Conversion output is rounded to 12 significant
+digits and uses exponential notation when needed to retain very small representable
+values.
+
 ## Format options
 
 ### Base options
