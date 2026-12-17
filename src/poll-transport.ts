@@ -39,8 +39,10 @@ export function preserveRateLimit(state: FailureState): boolean {
 
 export function resumeTransport(state: FailureState, now: number): FailureState {
   return {
-    ...state,
-    blockedUntil: preserveRateLimit(state) ? state.blockedUntil : 0,
     blockedError: canResume(state, now) ? undefined : state.blockedError,
+    blockedUntil: preserveRateLimit(state) ? state.blockedUntil : 0,
+    failures: state.failures,
+    rateLimitUntil: state.rateLimitUntil,
+    serverBlockedUntil: state.serverBlockedUntil,
   };
 }

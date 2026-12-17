@@ -1,5 +1,4 @@
-import { ERROR_MESSAGES } from "./api-service-utils.js";
-import type { CircuitBreaker } from "./api-service-utils.js";
+import { ERROR_MESSAGES, type CircuitBreaker } from "./api-service-utils.js";
 import { HTTPError, isErrTooManyRequests, isPairRequestError } from "./http-error.js";
 import { retryDelay } from "./retry-policy.js";
 import * as PollConstants from "./poll-constants.js";
@@ -19,18 +18,29 @@ export function updateFailureState(
   now: number,
   interval: number,
 ): { readonly state: FailureState; readonly blocked: Error | undefined } {
-  const next = Object.assign({}, state);
+  const next: FailureState = {
+    blockedError: state.blockedError,
+    blockedUntil: state.blockedUntil,
+    failures: state.failures,
+    rateLimitUntil: state.rateLimitUntil,
+    serverBlockedUntil: state.serverBlockedUntil,
+  };
   if (isPairRequestError(error)) {
-    const recovered: FailureState = Object.assign({}, next, {
-      failures: 0,
-      blockedUntil: 0,
-      rateLimitUntil: 0,
+    const recovered: FailureState = {
       blockedError: undefined,
-    });
+      blockedUntil: 0,
+      failures: 0,
+      rateLimitUntil: 0,
+    };
     breaker.recordSuccess();
-    return { state: recovered, blocked: undefined };
+    return { blocked: undefined, state: recovered };
   }
-  const failures = next.failures + 1;
+  const {
+    failures: previousFailures,
+    rateLimitUntil: previousRateLimitUntil,
+    serverBlockedUntil: previousServerBlockedUntil,
+  } = next;
+  const failures = previousFailures + 1;
   const rateLimited = isErrTooManyRequests(error);
   if (!rateLimited) {
     breaker.recordFailure();
@@ -38,11 +48,11 @@ export function updateFailureState(
   const open = breaker.isOpen();
   const delay = retryDelay(failures, undefined, Math.random());
   const blockedUntil = now + Math.max(delay, open ? PollConstants.CIRCUIT_RECOVERY_MS : interval);
-  let serverBlockedUntil = next.serverBlockedUntil;
+  let serverBlockedUntil = previousServerBlockedUntil;
   if (error instanceof HTTPError && error.retryAfterMs !== undefined) {
     serverBlockedUntil = Math.max(serverBlockedUntil, now + error.retryAfterMs);
   }
-  let rateLimitUntil = next.rateLimitUntil;
+  let rateLimitUntil = previousRateLimitUntil;
   if (rateLimited) {
     rateLimitUntil = Math.max(rateLimitUntil, blockedUntil, serverBlockedUntil);
   }
@@ -51,13 +61,13 @@ export function updateFailureState(
       ? new Error(rateLimited ? ERROR_MESSAGES.RATE_LIMITED : ERROR_MESSAGES.PROVIDER_DISABLED)
       : undefined;
   return {
+    blocked,
     state: {
-      failures,
+      blockedError: blocked ?? next.blockedError,
       blockedUntil,
+      failures,
       rateLimitUntil,
       serverBlockedUntil,
-      blockedError: blocked ?? next.blockedError,
     },
-    blocked,
   };
 }

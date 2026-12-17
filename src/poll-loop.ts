@@ -129,6 +129,10 @@ export class PollLoop {
       },
     );
   }
+  public invalidateTransport(): void {
+    this.cancelRequest();
+    this.resumeAfterTransportChange();
+  }
   public requestRefresh(subscriber: Subscriber): void {
     const target = this.targets.find((candidate) => candidate.subscribers.includes(subscriber));
     if (target === undefined) {
@@ -151,10 +155,6 @@ export class PollLoop {
         }
       },
     );
-  }
-  public invalidateTransport(): void {
-    this.cancelRequest();
-    this.resumeAfterTransportChange();
   }
   private start(cancellable: Gio.Cancellable): void {
     this.source = undefined;
@@ -183,7 +183,9 @@ export class PollLoop {
       this.now(),
       this.interval,
       this.ageSource,
-      () => this.ageExpired(),
+      () => {
+        this.ageExpired();
+      },
     );
   }
   private ageExpired(): void {
