@@ -6,6 +6,7 @@
 - Native ESM and strict TypeScript, type-aware Oxlint, Oxfmt, Node tests. Use npm ci and the committed lockfile.
 - Keep GNOME Shell lightweight. Prefer platform APIs and pure TypeScript modules; dependencies are allowed when their measured benefits justify their cost.
 - Run npm run check before merging. Do not weaken strict compiler or lint rules to bypass failures. Track work in GitHub Issues.
+- For requested releases, use the authenticated maintainer-agent GitHub App to open a version-only PR from current `master`; keep only one open version PR. Publication requires explicit review and the `release:publish` PR label. Never bypass held Actions approval or publish a draft during workflow implementation.
 - Keep the independent fork UUID `market-quotes@vyachean.github.io`, schema `org.gnome.shell.extensions.market-quotes` and provider keys stable. Never reuse the upstream UUID or silently migrate or overwrite settings. Document and test any explicitly agreed identity or settings migration.
 
 ## Efficient preflight and handoff
