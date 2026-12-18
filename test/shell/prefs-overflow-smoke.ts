@@ -1,4 +1,4 @@
-import type Adw from "gi://Adw";
+import Adw from "gi://Adw";
 import type Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
@@ -42,6 +42,25 @@ export async function checkExplicitOverflowRemoval(
     settings.get_strv("indicators").length === MAX_ACTIVE_INDICATORS,
     "Explicit inactive removal was not applied",
   );
+  const first = [...walk(page)].find((widget) => widget instanceof Adw.ExpanderRow);
+  assert(first instanceof Adw.ExpanderRow, "Active row missing after overflow removal");
+  first.expanded = true;
+  const quote = [...walk(first)].find(
+    (widget) => widget instanceof Adw.EntryRow && widget.title === "Quote",
+  );
+  assert(quote instanceof Adw.EntryRow, "Quote editor missing after overflow removal");
+  quote.text = "EUR";
+  apply.emit("clicked");
+  const persisted = settings.get_strv("indicators");
+  assert(persisted.length === MAX_ACTIVE_INDICATORS, "Removed overflow returned on the next Apply");
+  assert(!persisted.includes(original.at(-1) ?? ""), "Removed overflow entry was restored");
+  const savedFirst = [...walk(page)].find((widget) => widget instanceof Adw.ExpanderRow);
+  assert(savedFirst instanceof Adw.ExpanderRow, "Active row missing after second Apply");
+  const savedQuote = [...walk(savedFirst)].find(
+    (widget) => widget instanceof Adw.EntryRow && widget.title === "Quote",
+  );
+  assert(savedQuote instanceof Adw.EntryRow, "Quote editor missing after second Apply");
+  assert(savedQuote.text === "EUR", "UI did not reflect the persisted edit");
   settings.set_strv("indicators", [initial, "invalid JSON"]);
   reload.emit("clicked");
 }

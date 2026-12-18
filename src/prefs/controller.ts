@@ -102,10 +102,14 @@ export class PreferencesController {
   }
 
   private configurationWithinLimit(): boolean {
-    return configurationWithinLimit(
-      this.drafts.map((draft) => draft.raw),
-      this.removeOverflow ? 0 : this.overflowLength,
-    );
+    try {
+      return configurationWithinLimit(
+        serializeDrafts(this.drafts),
+        this.removeOverflow ? 0 : this.overflowLength,
+      );
+    } catch {
+      return false;
+    }
   }
 
   private canAdd(): boolean {
@@ -236,22 +240,26 @@ export class PreferencesController {
       ) {
         throw new Error("First-run setting is not writable");
       }
-      for (const [index, raw] of next.slice(0, this.drafts.length).entries()) {
+      const active = next.slice(0, MAX_ACTIVE_INDICATORS);
+      for (const [index, raw] of active.entries()) {
         const draft = this.drafts[index];
-        if (draft !== undefined) {
-          draft.raw = raw;
-          draft.edited = false;
+        if (draft === undefined) {
+          const [loaded] = loadDrafts([raw]);
+          if (loaded !== undefined) {
+            this.drafts[index] = loaded;
+          }
+          continue;
         }
+        draft.raw = raw;
+        draft.edited = false;
       }
+      this.drafts.length = active.length;
+      this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
+      this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
       this.dirty = false;
       this.saveButton.sensitive = false;
       this.status.subtitle = this.translate("Changes applied");
-      if (this.overflow.length > 0 && this.drafts.length < MAX_ACTIVE_INDICATORS) {
-        this.drafts = loadDrafts(next.slice(0, MAX_ACTIVE_INDICATORS));
-        this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
-        this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
-        this.render();
-      }
+      this.render();
     } catch {
       this.status.subtitle = this.translate(
         "Cannot apply changes. Check the indicator values and format.",
