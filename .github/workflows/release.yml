@@ -3,13 +3,18 @@ name: Prepare draft release
 on:
   push:
     branches: [master]
-    paths: [package.json, package-lock.json]
+    paths: [package.json, package-lock.json, .github/release-recovery.json]
   workflow_dispatch:
     inputs:
       retry_sha:
         description: Exact historical version-bump commit SHA to retry
         type: string
         required: true
+      publish_recovery:
+        description: Publish this exact historical release after CI and digest verification
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -22,33 +27,71 @@ jobs:
   input:
     if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
+      recovery: ${{ steps.validate.outputs.recovery }}
+      publish: ${{ steps.validate.outputs.publish }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - id: validate
         env:
           EVENT_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           RETRY_SHA: ${{ inputs.retry_sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha="$EVENT_SHA"
+          recovery=false
+          publish=false
           sha_pattern='^[0-9a-f]{40}$'
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$RETRY_SHA"; fi
+          if [[ "$EVENT_NAME" == push ]]; then
+            changed="$(python3 scripts/tools/select_release_input.py "$EVENT_BEFORE" "$EVENT_SHA")"
+            if [[ "$changed" == true ]]; then
+              recovery=true
+              intent="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(recovery_intent(Path(".github/release-recovery.json"))["source_sha"])')"
+              publish="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(str(recovery_intent(Path(".github/release-recovery.json"))["publish"]).lower())')"
+              sha="$intent"
+            fi
+          fi
           [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=$sha"
+            echo "recovery=$recovery"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   validate:
     needs: input
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       sha: ${{ needs.input.outputs.sha }}
       tag: ${{ steps.identity.outputs.tag }}
       action: ${{ steps.identity.outputs.action }}
+      publish: ${{ steps.identity.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           ref: ${{ needs.input.outputs.sha }}
+          path: source
           fetch-depth: 0
           persist-credentials: false
       - name: Validate version intent and immutable state
@@ -59,23 +102,28 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_RECOVERY: ${{ inputs.publish_recovery }}
+          RECOVERY_SOURCE_SHA: ${{ needs.input.outputs.sha }}
+          INTENT_RECOVERY: ${{ needs.input.outputs.recovery }}
+          INTENT_PUBLISH: ${{ needs.input.outputs.publish }}
+        working-directory: source
         run: |
           set -euo pipefail
           git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           retry=false
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch || "$INTENT_RECOVERY" == true ]]; then
             retry=true
             git merge-base --is-ancestor "$SOURCE_SHA" origin/master || { echo 'Retry SHA must be an ancestor of current master' >&2; exit 1; }
           else
             test "$SOURCE_SHA" = "$(git rev-parse origin/master)" || { echo 'Source is no longer current master' >&2; exit 1; }
           fi
-          python3 scripts/tools/check_version.py
+          python3 ../tooling/scripts/tools/check_version.py
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           tag="v$version"
           tag_sha="$(git rev-list -n1 "$tag" 2>/dev/null || true)"
           old_version=''
-          if [[ "$EVENT_NAME" != workflow_dispatch ]]; then
+          if [[ "$EVENT_NAME" != workflow_dispatch && "$INTENT_RECOVERY" != true ]]; then
             sha_pattern='^[0-9a-f]{40}$'
             [[ "$BEFORE_SHA" =~ $sha_pattern ]]
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
@@ -84,10 +132,11 @@ jobs:
           action=gate
           if [[ "$retry" == false && -n "$old_version" && "$old_version" == "$version" ]]; then action=noop; fi
           if [[ "$action" != noop ]]; then
-            release_state="$(python3 scripts/tools/release_automation.py lookup-release "$GH_REPO" "$tag")"
+            release_state="$(python3 ../tooling/scripts/tools/release_automation.py lookup-release "$GH_REPO" "$tag")"
             action="$(python3 - "$old_version" "$version" "$retry" "$([[ -n "$tag_sha" ]] && echo true || echo false)" "$([[ "$tag_sha" == "$SOURCE_SHA" ]] && echo true || echo false)" "$release_state" <<'PY'
           import sys
-          from scripts.tools.release_automation import release_action
+          sys.path.insert(0, '../tooling/scripts/tools')
+          from release_automation import release_action
           old, version, retry, tag, match, state = sys.argv[1:]
           print(release_action(old_version=old or None, version=version, retry=retry == 'true', tag_exists=tag == 'true', tag_sha_matches=match == 'true', release_state=state, ci_success=True, source_is_current_master=retry != 'true'))
           PY
@@ -95,13 +144,16 @@ jobs:
           fi
           if [[ "$action" == prepare ]]; then
             test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
-            python3 scripts/tools/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
-            python3 - "$version" <<'PY'
-          import subprocess, sys
-          from scripts.tools.release_automation import version_tuple
+            python3 ../tooling/scripts/tools/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
+            python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
+          import sys
+          import subprocess
+          sys.path.insert(0, '../tooling/scripts/tools')
+          from release_automation import version_tuple
           candidate = version_tuple(sys.argv[1])
           existing = []
           for tag in subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines():
+              if tag == 'v' + sys.argv[1] and sys.argv[2] == sys.argv[3]: continue
               try: existing.append(version_tuple(tag.removeprefix('v')))
               except ValueError: pass
           if existing and candidate <= max(existing): raise SystemExit('Release version must exceed every existing stable tag')
@@ -109,21 +161,38 @@ jobs:
           fi
           if [[ "$action" == retry ]]; then
             parent="$(git rev-parse "$SOURCE_SHA^1")"
-            python3 scripts/tools/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
-            python3 - "$version" <<'PY'
-          import subprocess, sys
-          from scripts.tools.release_automation import version_tuple
+            python3 ../tooling/scripts/tools/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
+          python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
+          import sys
+          import subprocess
+          sys.path.insert(0, '../tooling/scripts/tools')
+          from release_automation import version_tuple
           candidate=version_tuple(sys.argv[1])
           versions=[]
           for tag in subprocess.check_output(['git','tag','--list','v*'], text=True).splitlines():
-              if tag == 'v' + sys.argv[1]: continue
+              if tag == 'v' + sys.argv[1] and sys.argv[2] == sys.argv[3]: continue
               try: versions.append(version_tuple(tag.removeprefix('v')))
               except ValueError: pass
           if versions and candidate <= max(versions): raise SystemExit('Retry version must exceed every existing stable tag')
           PY
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "action=$action" >> "$GITHUB_OUTPUT"
+          publish=false
+          if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
+            prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
+            prs="$(python3 -c 'import json,sys; sys.path.insert(0,"../tooling/scripts/tools"); from release_automation import flatten_paginated_rows; print(json.dumps(flatten_paginated_rows(sys.stdin.read())))' <<<"$prs")"
+            publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
+          elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
+            publish=true
+          elif [[ "$INTENT_RECOVERY" == true ]]; then
+            test "$action" = retry || { echo 'Recovery intent must identify an exact historical version commit' >&2; exit 1; }
+            test "$SOURCE_SHA" = "$RECOVERY_SOURCE_SHA" || { echo 'Recovery source differs from the reviewed intent SHA' >&2; exit 1; }
+            publish="$INTENT_PUBLISH"
+          fi
+          {
+            echo "tag=$tag"
+            echo "action=$action"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   checks:
     needs: [input, validate]
@@ -139,16 +208,23 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           ref: ${{ needs.validate.outputs.sha }}
+          path: source
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: extension-build
-          path: dist
+          path: source/dist
       - name: Verify artifact and recheck current master
         env:
           EXPECTED_SHA: ${{ needs.validate.outputs.sha }}
@@ -156,6 +232,7 @@ jobs:
           ACTION: ${{ needs.validate.outputs.action }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        working-directory: source
         run: |
           set -euo pipefail
           git fetch origin master --tags
@@ -163,8 +240,8 @@ jobs:
           if [[ "$ACTION" != retry ]]; then test "$(git rev-parse origin/master)" = "$EXPECTED_SHA" || { echo 'Master advanced during CI; refusing release action' >&2; exit 1; }; fi
           git merge-base --is-ancestor "$EXPECTED_SHA" origin/master || { echo 'Source is no longer an ancestor of master' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
-          python3 scripts/tools/check_version.py "$TAG"
-          python3 scripts/tools/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
+          python3 ../tooling/scripts/tools/check_version.py "$TAG"
+          python3 ../tooling/scripts/tools/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
       - name: Create or verify immutable tag
         env:
           GH_REPO: ${{ github.repository }}
@@ -172,6 +249,7 @@ jobs:
           SHA: ${{ needs.validate.outputs.sha }}
           ACTION: ${{ needs.validate.outputs.action }}
           GH_TOKEN: ${{ github.token }}
+        working-directory: source
         run: |
           set -euo pipefail
           git fetch origin master --tags
@@ -185,11 +263,15 @@ jobs:
             gh auth setup-git
             master_sha="$(git rev-parse origin/master)"
             stable_tags="$(git tag --list 'v[0-9]*')"
-            python3 - "$ACTION" "$SHA" "$master_sha" "$TAG" "$stable_tags" <<'PY'
+          tag_sha="$(git rev-list -n1 "$TAG" 2>/dev/null || true)"
+          tag_matches=false
+          if [[ "$tag_sha" == "$SHA" ]]; then tag_matches=true; fi
+          python3 - "$ACTION" "$SHA" "$master_sha" "$TAG" "$stable_tags" "$tag_matches" <<'PY'
           import sys
-          from scripts.tools.release_automation import verify_tag_mutation
-          action, sha, master_sha, tag, tags = sys.argv[1:]
-          verify_tag_mutation(action=action, sha=sha, master_sha=master_sha, stable_tags=tags.splitlines(), tag=tag)
+          sys.path.insert(0, '../tooling/scripts/tools')
+          from release_automation import verify_tag_mutation
+          action, sha, master_sha, tag, tags, matches = sys.argv[1:]
+          verify_tag_mutation(action=action, sha=sha, master_sha=master_sha, stable_tags=tags.splitlines(), tag=tag, candidate_tag_matches=matches == 'true')
           PY
             git push origin "$SHA:refs/tags/$TAG"
           fi
@@ -199,6 +281,23 @@ jobs:
           TAG: ${{ needs.validate.outputs.tag }}
           ACTION: ${{ needs.validate.outputs.action }}
           GH_TOKEN: ${{ github.token }}
+        working-directory: source
         run: |
           set -euo pipefail
-          python3 scripts/tools/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
+          python3 ../tooling/scripts/tools/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
+      - name: Publish explicitly approved version release
+        if: needs.validate.outputs.publish == 'true'
+        env:
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        working-directory: source
+        run: |
+          set -euo pipefail
+          git fetch origin --tags
+          test "$(git rev-parse "$TAG^{commit}")" = "$SHA" || { echo 'Release tag does not point to the validated source SHA' >&2; exit 1; }
+          (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
+          zip_digest="$(sha256sum dist/market-quotes.shell-extension.zip | cut -d' ' -f1)"
+          checksum_digest="$(sha256sum dist/market-quotes.shell-extension.zip.sha256 | cut -d' ' -f1)"
+          python3 ../tooling/scripts/tools/release_automation.py publish-release "$GH_REPO" "$TAG" market-quotes.shell-extension.zip "$zip_digest" market-quotes.shell-extension.zip.sha256 "$checksum_digest"

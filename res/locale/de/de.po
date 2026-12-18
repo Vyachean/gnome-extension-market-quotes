@@ -23,6 +23,9 @@ msgstr "Aktive Märkte (JSON)"
 msgid "Add indicator"
 msgstr "Indikator hinzufügen"
 
+msgid "Amount"
+msgstr "Betrag"
+
 msgid "Apply"
 msgstr "Anwenden"
 
@@ -35,14 +38,17 @@ msgstr "Handelspaare (JSON)"
 msgid "Base"
 msgstr "Basiswährung"
 
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
+msgstr "Basiswährung geändert. Laden Sie die Vorschläge für die ausgewählte Basiswährung erneut oder geben Sie Währungen manuell ein."
+
 msgid "Base currency code"
 msgstr "Code der Basiswährung"
 
 msgid "Base currency symbol"
 msgstr "Symbol der Basiswährung"
 
-msgid "Market Quotes Indicator"
-msgstr "Marktkurs-Indikator"
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Auf die Basiswährung abgestimmte Kursvorschläge geladen; es handelt sich nicht um Handelspaare"
 
 msgid "Bitcoin symbol (₿)"
 msgstr "Bitcoin-Symbol (₿)"
@@ -56,6 +62,9 @@ msgstr "Abbrechen"
 msgid "Cannot apply changes. Check the indicator values and format."
 msgstr "Änderungen konnten nicht angewendet werden. Prüfen Sie die Indikatorwerte und das Format."
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr "Katalog nicht verfügbar. Geben Sie Währungen manuell ein und wenden Sie die Änderungen wie gewohnt an."
+
 msgid "Changes applied"
 msgstr "Änderungen angewendet"
 
@@ -64,6 +73,9 @@ msgstr "Änderungen werden erst beim Anwenden gespeichert."
 
 msgid "Check the indicator values and format."
 msgstr "Prüfen Sie die Indikatorwerte und das Format."
+
+msgid "Check the indicator values, format, and configuration size."
+msgstr "Prüfen Sie die Indikatorwerte, das Format und die Konfigurationsgröße."
 
 msgid "Coins List (JSON)"
 msgstr "Coin-Liste (JSON)"
@@ -80,17 +92,23 @@ msgstr "Verwerfen"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Vorschläge für Börsenkursziele geladen; manuelle Werte bleiben verfügbar"
+
 msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
 msgstr "Zusätzlich gespeicherte Indikatoren sind inaktiv. Entfernen Sie Einträge und wenden Sie die Änderungen an, um sie anzuzeigen."
-
-msgid "Format preview (example)"
-msgstr "Formatvorschau (Beispiel)"
 
 msgid "Format"
 msgstr "Format"
 
+msgid "Format preview (example)"
+msgstr "Formatvorschau (Beispiel)"
+
 msgid "Help"
 msgstr "Hilfe"
+
+msgid "Inactive saved indicators"
+msgstr "Inaktive gespeicherte Indikatoren"
 
 msgid "Indicator order"
 msgstr "Reihenfolge der Indikatoren"
@@ -104,8 +122,26 @@ msgstr "Ungültige Indikatorkonfiguration"
 msgid "Last received quote"
 msgstr "Letzter empfangener Kurs"
 
+msgid "Load markets"
+msgstr "Märkte laden"
+
+msgid "Loading provider markets…"
+msgstr "Anbietermärkte werden geladen …"
+
+msgid "Manual value"
+msgstr "Manueller Wert"
+
 msgid "Market Data"
 msgstr "Marktdaten"
+
+msgid "Market Quotes Indicator"
+msgstr "Marktkurs-Indikator"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "Die Marktsuche ist nicht verfügbar. Geben Sie Währungen manuell ein."
+
+msgid "Market suggestions"
+msgstr "Marktvorschläge"
 
 msgid "Move down"
 msgstr "Nach unten"
@@ -113,11 +149,31 @@ msgstr "Nach unten"
 msgid "Move up"
 msgstr "Nach oben"
 
+msgid "No valid rate; conversion unavailable"
+msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Offline; die Aktualisierung wird bei bestehender Verbindung fortgesetzt"
+
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Paarhinweise geladen; der aktuelle Handelsstatus ist nicht verifiziert. Manuelle Werte sind weiterhin möglich"
+
 msgid "Pairs (JSON)"
 msgstr "Paare (JSON)"
 
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr "Teilweiser Anbieterkatalog geladen; manuelle Werte sind weiterhin möglich"
+
 msgid "Provider"
 msgstr "Anbieter"
+
+msgid "Provider catalog loaded"
+msgstr "Anbieterkatalog geladen"
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Anbieter geändert. Laden Sie die Märkte für den ausgewählten Anbieter."
 
 msgid "Provider is no longer supported. Select another provider."
 msgstr "Anbieter wird nicht mehr unterstützt. Wählen Sie einen anderen Anbieter."
@@ -131,8 +187,26 @@ msgstr "Code der Kurswährung"
 msgid "Quote currency symbol"
 msgstr "Symbol der Kurswährung"
 
+msgid "Quote is outdated"
+msgstr "Kurs ist veraltet"
+
+msgid "Rate"
+msgstr "Kurs"
+
+msgid "Refresh queued"
+msgstr "Aktualisierung vorgemerkt"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "Aktualisierung wartet auf die Anfragepause"
+
+msgid "Refreshing quote"
+msgstr "Kurs wird aktualisiert"
+
 msgid "Remove"
 msgstr "Entfernen"
+
+msgid "Remove inactive entries"
+msgstr "Inaktive Einträge entfernen"
 
 msgid "Reset"
 msgstr "Zurücksetzen"
@@ -152,14 +226,41 @@ msgstr "Einstellungen wurden an anderer Stelle geändert. Laden Sie sie vor dem 
 msgid "Show Change"
 msgstr "Kursänderung anzeigen"
 
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Veraltete, auf die Basiswährung abgestimmte Kursvorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr "Veraltete zwischengespeicherte Vorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Veraltete Vorschläge für Börsenkursziele werden angezeigt; manuelle Werte bleiben verfügbar"
+
+msgid "Suggested base"
+msgstr "Vorgeschlagene Basiswährung"
+
+msgid "Suggested quote"
+msgstr "Vorgeschlagene Kurswährung"
+
 msgid "Symbols (JSON)"
 msgstr "Symbole (JSON)"
+
+msgid "These raw entries are preserved. Remove them explicitly to repair the configuration limit."
+msgstr "Diese Rohdaten bleiben erhalten. Entfernen Sie sie ausdrücklich, um die Konfigurationsgrenze einzuhalten."
 
 msgid "Unknown error"
 msgstr "Unbekannter Fehler"
 
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
+
+msgid "Use documented placeholders and a format that produces visible output."
+msgstr "Verwenden Sie dokumentierte Platzhalter und ein Format mit sichtbarer Ausgabe."
+
+msgid "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgstr "Verwenden Sie Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich; höchstens 64 Zeichen."
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
 
 msgid "formatted in moscow time"
 msgstr "als Moscow Time formatiert"
@@ -190,86 +291,3 @@ msgstr "Wert mit Standardeinstellungen, multipliziert mit "
 
 msgid "raw value without additional formatting"
 msgstr "Unformatierter Ausgangswert"
-
-msgid "Quote is outdated"
-msgstr "Kurs ist veraltet"
-
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr "Katalog nicht verfügbar. Geben Sie Währungen manuell ein und wenden Sie die Änderungen wie gewohnt an."
-
-msgid "Load markets"
-msgstr "Märkte laden"
-
-msgid "Manual value"
-msgstr "Manueller Wert"
-
-msgid "Loading provider markets…"
-msgstr "Anbietermärkte werden geladen …"
-
-msgid "Market discovery is unavailable; enter currencies manually."
-msgstr "Die Marktsuche ist nicht verfügbar. Geben Sie Währungen manuell ein."
-
-msgid "Market suggestions"
-msgstr "Marktvorschläge"
-
-msgid "Provider changed. Load markets for the selected provider."
-msgstr "Anbieter geändert. Laden Sie die Märkte für den ausgewählten Anbieter."
-
-msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr "Veraltete zwischengespeicherte Vorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
-
-msgid "Suggested base"
-msgstr "Vorgeschlagene Basiswährung"
-
-msgid "Suggested quote"
-msgstr "Vorgeschlagene Kurswährung"
-
-msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr "Teilweiser Anbieterkatalog geladen; manuelle Werte sind weiterhin möglich"
-
-msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
-msgstr "Paarhinweise geladen; der aktuelle Handelsstatus ist nicht verifiziert. Manuelle Werte sind weiterhin möglich"
-
-msgid "Provider catalog loaded"
-msgstr "Anbieterkatalog geladen"
-msgid "Refresh"
-msgstr "Aktualisieren"
-
-msgid "Refresh queued"
-msgstr "Aktualisierung vorgemerkt"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "Aktualisierung wartet auf die Anfragepause"
-
-msgid "Refreshing quote"
-msgstr "Kurs wird aktualisiert"
-
-msgid "Offline; refresh will resume when connected"
-msgstr "Offline; die Aktualisierung wird bei bestehender Verbindung fortgesetzt"
-
-msgid "Amount"
-msgstr "Betrag"
-
-msgid "No valid rate; conversion unavailable"
-msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
-
-msgid "Using the last known rate; quote is outdated"
-msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
-
-msgid "Rate"
-msgstr "Kurs"
-
-msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
-msgstr "Basiswährung geändert. Laden Sie die Vorschläge für die ausgewählte Basiswährung erneut oder geben Sie Währungen manuell ein."
-
-msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
-msgstr "Auf die Basiswährung abgestimmte Kursvorschläge geladen; es handelt sich nicht um Handelspaare"
-
-msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
-msgstr "Veraltete, auf die Basiswährung abgestimmte Kursvorschläge werden angezeigt; manuelle Werte sind weiterhin möglich"
-
-msgid "Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr "Vorschläge für Börsenkursziele geladen; manuelle Werte bleiben verfügbar"
-
-msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
-msgstr "Veraltete Vorschläge für Börsenkursziele werden angezeigt; manuelle Werte bleiben verfügbar"

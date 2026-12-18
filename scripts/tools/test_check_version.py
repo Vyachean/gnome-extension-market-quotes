@@ -1,5 +1,9 @@
 """Deterministic release gate tests."""
 import unittest
+import json
+import subprocess
+import tempfile
+from pathlib import Path
 
 from check_version import verify
 
@@ -35,6 +39,17 @@ class VersionTests(unittest.TestCase):
         for value in ("1.2.3", 0, -1, True):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 self.check(metadata={"version": value})
+
+    def test_cli_reads_source_checkout_from_working_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / "src").mkdir()
+            (source / "package.json").write_text('{"version":"9.8.7"}\n')
+            (source / "package-lock.json").write_text('{"version":"9.8.7","packages":{"":{"version":"9.8.7"}}}\n')
+            (source / "src/metadata.json").write_text('{}\n')
+            script = Path(__file__).with_name("check_version.py")
+            result = subprocess.run(["python3", str(script), "v9.8.7"], cwd=source, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

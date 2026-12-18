@@ -23,6 +23,9 @@ msgstr "Активные рынки (JSON)"
 msgid "Add indicator"
 msgstr "Добавить индикатор"
 
+msgid "Amount"
+msgstr "Сумма"
+
 msgid "Apply"
 msgstr "Применить"
 
@@ -35,14 +38,17 @@ msgstr "Валютные пары (JSON)"
 msgid "Base"
 msgstr "Базовая валюта"
 
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
+msgstr "Базовая валюта изменена. Загрузите предложения для выбранной базовой валюты повторно или введите валюты вручную."
+
 msgid "Base currency code"
 msgstr "Код базовой валюты"
 
 msgid "Base currency symbol"
 msgstr "Символ базовой валюты"
 
-msgid "Market Quotes Indicator"
-msgstr "Индикатор рыночных котировок"
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Загружены предложения курсов для базовой валюты; это не торговые пары"
 
 msgid "Bitcoin symbol (₿)"
 msgstr "Символ биткоина (₿)"
@@ -56,6 +62,9 @@ msgstr "Отмена"
 msgid "Cannot apply changes. Check the indicator values and format."
 msgstr "Не удалось применить изменения. Проверьте значения и формат индикатора."
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr "Каталог недоступен. Введите валюты вручную и примените изменения обычным способом."
+
 msgid "Changes applied"
 msgstr "Изменения применены"
 
@@ -64,6 +73,9 @@ msgstr "Изменения сохраняются только после при
 
 msgid "Check the indicator values and format."
 msgstr "Проверьте значения и формат индикатора."
+
+msgid "Check the indicator values, format, and configuration size."
+msgstr "Проверьте значения индикатора, формат и размер конфигурации."
 
 msgid "Coins List (JSON)"
 msgstr "Список монет (JSON)"
@@ -80,17 +92,23 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Загружены предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"
+
 msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
 msgstr "Дополнительные сохранённые индикаторы неактивны. Удалите записи и примените изменения, чтобы увидеть их."
-
-msgid "Format preview (example)"
-msgstr "Предпросмотр формата (пример)"
 
 msgid "Format"
 msgstr "Формат"
 
+msgid "Format preview (example)"
+msgstr "Предпросмотр формата (пример)"
+
 msgid "Help"
 msgstr "Справка"
+
+msgid "Inactive saved indicators"
+msgstr "Неактивные сохранённые индикаторы"
 
 msgid "Indicator order"
 msgstr "Порядок индикаторов"
@@ -104,8 +122,26 @@ msgstr "Некорректная конфигурация индикатора"
 msgid "Last received quote"
 msgstr "Последняя полученная котировка"
 
+msgid "Load markets"
+msgstr "Загрузить рынки"
+
+msgid "Loading provider markets…"
+msgstr "Загрузка рынков поставщика…"
+
+msgid "Manual value"
+msgstr "Ручное значение"
+
 msgid "Market Data"
 msgstr "Рыночные данные"
+
+msgid "Market Quotes Indicator"
+msgstr "Индикатор рыночных котировок"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "Поиск рынков недоступен. Введите валюты вручную."
+
+msgid "Market suggestions"
+msgstr "Предложения рынков"
 
 msgid "Move down"
 msgstr "Переместить вниз"
@@ -113,11 +149,31 @@ msgstr "Переместить вниз"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "No valid rate; conversion unavailable"
+msgstr "Нет действующего курса; пересчёт недоступен"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Нет подключения; обновление продолжится после восстановления связи"
+
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Подсказки пар загружены; текущий статус торгов не проверен. Валюты по-прежнему можно вводить вручную"
+
 msgid "Pairs (JSON)"
 msgstr "Пары (JSON)"
 
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr "Загружен неполный каталог поставщика; валюты по-прежнему можно вводить вручную"
+
 msgid "Provider"
 msgstr "Поставщик"
+
+msgid "Provider catalog loaded"
+msgstr "Каталог поставщика загружен"
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Поставщик изменён. Загрузите рынки выбранного поставщика."
 
 msgid "Provider is no longer supported. Select another provider."
 msgstr "Поставщик больше не поддерживается. Выберите другого поставщика."
@@ -131,8 +187,26 @@ msgstr "Код валюты котировки"
 msgid "Quote currency symbol"
 msgstr "Символ валюты котировки"
 
+msgid "Quote is outdated"
+msgstr "Котировка устарела"
+
+msgid "Rate"
+msgstr "Курс"
+
+msgid "Refresh queued"
+msgstr "Обновление в очереди"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "Обновление ожидает окончания паузы между запросами"
+
+msgid "Refreshing quote"
+msgstr "Обновление котировки"
+
 msgid "Remove"
 msgstr "Удалить"
+
+msgid "Remove inactive entries"
+msgstr "Удалить неактивные записи"
 
 msgid "Reset"
 msgstr "Сбросить"
@@ -152,14 +226,41 @@ msgstr "Настройки изменены в другом месте. Пере
 msgid "Show Change"
 msgstr "Показывать изменение курса"
 
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Показаны устаревшие предложения курсов для базовой валюты; ручной ввод по-прежнему доступен"
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr "Показаны устаревшие предложения из кэша; валюты по-прежнему можно вводить вручную"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Показаны устаревшие предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"
+
+msgid "Suggested base"
+msgstr "Предлагаемая базовая валюта"
+
+msgid "Suggested quote"
+msgstr "Предлагаемая валюта котировки"
+
 msgid "Symbols (JSON)"
 msgstr "Символы (JSON)"
+
+msgid "These raw entries are preserved. Remove them explicitly to repair the configuration limit."
+msgstr "Эти исходные записи сохранены. Удалите их явно, чтобы устранить превышение лимита конфигурации."
 
 msgid "Unknown error"
 msgstr "Неизвестная ошибка"
 
 msgid "Unsaved changes"
 msgstr "Несохранённые изменения"
+
+msgid "Use documented placeholders and a format that produces visible output."
+msgstr "Используйте документированные подстановки и формат с видимым результатом."
+
+msgid "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgstr "Используйте буквы, цифры, точку, подчёркивание или дефис; не более 64 символов."
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Используется последний известный курс; котировка устарела"
 
 msgid "formatted in moscow time"
 msgstr "значение в формате Moscow Time"
@@ -190,86 +291,3 @@ msgstr "значение по умолчанию, умноженное на "
 
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
-
-msgid "Quote is outdated"
-msgstr "Котировка устарела"
-
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr "Каталог недоступен. Введите валюты вручную и примените изменения обычным способом."
-
-msgid "Load markets"
-msgstr "Загрузить рынки"
-
-msgid "Manual value"
-msgstr "Ручное значение"
-
-msgid "Loading provider markets…"
-msgstr "Загрузка рынков поставщика…"
-
-msgid "Market discovery is unavailable; enter currencies manually."
-msgstr "Поиск рынков недоступен. Введите валюты вручную."
-
-msgid "Market suggestions"
-msgstr "Предложения рынков"
-
-msgid "Provider changed. Load markets for the selected provider."
-msgstr "Поставщик изменён. Загрузите рынки выбранного поставщика."
-
-msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr "Показаны устаревшие предложения из кэша; валюты по-прежнему можно вводить вручную"
-
-msgid "Suggested base"
-msgstr "Предлагаемая базовая валюта"
-
-msgid "Suggested quote"
-msgstr "Предлагаемая валюта котировки"
-
-msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr "Загружен неполный каталог поставщика; валюты по-прежнему можно вводить вручную"
-
-msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
-msgstr "Подсказки пар загружены; текущий статус торгов не проверен. Валюты по-прежнему можно вводить вручную"
-
-msgid "Provider catalog loaded"
-msgstr "Каталог поставщика загружен"
-msgid "Refresh"
-msgstr "Обновить"
-
-msgid "Refresh queued"
-msgstr "Обновление в очереди"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "Обновление ожидает окончания паузы между запросами"
-
-msgid "Refreshing quote"
-msgstr "Обновление котировки"
-
-msgid "Offline; refresh will resume when connected"
-msgstr "Нет подключения; обновление продолжится после восстановления связи"
-
-msgid "Amount"
-msgstr "Сумма"
-
-msgid "No valid rate; conversion unavailable"
-msgstr "Нет действующего курса; пересчёт недоступен"
-
-msgid "Using the last known rate; quote is outdated"
-msgstr "Используется последний известный курс; котировка устарела"
-
-msgid "Rate"
-msgstr "Курс"
-
-msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
-msgstr "Базовая валюта изменена. Загрузите предложения для выбранной базовой валюты повторно или введите валюты вручную."
-
-msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
-msgstr "Загружены предложения курсов для базовой валюты; это не торговые пары"
-
-msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
-msgstr "Показаны устаревшие предложения курсов для базовой валюты; ручной ввод по-прежнему доступен"
-
-msgid "Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr "Загружены предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"
-
-msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
-msgstr "Показаны устаревшие предложения целевых валют биржевых котировок; ручной ввод по-прежнему доступен"

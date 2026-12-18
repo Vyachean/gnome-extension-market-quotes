@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseIndicator, previewIndicator } from "../src/settings.js";
+import {
+  MAX_CONFIGURATION_LENGTH,
+  configurationWithinLimit,
+  parseIndicator,
+  previewIndicator,
+} from "../src/settings.js";
+import { MAX_SETTINGS_LENGTH } from "../src/validation.js";
 import {
   canApplyDrafts,
   loadDrafts,
@@ -75,5 +81,18 @@ await describe("preferences drafts", async () => {
     assert.equal(sameSettings(["a", "b"], ["a", "b"]), true);
     assert.equal(sameSettings(["a", "b"], ["b", "a"]), false);
     assert.equal(sameSettings(["a"], ["a", "b"]), false);
+  });
+});
+
+await describe("configuration workload bounds", async () => {
+  await it("enforces aggregate configuration boundaries", () => {
+    const row = "x".repeat(MAX_SETTINGS_LENGTH);
+    assert.equal(configurationWithinLimit(Array.from({ length: 32 }, () => row)), true);
+    assert.equal(configurationWithinLimit([row, "x".repeat(MAX_SETTINGS_LENGTH + 1)]), true);
+    assert.equal(configurationWithinLimit(["x".repeat(MAX_SETTINGS_LENGTH + 1), row]), true);
+    assert.equal(configurationWithinLimit(["x".repeat(MAX_CONFIGURATION_LENGTH + 1)]), true);
+    assert.equal(configurationWithinLimit([row], MAX_CONFIGURATION_LENGTH - row.length), true);
+    assert.equal(configurationWithinLimit([row], MAX_CONFIGURATION_LENGTH - row.length + 1), false);
+    assert.throws(() => parseIndicator(JSON.stringify({ format: "x".repeat(513) })));
   });
 });
