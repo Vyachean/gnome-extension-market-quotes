@@ -65,9 +65,11 @@ jobs:
             fi
           fi
           [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "recovery=$recovery" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=$sha"
+            echo "recovery=$recovery"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   validate:
     needs: input
