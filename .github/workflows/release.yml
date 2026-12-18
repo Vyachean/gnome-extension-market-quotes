@@ -100,12 +100,13 @@ jobs:
           if [[ "$action" == prepare ]]; then
             test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
             python3 scripts/tools/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
-            python3 - "$version" <<'PY'
+            python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
           import subprocess, sys
           from scripts.tools.release_automation import version_tuple
           candidate = version_tuple(sys.argv[1])
           existing = []
           for tag in subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines():
+              if tag == 'v' + sys.argv[1] and sys.argv[2] == sys.argv[3]: continue
               try: existing.append(version_tuple(tag.removeprefix('v')))
               except ValueError: pass
           if existing and candidate <= max(existing): raise SystemExit('Release version must exceed every existing stable tag')
@@ -114,13 +115,13 @@ jobs:
           if [[ "$action" == retry ]]; then
             parent="$(git rev-parse "$SOURCE_SHA^1")"
             python3 scripts/tools/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
-            python3 - "$version" <<'PY'
+          python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
           import subprocess, sys
           from scripts.tools.release_automation import version_tuple
           candidate=version_tuple(sys.argv[1])
           versions=[]
           for tag in subprocess.check_output(['git','tag','--list','v*'], text=True).splitlines():
-              if tag == 'v' + sys.argv[1]: continue
+              if tag == 'v' + sys.argv[1] and sys.argv[2] == sys.argv[3]: continue
               try: versions.append(version_tuple(tag.removeprefix('v')))
               except ValueError: pass
           if versions and candidate <= max(versions): raise SystemExit('Retry version must exceed every existing stable tag')
@@ -129,7 +130,7 @@ jobs:
           publish=false
           if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
-            publish="$(python3 -c 'import json,sys; sha=sys.argv[1]; pages=json.load(sys.stdin); isinstance(pages,list) and all(isinstance(page,list) for page in pages) or sys.exit("Malformed associated PR response"); rows=[row for page in pages for row in page]; matches=[row for row in rows if isinstance(row,dict) and row.get("merged") is True and row.get("merge_commit_sha")==sha and row.get("base",{}).get("ref")=="master" and any(isinstance(label,dict) and label.get("name")=="release:publish" for label in row.get("labels",[]))]; print("true" if len(matches)==1 else "false")' "$SOURCE_SHA" <<<"$prs")"
+            publish="$(python3 scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "action=$action" >> "$GITHUB_OUTPUT"
@@ -196,11 +197,14 @@ jobs:
             gh auth setup-git
             master_sha="$(git rev-parse origin/master)"
             stable_tags="$(git tag --list 'v[0-9]*')"
-            python3 - "$ACTION" "$SHA" "$master_sha" "$TAG" "$stable_tags" <<'PY'
+          tag_sha="$(git rev-list -n1 "$TAG" 2>/dev/null || true)"
+          tag_matches=false
+          if [[ "$tag_sha" == "$SHA" ]]; then tag_matches=true; fi
+          python3 - "$ACTION" "$SHA" "$master_sha" "$TAG" "$stable_tags" "$tag_matches" <<'PY'
           import sys
           from scripts.tools.release_automation import verify_tag_mutation
-          action, sha, master_sha, tag, tags = sys.argv[1:]
-          verify_tag_mutation(action=action, sha=sha, master_sha=master_sha, stable_tags=tags.splitlines(), tag=tag)
+          action, sha, master_sha, tag, tags, matches = sys.argv[1:]
+          verify_tag_mutation(action=action, sha=sha, master_sha=master_sha, stable_tags=tags.splitlines(), tag=tag, candidate_tag_matches=matches == 'true')
           PY
             git push origin "$SHA:refs/tags/$TAG"
           fi
@@ -219,6 +223,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.validate.outputs.tag }}
           SHA: ${{ needs.validate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch origin --tags

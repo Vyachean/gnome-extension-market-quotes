@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import next_version, publish_release, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple
+from release_automation import approved_publication, exact_release, next_version, publish_release, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class ReleaseAutomationTests(unittest.TestCase):
             root = Path(directory)
             log = root / "calls"
             state = root / "state.json"
-            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": True}], []]))
+            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": True, "assets": []}], []]))
             gh = root / "gh"
             gh.write_text("""#!/usr/bin/env python3
 import json, os, pathlib, sys
@@ -24,8 +24,8 @@ log=pathlib.Path(os.environ['GH_LOG']); log.open('a').write(json.dumps(sys.argv[
 if sys.argv[1:3] == ['api','--paginate']:
  print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
 if sys.argv[1:3] == ['release','create']:
- pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True}]])); raise SystemExit
-if sys.argv[1:3] == ['release','upload']: raise SystemExit(0)
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':[]}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
+if sys.argv[1] == 'api' and '/assets?' in sys.argv[2]: raise SystemExit(0)
 raise SystemExit('unexpected gh command: '+repr(sys.argv[1:]))
 """)
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
@@ -38,7 +38,7 @@ raise SystemExit('unexpected gh command: '+repr(sys.argv[1:]))
             self.assertEqual(resume.returncode, 0, resume.stderr)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 3)
-            self.assertEqual(calls[-1], ["release", "upload", "v1.2.4", "one.zip", "--clobber"])
+            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/7/assets?name=one.zip", "--method", "POST"])
             state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": False}]]))
             failed = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", "one.zip"], env=env, text=True, capture_output=True)
             self.assertNotEqual(failed.returncode, 0)
@@ -56,8 +56,8 @@ pathlib.Path(os.environ['GH_LOG']).open('a').write(json.dumps(sys.argv[1:])+'\\n
 if sys.argv[1:3] == ['api','--paginate']:
  print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
 if sys.argv[1:3] == ['release','create']:
- pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True}]])); raise SystemExit
-if sys.argv[1:3] == ['release','upload']: raise SystemExit(0)
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':[]}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
+if sys.argv[1] == 'api' and '/assets?' in sys.argv[2]: raise SystemExit(0)
 raise SystemExit('unexpected gh command')
 """)
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
@@ -67,15 +67,66 @@ raise SystemExit('unexpected gh command')
             self.assertEqual(result.returncode, 0, result.stderr)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             self.assertEqual(calls[1][:4], ["release", "create", "v1.2.4", "--verify-tag"])
-            self.assertEqual(calls[-1], ["release", "upload", "v1.2.4", "zip", "sha", "--clobber"])
+            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/8/assets?name=sha", "--method", "POST"])
+
+    def test_create_url_then_lagging_paginated_listing_resumes_exact_draft_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log, state, counter = root / "calls", root / "state.json", root / "count"
+            asset = root / "extension.zip"
+            asset.write_bytes(b"validated archive")
+            state.write_text("[[]]")
+            gh = root / "gh"
+            gh.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+args=sys.argv[1:]
+pathlib.Path(os.environ['GH_LOG']).open('a').write(json.dumps(args)+'\\n')
+if args[:2] == ['api','--paginate']:
+ count=int(pathlib.Path(os.environ['GH_COUNT']).read_text()) if pathlib.Path(os.environ['GH_COUNT']).exists() else 0
+ pathlib.Path(os.environ['GH_COUNT']).write_text(str(count+1))
+ if count < 2: print('[[]]')
+ else: print(json.dumps([[{'id':42,'tag_name':'v1.1.0','draft':True,'assets':[]}]]))
+ raise SystemExit
+if args[:2] == ['release','create']:
+ print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
+if args[:2] == ['api','https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip']: raise SystemExit(0)
+raise SystemExit('unexpected command: '+repr(args))
+""")
+            gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GH_LOG=str(log), GH_STATE=str(state), GH_COUNT=str(counter))
+            script = Path(__file__).with_name("release_automation.py")
+            result = subprocess.run(["python3", str(script), "resume-release", "owner/repo", "v1.1.0", "retry", str(asset)], env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(calls[1][:3], ["release", "create", "v1.1.0"])
+            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 4)
+            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip", "--method", "POST"])
 
     def test_release_lookup_rejects_duplicates_and_bad_records(self):
         with mock.patch("release_automation.subprocess.check_output", return_value=json.dumps([[{"id": 1, "tag_name": "v1.2.4", "draft": True}], [{"id": 2, "tag_name": "v1.2.4", "draft": True}]])):
-            from release_automation import exact_release
             with self.assertRaises(ValueError): exact_release("owner/repo", "v1.2.4")
         with mock.patch("release_automation.subprocess.check_output", return_value=json.dumps([[{"id": "1", "tag_name": "v9.9.9", "draft": False}]])):
             with self.assertRaises(ValueError): exact_release("owner/repo", "v1.2.4")
 
+    def test_create_then_eventually_visible_draft_and_real_associated_pr_rest_shape(self):
+        draft = {"id": 42, "tag_name": "v1.1.0", "draft": True, "assets": []}
+        with mock.patch("release_automation.exact_release", side_effect=[None, draft]), mock.patch("release_automation.time.sleep") as sleep:
+            self.assertEqual(wait_for_exact_release("owner/repo", "v1.1.0", attempts=3, delay=0.01), draft)
+            sleep.assert_called_once_with(0.01)
+        sha = "a" * 40
+        associated = [{"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
+                       "base": {"ref": "master"}, "labels": [{"id": 1, "name": "release:publish"}]}]
+        self.assertTrue(approved_publication(associated, sha))
+        self.assertFalse(approved_publication([{**associated[0], "merged_at": None}], sha))
+        self.assertFalse(approved_publication([{**associated[0], "merge_commit_sha": "b" * 40}], sha))
+
+    def test_candidate_tag_is_excluded_from_monotonicity_only_when_sha_matches(self):
+        sha = "a" * 40
+        verify_tag_mutation(action="retry", sha=sha, master_sha="b" * 40,
+                            stable_tags=["v1.1.0", "v1.0.0"], tag="v1.1.0", candidate_tag_matches=True)
+        with self.assertRaisesRegex(ValueError, "candidate tag"):
+            verify_tag_mutation(action="retry", sha=sha, master_sha="b" * 40,
+                                stable_tags=["v1.1.0", "v1.0.0"], tag="v1.1.0", candidate_tag_matches=False)
     def test_bumps_and_rejects_invalid_or_prerelease(self):
         self.assertEqual(next_version("1.2.3", "patch"), "1.2.4")
         self.assertEqual(next_version("1.2.3", "minor"), "1.3.0")
@@ -127,6 +178,9 @@ raise SystemExit('unexpected gh command')
         common = dict(retry=False, tag_exists=False, tag_sha_matches=False, release_state="absent", ci_success=True, source_is_current_master=True)
         self.assertEqual(release_action(old_version="1.2.3", version="1.2.3", **common), "noop")
         self.assertEqual(release_action(old_version="1.2.3", version="1.2.4", **common), "prepare")
+        self.assertEqual(release_action(old_version="1.2.3", version="1.2.4", **{**common, "tag_exists": True,
+                                                                                  "tag_sha_matches": True,
+                                                                                  "release_state": "published"}), "prepare")
         # Pre-tag, tag-only, and draft/asset-upload retries all remain recoverable.
         for tag_exists, tag_match, release_state in ((False, False, "absent"), (True, True, "absent"), (True, True, "draft")):
             self.assertEqual(release_action(old_version=None, version="1.2.4", retry=True, tag_exists=tag_exists, tag_sha_matches=tag_match, release_state=release_state, ci_success=True, source_is_current_master=True), "retry")
@@ -153,9 +207,8 @@ raise SystemExit('unexpected gh command')
         draft = {"id": 8, "tag_name": "v1.2.4", "draft": True, "assets": assets}
         with mock.patch("release_automation.exact_release", side_effect=[draft, draft]), mock.patch("release_automation.subprocess.run") as run:
             publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
-            run.assert_called_once_with(["gh", "release", "edit", "v1.2.4", "--draft=false"], check=True)
+            run.assert_called_once_with(["gh", "api", "repos/owner/repo/releases/8", "--method", "PATCH", "-F", "draft=false"], check=True)
         for bad_row in (
-            {**draft, "draft": False},
             {**draft, "assets": assets[:1]},
             {**draft, "assets": [assets[0], {**assets[1], "digest": "sha256:" + "c" * 64}]},
         ):
@@ -163,6 +216,10 @@ raise SystemExit('unexpected gh command')
                 with self.assertRaises(ValueError):
                     publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
                 run.assert_not_called()
+        published = {**draft, "draft": False}
+        with mock.patch("release_automation.exact_release", return_value=published), mock.patch("release_automation.subprocess.run") as run:
+            publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
+            run.assert_not_called()
         changed = {**draft, "id": 9}
         with mock.patch("release_automation.exact_release", side_effect=[draft, changed]), mock.patch("release_automation.subprocess.run") as run:
             with self.assertRaisesRegex(ValueError, "identity changed"):
@@ -172,11 +229,13 @@ raise SystemExit('unexpected gh command')
     def test_release_workflow_requires_explicit_label_and_exact_runtime_ci(self):
         workflow = Path(".github/workflows/release.yml").read_text()
         ci = Path(".github/workflows/ci.yml").read_text()
-        self.assertIn("release:publish", workflow)
+        self.assertIn("approved-publication", workflow)
         self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
         self.assertIn("needs: [input, validate, checks]", workflow)
         self.assertIn("GNOME Shell 51 integration", ci)
         self.assertIn("market-quotes.shell-extension.zip.sha256", workflow)
+        publish = workflow.split("- name: Publish explicitly approved version release", 1)[1]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", publish)
 
     def test_version_only_check_is_enforced_by_release_workflow_gate(self):
         with tempfile.TemporaryDirectory() as directory:

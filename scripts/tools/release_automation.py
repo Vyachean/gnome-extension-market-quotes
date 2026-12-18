@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
@@ -25,7 +27,7 @@ def validate_sha(sha: str) -> str:
 
 
 def verify_tag_mutation(*, action: str, sha: str, master_sha: str,
-                        stable_tags: list[str], tag: str) -> None:
+                        stable_tags: list[str], tag: str, candidate_tag_matches: bool = False) -> None:
     """Recheck source freshness and stable-tag ordering at the tag mutation gate."""
     validate_sha(sha)
     validate_sha(master_sha)
@@ -36,6 +38,8 @@ def verify_tag_mutation(*, action: str, sha: str, master_sha: str,
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Invalid stable release tag")
     candidate = version_tuple(tag[1:])
+    if tag in stable_tags and not candidate_tag_matches:
+        raise ValueError("Existing candidate tag does not point to the validated source SHA")
     prior = []
     for existing in stable_tags:
         if existing == tag:
@@ -87,7 +91,7 @@ def release_action(*, old_version: str | None, version: str, retry: bool, tag_ex
         return "noop"
     if release_state == "error":
         raise ValueError("Could not determine GitHub release state")
-    if release_state == "published":
+    if release_state == "published" and not (not retry and tag_exists and tag_sha_matches):
         raise ValueError("Published releases are immutable")
     if retry:
         if tag_exists and not tag_sha_matches:
@@ -101,7 +105,7 @@ def release_action(*, old_version: str | None, version: str, retry: bool, tag_ex
         raise ValueError("Release version must increase monotonically")
     if tag_exists and not tag_sha_matches:
         raise ValueError("Existing tag points to a different commit")
-    if release_state not in {"absent", "draft"}:
+    if release_state not in {"absent", "draft", "published"}:
         raise ValueError("Unexpected release state")
     return "prepare"
 
@@ -167,6 +171,37 @@ def exact_release(repo: str, tag: str) -> dict | None:
     return row
 
 
+def wait_for_exact_release(repo: str, tag: str, *, attempts: int = 8, delay: float = 1.0) -> dict | None:
+    """Bounded retry for the short delay between release creation and list visibility."""
+    for attempt in range(attempts):
+        row = exact_release(repo, tag)
+        if row is not None:
+            return row
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    return None
+
+
+def approved_publication(rows: list[dict], sha: str) -> bool:
+    """Match the REST associated-PR shape, whose merged status is merged_at."""
+    validate_sha(sha)
+    matches = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Malformed associated PR record")
+        base = row.get("base")
+        labels = row.get("labels")
+        merged_at = row.get("merged_at")
+        if not isinstance(base, dict) or not isinstance(labels, list):
+            raise ValueError("Malformed associated PR record")
+        if merged_at is not None and not isinstance(merged_at, str):
+            raise ValueError("Malformed associated PR merged_at")
+        approved = any(isinstance(label, dict) and label.get("name") == "release:publish" for label in labels)
+        if merged_at and row.get("merge_commit_sha") == sha and base.get("ref") == "master" and approved:
+            matches.append(row)
+    return len(matches) == 1
+
+
 def release_state(repo: str, tag: str) -> str:
     row = exact_release(repo, tag)
     return "absent" if row is None else ("draft" if row["draft"] else "published")
@@ -176,7 +211,7 @@ def verify_release(repo: str, tag: str, action: str) -> dict | None:
     row = exact_release(repo, tag)
     if row is None:
         return None
-    if action not in {"prepare", "retry"} or row["draft"] is not True:
+    if action not in {"prepare", "retry"} or (row["draft"] is not True and not (action == "prepare" and row["draft"] is False)):
         raise ValueError("Release exists and cannot be safely resumed")
     return row
 
@@ -189,44 +224,69 @@ def resume_release(repo: str, tag: str, action: str, assets: list[str]) -> None:
             args.append("--prerelease")
         args.extend(["--verify-tag", "--draft", "--generate-notes", "--title", tag])
         subprocess.run(args, check=True)
-        row = exact_release(repo, tag)
-    if row is None or row["draft"] is not True:
-        raise ValueError("Draft release was not created or is no longer mutable")
+        row = wait_for_exact_release(repo, tag)
+    if row is None:
+        raise ValueError("Draft release was not created")
+    if row["draft"] is not True:
+        expected = {Path(asset).name: "sha256:" + hashlib.sha256(Path(asset).read_bytes()).hexdigest() for asset in assets}
+        if release_asset_digests(row) != expected:
+            raise ValueError("Published release assets do not match the validated build")
+        return
     # Re-resolve the exact record immediately before upload; a published release is immutable.
     current = exact_release(repo, tag)
     if current is None or current["id"] != row["id"] or current["tag_name"] != tag or current["draft"] is not True:
         raise ValueError("Release identity changed; refusing upload")
-    subprocess.run(["gh", "release", "upload", tag, *assets, "--clobber"], check=True)
+    # Upload directly to this release ID, so a concurrent or stale tag lookup
+    # cannot redirect assets to another release record.
+    existing = current.get("assets")
+    if not isinstance(existing, list):
+        raise ValueError("Malformed release assets")
+    expected_names = {Path(asset).name for asset in assets}
+    for old in existing:
+        if isinstance(old, dict) and old.get("name") in expected_names:
+            if type(old.get("id")) is not int or old["id"] <= 0:
+                raise ValueError("Malformed existing release asset")
+            subprocess.run(["gh", "api", f"repos/{repo}/releases/assets/{old['id']}", "--method", "DELETE"], check=True)
+    for asset in assets:
+        name = Path(asset).name
+        subprocess.run(["gh", "api", f"https://uploads.github.com/repos/{repo}/releases/{row['id']}/assets?name={name}",
+                        "--method", "POST", "--input", asset,
+                        "--header", "Content-Type: application/octet-stream"], check=True)
+
+
+def release_asset_digests(record: dict) -> dict[str, str]:
+    assets = record.get("assets")
+    if not isinstance(assets, list):
+        raise ValueError("Malformed release assets")
+    actual: dict[str, str] = {}
+    for asset in assets:
+        if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
+            raise ValueError("Malformed release asset")
+        digest = asset.get("digest")
+        if not isinstance(digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None:
+            raise ValueError("Release asset has no valid SHA-256 digest")
+        if asset["name"] in actual:
+            raise ValueError("Duplicate release asset name")
+        actual[asset["name"]] = digest
+    return actual
 
 
 def publish_release(repo: str, tag: str, expected_assets: dict[str, str]) -> None:
     """Publish only the exact draft whose uploaded asset names and digests match."""
     row = exact_release(repo, tag)
-    if row is None or row["draft"] is not True:
-        raise ValueError("Only an existing draft release can be published")
-    def checked_assets(record: dict) -> dict[str, str]:
-        assets = record.get("assets")
-        if not isinstance(assets, list):
-            raise ValueError("Malformed release assets")
-        actual: dict[str, str] = {}
-        for asset in assets:
-            if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
-                raise ValueError("Malformed release asset")
-            digest = asset.get("digest")
-            if not isinstance(digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None:
-                raise ValueError("Release asset has no valid SHA-256 digest")
-            if asset["name"] in actual:
-                raise ValueError("Duplicate release asset name")
-            actual[asset["name"]] = digest
-        return actual
-    if checked_assets(row) != expected_assets:
+    if row is None:
+        raise ValueError("Release does not exist")
+    if release_asset_digests(row) != expected_assets:
         raise ValueError("Uploaded release asset names or digests do not match")
+    if row["draft"] is not True:
+        return
     current = exact_release(repo, tag)
     if current is None or current.get("id") != row["id"] or current.get("draft") is not True:
         raise ValueError("Release identity changed; refusing publication")
-    if checked_assets(current) != expected_assets:
+    if release_asset_digests(current) != expected_assets:
         raise ValueError("Uploaded release assets changed; refusing publication")
-    subprocess.run(["gh", "release", "edit", tag, "--draft=false"], check=True)
+    subprocess.run(["gh", "api", f"repos/{repo}/releases/{row['id']}", "--method", "PATCH",
+                    "-F", "draft=false"], check=True)
 
 
 def cli() -> None:
@@ -249,6 +309,14 @@ def cli() -> None:
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] in {"lookup-release", "verify-release", "resume-release", "publish-release"}:
         cli()
+    elif len(sys.argv) == 3 and sys.argv[1] == "approved-publication":
+        try:
+            pages = json.load(sys.stdin)
+            if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+                raise ValueError("Malformed associated PR response")
+            print("true" if approved_publication([row for page in pages for row in page], sys.argv[2]) else "false")
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise SystemExit(str(exc)) from exc
     elif len(sys.argv) == 4 and sys.argv[1] == "verify-version-only":
         try:
             verify_version_only(sys.argv[2], sys.argv[3])
