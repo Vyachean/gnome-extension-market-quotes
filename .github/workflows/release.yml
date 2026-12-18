@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - id: validate
         env:
@@ -54,8 +55,9 @@ jobs:
           publish=false
           sha_pattern='^[0-9a-f]{40}$'
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$RETRY_SHA"; fi
-          if [[ "$EVENT_NAME" == push && "$EVENT_BEFORE" =~ $sha_pattern ]]; then
-            if git diff --name-only "$EVENT_BEFORE" "$EVENT_SHA" -- .github/release-recovery.json | grep -q .; then
+          if [[ "$EVENT_NAME" == push ]]; then
+            changed="$(python3 scripts/tools/select_release_input.py "$EVENT_BEFORE" "$EVENT_SHA")"
+            if [[ "$changed" == true ]]; then
               recovery=true
               intent="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(recovery_intent(Path(".github/release-recovery.json"))["source_sha"])')"
               publish="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(str(recovery_intent(Path(".github/release-recovery.json"))["publish"]).lower())')"
@@ -175,6 +177,7 @@ jobs:
           publish=false
           if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
+            prs="$(python3 -c 'import json,sys; sys.path.insert(0,"../tooling/scripts/tools"); from release_automation import flatten_paginated_rows; print(json.dumps(flatten_paginated_rows(sys.stdin.read())))' <<<"$prs")"
             publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
             publish=true

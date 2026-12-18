@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import approved_publication, exact_release, next_version, parse_recovery_intent, publish_release, recovery_intent, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
+from release_automation import approved_publication, exact_release, flatten_paginated_rows, next_version, parse_recovery_intent, publish_release, recovery_intent, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -38,10 +38,74 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn(".github/release-recovery.json", workflow)
         self.assertNotIn("pull_request_target:", workflow)
         self.assertGreaterEqual(workflow.count("ref: ${{ github.sha }}"), 3)
-        self.assertIn("git diff --name-only", workflow)
+        self.assertIn("select_release_input.py", workflow)
+        self.assertIn("fetch-depth: 0", workflow)
+        self.assertNotIn("git diff --name-only", workflow)
         self.assertIn("INTENT_PUBLISH", workflow)
         self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
         self.assertIn("git merge-base --is-ancestor \"$SOURCE_SHA\" origin/master", workflow)
+
+    def test_input_selection_in_shallow_git_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            origin = root / "origin"
+            seed = root / "seed"
+            subprocess.run(["git", "init", "-q", str(seed)], check=True)
+
+            def git(repo: Path, *args: str) -> str:
+                return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+            git(seed, "config", "user.name", "Test")
+            git(seed, "config", "user.email", "test@example.invalid")
+            (seed / "tracked").write_text("base\n")
+            git(seed, "add", ".")
+            git(seed, "commit", "-qm", "base")
+            base = git(seed, "rev-parse", "HEAD")
+            (seed / ".github").mkdir()
+            (seed / ".github/release-recovery.json").write_text("{}\n")
+            git(seed, "add", ".")
+            git(seed, "commit", "-qm", "add recovery intent")
+            changed = git(seed, "rev-parse", "HEAD")
+            (seed / "tracked").write_text("ordinary change\n")
+            git(seed, "commit", "-qam", "ordinary change")
+            unchanged = git(seed, "rev-parse", "HEAD")
+            git(seed, "rm", ".github/release-recovery.json")
+            git(seed, "commit", "-qm", "delete recovery intent")
+            deleted = git(seed, "rev-parse", "HEAD")
+            subprocess.run(["git", "clone", "-q", "--bare", str(seed), str(origin)], check=True)
+
+            selector = Path(__file__).with_name("select_release_input.py")
+
+            def select(after: str, before: str, fetch_before: bool = True) -> subprocess.CompletedProcess[str]:
+                checkout = root / f"checkout-{after[:8]}-{before[:8]}"
+                subprocess.run(["git", "clone", "-q", "--depth=1", f"file://{origin}", str(checkout)], check=True)
+                subprocess.run(["git", "-C", str(checkout), "fetch", "-q", "origin", after], check=True)
+                subprocess.run(["git", "-C", str(checkout), "checkout", "-q", after], check=True)
+                if fetch_before:
+                    subprocess.run(["git", "-C", str(checkout), "fetch", "-q", "origin", before], check=True)
+                return subprocess.run(["python3", str(selector), before, after], cwd=checkout, text=True, capture_output=True)
+
+            for after, before, expected in ((changed, base, "true"), (unchanged, changed, "false"), (deleted, unchanged, "true")):
+                with self.subTest(after=after):
+                    result = select(after, before)
+                    self.assertEqual((result.returncode, result.stdout.strip()), (0, expected), result.stderr)
+            missing = select(changed, "f" * 40, fetch_before=False)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("unavailable or invalid", missing.stderr)
+            workflow = Path(".github/workflows/release.yml").read_text()
+            self.assertIn("fetch-depth: 0", workflow)
+            self.assertIn("select_release_input.py", workflow)
+
+    def test_paginated_associated_pr_slurp_shape_is_flattened(self):
+        sha = "a" * 40
+        row = {"merge_commit_sha": sha, "merged_at": "2026-12-18T00:00:00Z", "base": {"ref": "master"},
+               "labels": [{"name": "release:publish"}]}
+        flattened = flatten_paginated_rows(json.dumps([[row], [], [row]]))
+        self.assertEqual(flattened, [row, row])
+        self.assertFalse(approved_publication(flattened, sha))
+        self.assertTrue(approved_publication(flatten_paginated_rows(json.dumps([[row], []])), sha))
+        with self.assertRaises(ValueError):
+            flatten_paginated_rows(json.dumps([row]))
 
     def test_historical_source_helper_is_not_executed(self):
         with tempfile.TemporaryDirectory() as directory:

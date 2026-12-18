@@ -233,6 +233,14 @@ def approved_publication(rows: list[dict], sha: str) -> bool:
     return len(matches) == 1
 
 
+def flatten_paginated_rows(raw: str) -> list[object]:
+    """Flatten the nested page arrays returned by gh api --paginate --slurp."""
+    pages = json.loads(raw)
+    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+        raise ValueError("Malformed paginated response")
+    return [row for page in pages for row in page]
+
+
 def release_state(repo: str, tag: str) -> str:
     row = exact_release(repo, tag)
     return "absent" if row is None else ("draft" if row["draft"] else "published")
