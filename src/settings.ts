@@ -24,7 +24,11 @@ export function configurationWithinLimit(raws: readonly string[], initialLength 
     return false;
   }
   for (const raw of raws) {
-    if (raw.length > MAX_SETTINGS_LENGTH || total + raw.length > MAX_CONFIGURATION_LENGTH) {
+    // Oversized rows are preserved in storage but never parsed or activated.
+    if (raw.length > MAX_SETTINGS_LENGTH) {
+      continue;
+    }
+    if (total + raw.length > MAX_CONFIGURATION_LENGTH) {
       return false;
     }
     total += raw.length;

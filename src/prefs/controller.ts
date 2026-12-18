@@ -2,13 +2,13 @@ import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import type { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
-
 import {
   FIRST_RUN_KEY,
   INDICATORS_KEY,
   MAX_ACTIVE_INDICATORS,
   configurationWithinLimit,
 } from "../settings.js";
+import { MAX_SETTINGS_LENGTH } from "../validation.js";
 import {
   canApplyDrafts,
   loadDrafts,
@@ -19,9 +19,9 @@ import {
   type IndicatorDraft,
 } from "./drafts.js";
 import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
-
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
-
+const boundedLength = (raws: readonly string[]): number =>
+  raws.reduce((n, raw) => n + (raw.length <= MAX_SETTINGS_LENGTH ? raw.length : 0), 0);
 export class PreferencesController {
   private readonly settings: Gio.Settings;
   private readonly translate: Translate;
@@ -38,15 +38,13 @@ export class PreferencesController {
   private confirming = false;
   private removeOverflow = false;
   private overflowRow: Adw.ActionRow | undefined;
-
   public constructor(settings: Gio.Settings, translate: Translate, page: Adw.PreferencesPage) {
     this.settings = settings;
     this.translate = translate;
     this.baseline = settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
-    this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
-
+    this.overflowLength = boundedLength(this.overflow);
     const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
     this.status = new Adw.ActionRow({
       title: translate("Changes are saved only when you apply them."),
@@ -72,7 +70,6 @@ export class PreferencesController {
     this.status.add_suffix(this.saveButton);
     actions.add(this.status);
     page.add(actions);
-
     this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
     this.addButton = new Gtk.Button({
       icon_name: "list-add-symbolic",
@@ -91,7 +88,6 @@ export class PreferencesController {
     page.add(this.group);
     this.render();
   }
-
   private markDirty(): void {
     this.dirty = true;
     const valid = canApplyDrafts(this.drafts) && this.configurationWithinLimit();
@@ -100,7 +96,6 @@ export class PreferencesController {
       ? this.translate("Unsaved changes")
       : this.translate("Check the indicator values, format, and configuration size.");
   }
-
   private configurationWithinLimit(): boolean {
     try {
       return configurationWithinLimit(
@@ -111,11 +106,9 @@ export class PreferencesController {
       return false;
     }
   }
-
   private canAdd(): boolean {
     return this.overflow.length === 0 && this.drafts.length < MAX_ACTIVE_INDICATORS;
   }
-
   private renderOverflow(): void {
     if (this.overflowRow !== undefined) {
       this.group.remove(this.overflowRow);
@@ -145,7 +138,6 @@ export class PreferencesController {
     this.group.add(overflowRow);
     this.overflowRow = overflowRow;
   }
-
   private render(expand?: IndicatorDraft): void {
     this.addButton.sensitive = this.canAdd();
     this.group.description =
@@ -198,19 +190,17 @@ export class PreferencesController {
       row.expanded = draft === expand || expanded.has(draft);
     }
   }
-
   private reload(): void {
     this.baseline = this.settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
-    this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
+    this.overflowLength = boundedLength(this.overflow);
     this.removeOverflow = false;
     this.dirty = false;
     this.saveButton.sensitive = false;
     this.status.subtitle = this.translate("Configuration reloaded");
     this.render();
   }
-
   private save(): void {
     if (!sameSettings(this.baseline, this.settings.get_strv(INDICATORS_KEY))) {
       this.status.subtitle = this.translate(
@@ -219,6 +209,8 @@ export class PreferencesController {
       return;
     }
     try {
+      const previousDrafts = [...this.drafts];
+      const previousOverflow = [...this.overflow];
       const next = [...serializeDrafts(this.drafts), ...(this.removeOverflow ? [] : this.overflow)];
       if (!canApplyDrafts(this.drafts) || !configurationWithinLimit(next)) {
         throw new Error("Configuration exceeds aggregate size limit");
@@ -255,18 +247,27 @@ export class PreferencesController {
       }
       this.drafts.length = active.length;
       this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
-      this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
+      this.overflowLength = boundedLength(this.overflow);
       this.dirty = false;
       this.saveButton.sensitive = false;
       this.status.subtitle = this.translate("Changes applied");
-      this.render();
+      const membershipChanged =
+        previousDrafts.length !== this.drafts.length ||
+        previousDrafts.some((draft, index) => this.drafts[index] !== draft);
+      const overflowChanged =
+        previousOverflow.length !== this.overflow.length ||
+        previousOverflow.some((raw, index) => this.overflow[index] !== raw);
+      if (membershipChanged || overflowChanged) {
+        this.render();
+      } else {
+        this.addButton.sensitive = this.canAdd();
+      }
     } catch {
       this.status.subtitle = this.translate(
         "Cannot apply changes. Check the indicator values and format.",
       );
     }
   }
-
   public close(window: PreferencesWindow): boolean {
     if (!this.dirty) {
       for (const row of this.rows.values()) {
