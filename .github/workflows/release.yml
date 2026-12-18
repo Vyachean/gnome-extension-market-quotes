@@ -15,6 +15,8 @@ on:
         type: boolean
         required: true
         default: false
+  pull_request_target:
+    types: [labeled]
 
 permissions:
   contents: read
@@ -27,19 +29,36 @@ jobs:
   input:
     if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
       - id: validate
         env:
           EVENT_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           RETRY_SHA: ${{ inputs.retry_sha }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha="$EVENT_SHA"
           sha_pattern='^[0-9a-f]{40}$'
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$RETRY_SHA"; fi
+          if [[ "$EVENT_NAME" == pull_request_target ]]; then
+            event="$GITHUB_EVENT_PATH"
+            number="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pull_request"]["number"])' "$event")"
+            gh api "repos/$GH_REPO/pulls/$number" > "$RUNNER_TEMP/recovery-pr.json"
+            sender="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sender"]["login"])' "$event")"
+            gh api "repos/$GH_REPO/collaborators/$sender/permission" > "$RUNNER_TEMP/recovery-permission.json"
+            sha="$(python3 scripts/tools/release_automation.py authorize-recovery "$event" "$RUNNER_TEMP/recovery-pr.json" "$RUNNER_TEMP/recovery-permission.json")"
+          fi
           [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -57,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: refs/heads/master
           path: tooling
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -75,13 +94,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           PUBLISH_RECOVERY: ${{ inputs.publish_recovery }}
+          RECOVERY_SOURCE_SHA: ${{ needs.input.outputs.sha }}
         working-directory: source
         run: |
           set -euo pipefail
           git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           retry=false
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch || "$EVENT_NAME" == pull_request_target ]]; then
             retry=true
             git merge-base --is-ancestor "$SOURCE_SHA" origin/master || { echo 'Retry SHA must be an ancestor of current master' >&2; exit 1; }
           else
@@ -92,7 +112,7 @@ jobs:
           tag="v$version"
           tag_sha="$(git rev-list -n1 "$tag" 2>/dev/null || true)"
           old_version=''
-          if [[ "$EVENT_NAME" != workflow_dispatch ]]; then
+          if [[ "$EVENT_NAME" != workflow_dispatch && "$EVENT_NAME" != pull_request_target ]]; then
             sha_pattern='^[0-9a-f]{40}$'
             [[ "$BEFORE_SHA" =~ $sha_pattern ]]
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
@@ -151,6 +171,10 @@ jobs:
             publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
             publish=true
+          elif [[ "$EVENT_NAME" == pull_request_target ]]; then
+            test "$action" = retry || { echo 'Labeled recovery must identify an exact historical version commit' >&2; exit 1; }
+            test "$SOURCE_SHA" = "$RECOVERY_SOURCE_SHA" || { echo 'Recovery source differs from authoritative merged PR SHA' >&2; exit 1; }
+            publish=true
           fi
           {
             echo "tag=$tag"
@@ -176,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: refs/heads/master
           path: tooling
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
