@@ -3,7 +3,7 @@ name: Prepare draft release
 on:
   push:
     branches: [master]
-    paths: [package.json, package-lock.json]
+    paths: [package.json, package-lock.json, .github/release-recovery.json]
   workflow_dispatch:
     inputs:
       retry_sha:
@@ -15,52 +15,61 @@ on:
         type: boolean
         required: true
         default: false
-  pull_request_target:
-    types: [labeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request_target' && github.event.label.name != 'release:recover' && format('ignored-{0}', github.run_id) || 'release-preparation' }}
+  group: release-preparation
   cancel-in-progress: false
 
 jobs:
   input:
-    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master' && (github.event_name != 'pull_request_target' || github.event.label.name == 'release:recover')
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: read
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
+      recovery: ${{ steps.validate.outputs.recovery }}
+      publish: ${{ steps.validate.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - id: validate
         env:
           EVENT_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           RETRY_SHA: ${{ inputs.retry_sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha="$EVENT_SHA"
+          recovery=false
+          publish=false
           sha_pattern='^[0-9a-f]{40}$'
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then sha="$RETRY_SHA"; fi
-          if [[ "$EVENT_NAME" == pull_request_target ]]; then
-            event="$GITHUB_EVENT_PATH"
-            number="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pull_request"]["number"])' "$event")"
-            gh api "repos/$GH_REPO/pulls/$number" > "$RUNNER_TEMP/recovery-pr.json"
-            sender="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sender"]["login"])' "$event")"
-            gh api "repos/$GH_REPO/collaborators/$sender/permission" > "$RUNNER_TEMP/recovery-permission.json"
-            sha="$(python3 scripts/tools/release_automation.py authorize-recovery "$event" "$RUNNER_TEMP/recovery-pr.json" "$RUNNER_TEMP/recovery-permission.json")"
+          if [[ "$EVENT_NAME" == push ]]; then
+            changed="$(python3 scripts/tools/select_release_input.py "$EVENT_BEFORE" "$EVENT_SHA")"
+            if [[ "$changed" == true ]]; then
+              recovery=true
+              intent="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(recovery_intent(Path(".github/release-recovery.json"))["source_sha"])')"
+              publish="$(python3 -c 'import sys; sys.path.insert(0,"scripts/tools"); from pathlib import Path; from release_automation import recovery_intent; print(str(recovery_intent(Path(".github/release-recovery.json"))["publish"]).lower())')"
+              sha="$intent"
+            fi
           fi
           [[ "$sha" =~ $sha_pattern ]] || { echo 'Expected full 40-character lowercase SHA' >&2; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=$sha"
+            echo "recovery=$recovery"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   validate:
     needs: input
@@ -95,13 +104,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_RECOVERY: ${{ inputs.publish_recovery }}
           RECOVERY_SOURCE_SHA: ${{ needs.input.outputs.sha }}
+          INTENT_RECOVERY: ${{ needs.input.outputs.recovery }}
+          INTENT_PUBLISH: ${{ needs.input.outputs.publish }}
         working-directory: source
         run: |
           set -euo pipefail
           git fetch origin master --tags
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           retry=false
-          if [[ "$EVENT_NAME" == workflow_dispatch || "$EVENT_NAME" == pull_request_target ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch || "$INTENT_RECOVERY" == true ]]; then
             retry=true
             git merge-base --is-ancestor "$SOURCE_SHA" origin/master || { echo 'Retry SHA must be an ancestor of current master' >&2; exit 1; }
           else
@@ -112,7 +123,7 @@ jobs:
           tag="v$version"
           tag_sha="$(git rev-list -n1 "$tag" 2>/dev/null || true)"
           old_version=''
-          if [[ "$EVENT_NAME" != workflow_dispatch && "$EVENT_NAME" != pull_request_target ]]; then
+          if [[ "$EVENT_NAME" != workflow_dispatch && "$INTENT_RECOVERY" != true ]]; then
             sha_pattern='^[0-9a-f]{40}$'
             [[ "$BEFORE_SHA" =~ $sha_pattern ]]
             old_version="$(git show "$BEFORE_SHA:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
@@ -168,13 +179,14 @@ jobs:
           publish=false
           if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
+            prs="$(python3 -c 'import json,sys; sys.path.insert(0,"../tooling/scripts/tools"); from release_automation import flatten_paginated_rows; print(json.dumps(flatten_paginated_rows(sys.stdin.read())))' <<<"$prs")"
             publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
             publish=true
-          elif [[ "$EVENT_NAME" == pull_request_target ]]; then
-            test "$action" = retry || { echo 'Labeled recovery must identify an exact historical version commit' >&2; exit 1; }
-            test "$SOURCE_SHA" = "$RECOVERY_SOURCE_SHA" || { echo 'Recovery source differs from authoritative merged PR SHA' >&2; exit 1; }
-            publish=true
+          elif [[ "$INTENT_RECOVERY" == true ]]; then
+            test "$action" = retry || { echo 'Recovery intent must identify an exact historical version commit' >&2; exit 1; }
+            test "$SOURCE_SHA" = "$RECOVERY_SOURCE_SHA" || { echo 'Recovery source differs from the reviewed intent SHA' >&2; exit 1; }
+            publish="$INTENT_PUBLISH"
           fi
           {
             echo "tag=$tag"

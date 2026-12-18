@@ -7,81 +7,105 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import approved_publication, exact_release, next_version, publish_release, recovery_source, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
+from release_automation import approved_publication, exact_release, flatten_paginated_rows, next_version, parse_recovery_intent, publish_release, recovery_intent, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
 
 
 class ReleaseAutomationTests(unittest.TestCase):
-    def test_authorized_recovery_label_uses_authoritative_merged_pr_sha(self):
-        sha = "a" * 40
-        repo = "Vyachean/gnome-extension-market-quotes"
-        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
-              "base": {"ref": "master", "repo": {"full_name": repo}},
-              "head": {"repo": {"full_name": repo}},
-              "labels": [{"name": "release:recover"}]}
-        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
-                 "sender": {"login": "authorized-maintainer"},
-                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
-        self.assertEqual(recovery_source(event, pr, {"permission": "write", "user": {"login": "authorized-maintainer"}}, repo), sha)
-
-    def test_authorize_recovery_cli_reads_fixture_json_and_gh_repo(self):
-        repo, sha = "Vyachean/gnome-extension-market-quotes", "c" * 40
-        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
-              "base": {"ref": "master", "repo": {"full_name": repo}},
-              "head": {"repo": {"full_name": repo}}, "labels": [{"name": "release:recover"}]}
-        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
-                 "sender": {"login": "authorized-maintainer"},
-                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
-        permission = {"permission": "write", "user": {"login": "authorized-maintainer"}}
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            fixtures = []
-            for name, value in (("event.json", event), ("pr.json", pr), ("permission.json", permission)):
-                fixture = root / name
-                fixture.write_text(json.dumps(value), encoding="utf-8")
-                fixtures.append(str(fixture))
-            script = Path(__file__).with_name("release_automation.py")
-            result = subprocess.run(
-                ["python3", str(script), "authorize-recovery", *fixtures],
-                env={**os.environ, "GH_REPO": repo}, text=True, capture_output=True,
-            )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), sha)
-
-    def test_recovery_event_fail_closed_for_unrelated_or_untrusted_inputs(self):
-        repo, sha = "Vyachean/gnome-extension-market-quotes", "b" * 40
-        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
-              "base": {"ref": "master", "repo": {"full_name": repo}},
-              "head": {"repo": {"full_name": repo}}, "labels": [{"name": "release:recover"}]}
-        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
-                 "sender": {"login": "maintainer"},
-                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
-        cases = [
-            ({**event, "label": {"name": "bug"}}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
-            ({**event, "action": "opened"}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
-            (event, {**pr, "merged_at": None}, {"permission": "admin", "user": {"login": "maintainer"}}),
-            (event, {**pr, "base": {"ref": "main", "repo": {"full_name": repo}}}, {"permission": "admin", "user": {"login": "maintainer"}}),
-            (event, {**pr, "head": {"repo": {"full_name": "fork/project"}}}, {"permission": "admin", "user": {"login": "maintainer"}}),
-            (event, pr, {"permission": "read", "user": {"login": "maintainer"}}),
-            (event, pr, {"permission": "none", "user": {"login": "maintainer"}}),
-            (event, {**pr, "labels": []}, {"permission": "admin", "user": {"login": "maintainer"}}),
-            ({**event, "pull_request": {"number": 99, "merged": True, "base": {"ref": "master"}}}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
-            (event, pr, {"permission": "admin", "user": {"login": "different-user"}}),
+    def test_recovery_intent_schema_and_bounds(self):
+        valid = {"schema_version": 1, "source_sha": "a" * 40, "publish": True}
+        self.assertEqual(parse_recovery_intent(valid), valid)
+        invalid = [
+            {**valid, "extra": False}, {key: value for key, value in valid.items() if key != "publish"},
+            {**valid, "schema_version": True}, {**valid, "source_sha": "abc"},
+            {**valid, "publish": "true"}, [], None,
         ]
-        for candidate_event, candidate_pr, permission in cases:
-            with self.subTest(candidate_event=candidate_event, candidate_pr=candidate_pr, permission=permission):
-                with self.assertRaises(ValueError):
-                    recovery_source(candidate_event, candidate_pr, permission, repo)
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_recovery_intent(value)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "intent.json"
+            path.write_text(json.dumps(valid), encoding="utf-8")
+            self.assertEqual(recovery_intent(path), valid)
+            path.write_bytes(b" " * 4097)
+            with self.assertRaises(ValueError):
+                recovery_intent(path)
+            path.write_text('{"schema_version":1,"source_sha":"' + "a" * 40 + '","publish":false,"publish":true}')
+            with self.assertRaises(ValueError):
+                recovery_intent(path)
 
-    def test_recovery_workflow_pins_tooling_to_event_sha_and_filters_unrelated_labels(self):
+    def test_recovery_workflow_uses_reviewed_intent_and_no_label_event(self):
         workflow = Path(".github/workflows/release.yml").read_text()
-        self.assertIn("pull_request_target:", workflow)
-        self.assertIn("types: [labeled]", workflow)
+        self.assertIn(".github/release-recovery.json", workflow)
+        self.assertNotIn("pull_request_target:", workflow)
         self.assertGreaterEqual(workflow.count("ref: ${{ github.sha }}"), 3)
-        self.assertIn("authorize-recovery", workflow)
-        self.assertIn("github.event.label.name == 'release:recover'", workflow)
-        self.assertIn("format('ignored-{0}', github.run_id)", workflow)
+        self.assertIn("select_release_input.py", workflow)
+        self.assertIn("fetch-depth: 0", workflow)
+        self.assertNotIn("git diff --name-only", workflow)
+        self.assertIn("INTENT_PUBLISH", workflow)
         self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
         self.assertIn("git merge-base --is-ancestor \"$SOURCE_SHA\" origin/master", workflow)
+
+    def test_input_selection_in_shallow_git_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            origin = root / "origin"
+            seed = root / "seed"
+            subprocess.run(["git", "init", "-q", str(seed)], check=True)
+
+            def git(repo: Path, *args: str) -> str:
+                return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+            git(seed, "config", "user.name", "Test")
+            git(seed, "config", "user.email", "test@example.invalid")
+            (seed / "tracked").write_text("base\n")
+            git(seed, "add", ".")
+            git(seed, "commit", "-qm", "base")
+            base = git(seed, "rev-parse", "HEAD")
+            (seed / ".github").mkdir()
+            (seed / ".github/release-recovery.json").write_text("{}\n")
+            git(seed, "add", ".")
+            git(seed, "commit", "-qm", "add recovery intent")
+            changed = git(seed, "rev-parse", "HEAD")
+            (seed / "tracked").write_text("ordinary change\n")
+            git(seed, "commit", "-qam", "ordinary change")
+            unchanged = git(seed, "rev-parse", "HEAD")
+            git(seed, "rm", ".github/release-recovery.json")
+            git(seed, "commit", "-qm", "delete recovery intent")
+            deleted = git(seed, "rev-parse", "HEAD")
+            subprocess.run(["git", "clone", "-q", "--bare", str(seed), str(origin)], check=True)
+
+            selector = Path(__file__).with_name("select_release_input.py")
+
+            def select(after: str, before: str, fetch_before: bool = True) -> subprocess.CompletedProcess[str]:
+                checkout = root / f"checkout-{after[:8]}-{before[:8]}"
+                subprocess.run(["git", "clone", "-q", "--depth=1", f"file://{origin}", str(checkout)], check=True)
+                subprocess.run(["git", "-C", str(checkout), "fetch", "-q", "origin", after], check=True)
+                subprocess.run(["git", "-C", str(checkout), "checkout", "-q", after], check=True)
+                if fetch_before:
+                    subprocess.run(["git", "-C", str(checkout), "fetch", "-q", "origin", before], check=True)
+                return subprocess.run(["python3", str(selector), before, after], cwd=checkout, text=True, capture_output=True)
+
+            for after, before, expected in ((changed, base, "true"), (unchanged, changed, "false"), (deleted, unchanged, "true")):
+                with self.subTest(after=after):
+                    result = select(after, before)
+                    self.assertEqual((result.returncode, result.stdout.strip()), (0, expected), result.stderr)
+            missing = select(changed, "f" * 40, fetch_before=False)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("unavailable or invalid", missing.stderr)
+            workflow = Path(".github/workflows/release.yml").read_text()
+            self.assertIn("fetch-depth: 0", workflow)
+            self.assertIn("select_release_input.py", workflow)
+
+    def test_paginated_associated_pr_slurp_shape_is_flattened(self):
+        sha = "a" * 40
+        row = {"merge_commit_sha": sha, "merged_at": "2026-12-18T00:00:00Z", "base": {"ref": "master"},
+               "labels": [{"name": "release:publish"}]}
+        flattened = flatten_paginated_rows(json.dumps([[row], [], [row]]))
+        self.assertEqual(flattened, [row, row])
+        self.assertFalse(approved_publication(flattened, sha))
+        self.assertTrue(approved_publication(flatten_paginated_rows(json.dumps([[row], []])), sha))
+        with self.assertRaises(ValueError):
+            flatten_paginated_rows(json.dumps([row]))
 
     def test_historical_source_helper_is_not_executed(self):
         with tempfile.TemporaryDirectory() as directory:
