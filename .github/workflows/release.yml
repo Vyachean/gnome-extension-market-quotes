@@ -38,6 +38,12 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse origin/master)" = "$SHA"
           parent="$(git rev-parse "$SHA^1")"
+          previous_version="$(git show "$parent:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+          current_version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          if [[ "$previous_version" == "$current_version" ]]; then
+            echo "Package files changed without a version change; no release is needed."
+            exit 0
+          fi
           python3 scripts/tools/check_version.py
           python3 scripts/tools/release_automation.py verify-version-only "$parent" "$SHA"
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
@@ -60,9 +66,11 @@ jobs:
           test "$state" = absent || { echo "Release already exists: $tag" >&2; exit 1; }
           prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SHA/pulls?per_page=100")"
           publish="$(python3 scripts/tools/release_automation.py approved-publication "$SHA" <<<"$prs")"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=$SHA"
+            echo "tag=$tag"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   checks:
     needs: validate

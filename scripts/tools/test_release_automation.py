@@ -2,7 +2,7 @@ import json
 import subprocess
 import tempfile
 import unittest
-from zipfile import ZipFile
+from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from pathlib import Path
 
 from release_automation import approved_publication, next_version, update_versions, verify_version_only, version_tuple
@@ -91,6 +91,44 @@ class ReleaseAutomationTests(unittest.TestCase):
                 metadata = json.loads(archive.read("metadata.json"))
             package_version = json.loads(Path("package.json").read_text())["version"]
             self.assertEqual(metadata["version-name"], package_version)
+
+    def test_actual_archive_checker_accepts_generated_release_layout(self):
+        source = Path("src")
+        expected = {"LICENSE", "metadata.json", "stylesheet.css", "schemas/gschemas.compiled",
+                    "schemas/org.gnome.shell.extensions.market-quotes.gschema.xml"}
+        expected.update(p.relative_to(source).with_suffix(".js").as_posix()
+                        for p in source.rglob("*.ts") if not p.name.endswith(".d.ts"))
+        expected.update(f"locale/{lang}/LC_MESSAGES/gnome-shell-market-quotes.mo"
+                        for lang in ("de", "es", "pt_BR", "ru"))
+        with tempfile.TemporaryDirectory() as directory:
+            archive_path = Path(directory) / "release.zip"
+            metadata = {"uuid": "market-quotes@vyachean.github.io",
+                        "settings-schema": "org.gnome.shell.extensions.market-quotes",
+                        "gettext-domain": "gnome-shell-market-quotes", "shell-version": ["51"],
+                        "name": "Market Quotes", "description": "Market quotes",
+                        "version-name": json.loads(Path("package.json").read_text())["version"]}
+            schema = '<schemalist><schema id="org.gnome.shell.extensions.market-quotes" path="/org/gnome/shell/extensions/market-quotes/"/></schemalist>'
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                for name in sorted(expected):
+                    data = json.dumps(metadata).encode() if name == "metadata.json" else schema.encode() if name.endswith(".gschema.xml") else b"x"
+                    entry = ZipInfo(name)
+                    entry.compress_type = ZIP_DEFLATED
+                    entry.external_attr = (0o100644 << 16)
+                    archive.writestr(entry, data)
+            subprocess.run(["python3", "scripts/tools/check_archive.py", str(archive_path)], check=True)
+
+    def test_approved_publication_cli_accepts_nested_gh_slurp_response(self):
+        sha = "a" * 40
+        pages = [[{"merge_commit_sha": sha, "merged_at": "2026-12-18T00:00:00Z",
+                   "base": {"ref": "master"}, "labels": [{"name": "release:publish"}]}]]
+        with tempfile.TemporaryDirectory() as directory:
+            gh = Path(directory) / "gh"
+            gh.write_text("#!/bin/sh\nprintf '%s\\n' '" + json.dumps(pages) + "'\n")
+            gh.chmod(0o755)
+            result = subprocess.run(["bash", "-c", 'prs="$(gh api --paginate --slurp test)"; python3 scripts/tools/release_automation.py approved-publication "' + sha + '" <<<"$prs"'],
+                                    env={**__import__("os").environ, "PATH": f"{directory}:{__import__('os').environ['PATH']}"},
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), "true")
 
 
 if __name__ == "__main__":

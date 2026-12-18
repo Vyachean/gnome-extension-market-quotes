@@ -46,7 +46,7 @@ with ZipFile(path) as archive:
     if archive.getinfo("metadata.json").file_size > 64 * 1024:
         raise SystemExit("Metadata exceeds size limit")
     metadata = json.loads(archive.read("metadata.json"))
-    package = json.loads((SOURCE.parent.parent / "package.json").read_text(encoding="utf-8"))
+    package = json.loads((SOURCE.parent / "package.json").read_text(encoding="utf-8"))
     if not isinstance(metadata, dict) or metadata.get("uuid") != UUID or metadata.get("settings-schema") != SCHEMA or metadata.get("gettext-domain") != DOMAIN or metadata.get("shell-version") != ["51"]:
         raise SystemExit("Unexpected extension identity or compatibility")
     for field in ("name", "description"):
