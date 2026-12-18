@@ -96,16 +96,32 @@ class ReleaseAutomationTests(unittest.TestCase):
             self.assertIn("fetch-depth: 0", workflow)
             self.assertIn("select_release_input.py", workflow)
 
-    def test_paginated_associated_pr_slurp_shape_is_flattened(self):
+    def test_approved_publication_cli_accepts_production_paginated_shape(self):
         sha = "a" * 40
         row = {"merge_commit_sha": sha, "merged_at": "2026-12-18T00:00:00Z", "base": {"ref": "master"},
                "labels": [{"name": "release:publish"}]}
-        flattened = flatten_paginated_rows(json.dumps([[row], [], [row]]))
-        self.assertEqual(flattened, [row, row])
-        self.assertFalse(approved_publication(flattened, sha))
-        self.assertTrue(approved_publication(flatten_paginated_rows(json.dumps([[row], []])), sha))
-        with self.assertRaises(ValueError):
-            flatten_paginated_rows(json.dumps([row]))
+        script = Path(__file__).with_name("release_automation.py")
+
+        def run_cli(response):
+            return subprocess.run(
+                ["python3", str(script), "approved-publication", sha],
+                input=json.dumps(response), text=True, capture_output=True,
+            )
+
+        # gh api --paginate --slurp returns an array of page arrays, including
+        # the empty page arrays used by the production workflow.
+        approved = run_cli([[row], [], [{**row, "merge_commit_sha": "b" * 40}]])
+        self.assertEqual((approved.returncode, approved.stdout.strip()), (0, "true"), approved.stderr)
+        unapproved = run_cli([[{**row, "labels": [{"name": "enhancement"}]}]])
+        self.assertEqual((unapproved.returncode, unapproved.stdout.strip()), (0, "false"), unapproved.stderr)
+        malformed = run_cli([row])
+        self.assertNotEqual(malformed.returncode, 0)
+        self.assertIn("Malformed associated PR response", malformed.stderr)
+
+        workflow = Path(".github/workflows/release.yml").read_text()
+        self.assertIn('prs="$(gh api --paginate --slurp', workflow)
+        self.assertIn('approved-publication "$SOURCE_SHA" <<<"$prs"', workflow)
+        self.assertNotIn("flatten_paginated_rows(sys.stdin.read())", workflow)
 
     def test_historical_source_helper_is_not_executed(self):
         with tempfile.TemporaryDirectory() as directory:

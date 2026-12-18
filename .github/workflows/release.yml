@@ -179,7 +179,6 @@ jobs:
           publish=false
           if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
-            prs="$(python3 -c 'import json,sys; sys.path.insert(0,"../tooling/scripts/tools"); from release_automation import flatten_paginated_rows; print(json.dumps(flatten_paginated_rows(sys.stdin.read())))' <<<"$prs")"
             publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
             publish=true
