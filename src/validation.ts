@@ -1,6 +1,6 @@
 /** Boundary validators for untrusted JSON. No platform or npm dependencies. */
 export const MAX_RESPONSE_BYTES = 2_097_152;
-const MAX_SETTINGS_LENGTH = 8192;
+export const MAX_SETTINGS_LENGTH = 8192;
 const MAX_SYMBOL_LENGTH = 64;
 const MAX_FORMAT_LENGTH = 512;
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;

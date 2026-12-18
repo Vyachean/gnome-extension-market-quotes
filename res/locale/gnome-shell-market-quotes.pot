@@ -14,6 +14,9 @@ msgstr ""
 msgid "Add indicator"
 msgstr ""
 
+msgid "Amount"
+msgstr ""
+
 msgid "Apply"
 msgstr ""
 
@@ -26,13 +29,16 @@ msgstr ""
 msgid "Base"
 msgstr ""
 
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
+msgstr ""
+
 msgid "Base currency code"
 msgstr ""
 
 msgid "Base currency symbol"
 msgstr ""
 
-msgid "Market Quotes Indicator"
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
 msgstr ""
 
 msgid "Bitcoin symbol (₿)"
@@ -47,6 +53,9 @@ msgstr ""
 msgid "Cannot apply changes. Check the indicator values and format."
 msgstr ""
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr ""
+
 msgid "Changes applied"
 msgstr ""
 
@@ -54,6 +63,9 @@ msgid "Changes are saved only when you apply them."
 msgstr ""
 
 msgid "Check the indicator values and format."
+msgstr ""
+
+msgid "Check the indicator values, format, and configuration size."
 msgstr ""
 
 msgid "Coins List (JSON)"
@@ -71,16 +83,22 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
-msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
 msgstr ""
 
-msgid "Format preview (example)"
+msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
 msgstr ""
 
 msgid "Format"
 msgstr ""
 
+msgid "Format preview (example)"
+msgstr ""
+
 msgid "Help"
+msgstr ""
+
+msgid "Inactive saved indicators"
 msgstr ""
 
 msgid "Indicator order"
@@ -95,7 +113,25 @@ msgstr ""
 msgid "Last received quote"
 msgstr ""
 
+msgid "Load markets"
+msgstr ""
+
+msgid "Loading provider markets…"
+msgstr ""
+
+msgid "Manual value"
+msgstr ""
+
 msgid "Market Data"
+msgstr ""
+
+msgid "Market Quotes Indicator"
+msgstr ""
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr ""
+
+msgid "Market suggestions"
 msgstr ""
 
 msgid "Move down"
@@ -104,10 +140,28 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
+msgid "No valid rate; conversion unavailable"
+msgstr ""
+
+msgid "Offline; refresh will resume when connected"
+msgstr ""
+
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr ""
+
 msgid "Pairs (JSON)"
 msgstr ""
 
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr ""
+
 msgid "Provider"
+msgstr ""
+
+msgid "Provider catalog loaded"
+msgstr ""
+
+msgid "Provider changed. Load markets for the selected provider."
 msgstr ""
 
 msgid "Provider is no longer supported. Select another provider."
@@ -122,7 +176,28 @@ msgstr ""
 msgid "Quote currency symbol"
 msgstr ""
 
+msgid "Quote is outdated"
+msgstr ""
+
+msgid "Rate"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Refresh queued"
+msgstr ""
+
+msgid "Refresh waiting for request cooldown"
+msgstr ""
+
+msgid "Refreshing quote"
+msgstr ""
+
 msgid "Remove"
+msgstr ""
+
+msgid "Remove inactive entries"
 msgstr ""
 
 msgid "Reset"
@@ -143,13 +218,40 @@ msgstr ""
 msgid "Show Change"
 msgstr ""
 
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr ""
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr ""
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr ""
+
+msgid "Suggested base"
+msgstr ""
+
+msgid "Suggested quote"
+msgstr ""
+
 msgid "Symbols (JSON)"
+msgstr ""
+
+msgid "These raw entries are preserved. Remove them explicitly to repair the configuration limit."
 msgstr ""
 
 msgid "Unknown error"
 msgstr ""
 
 msgid "Unsaved changes"
+msgstr ""
+
+msgid "Use documented placeholders and a format that produces visible output."
+msgstr ""
+
+msgid "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgstr ""
+
+msgid "Using the last known rate; quote is outdated"
 msgstr ""
 
 msgid "formatted in moscow time"
@@ -180,88 +282,4 @@ msgid "formatted value with defaults, multiplied by "
 msgstr ""
 
 msgid "raw value without additional formatting"
-msgstr ""
-
-msgid "Quote is outdated"
-msgstr ""
-
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr ""
-
-msgid "Load markets"
-msgstr ""
-
-msgid "Manual value"
-msgstr ""
-
-msgid "Loading provider markets…"
-msgstr ""
-
-msgid "Market discovery is unavailable; enter currencies manually."
-msgstr ""
-
-msgid "Market suggestions"
-msgstr ""
-
-msgid "Provider changed. Load markets for the selected provider."
-msgstr ""
-
-msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr ""
-
-msgid "Suggested base"
-msgstr ""
-
-msgid "Suggested quote"
-msgstr ""
-
-msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr ""
-
-msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
-msgstr ""
-
-msgid "Provider catalog loaded"
-msgstr ""
-
-msgid "Refresh"
-msgstr ""
-
-msgid "Refresh queued"
-msgstr ""
-
-msgid "Refresh waiting for request cooldown"
-msgstr ""
-
-msgid "Refreshing quote"
-msgstr ""
-
-msgid "Offline; refresh will resume when connected"
-msgstr ""
-
-msgid "Amount"
-msgstr ""
-
-msgid "No valid rate; conversion unavailable"
-msgstr ""
-
-msgid "Using the last known rate; quote is outdated"
-msgstr ""
-
-msgid "Rate"
-msgstr ""
-
-msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
-msgstr ""
-
-msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
-msgstr ""
-
-msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
-msgstr ""
-
-msgid "Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr ""
-
-msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
 msgstr ""

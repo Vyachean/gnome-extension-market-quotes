@@ -8,6 +8,7 @@ import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
 import { hideMarketChoices, syncMarketChoices } from "./market-selector.js";
 import { addMarketCatalogControls } from "./market-catalog-controls.js";
+import { validateSymbol } from "../validation.js";
 
 export type Translate = (message: string) => string;
 const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
@@ -87,6 +88,19 @@ function controls(
   return row;
 }
 
+function setFieldFeedback(row: Adw.EntryRow, value: string, translate: Translate): void {
+  try {
+    validateSymbol(value);
+    row.remove_css_class("error");
+    row.set_tooltip_text("");
+  } catch {
+    row.add_css_class("error");
+    row.set_tooltip_text(
+      translate("Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."),
+    );
+  }
+}
+
 function addFields(
   row: Adw.ExpanderRow,
   options: IndicatorOptions,
@@ -102,12 +116,14 @@ function addFields(
   );
   const baseEntry = entry(translate("Base"), options.base, (text) => {
     options.base = text.trim();
+    setFieldFeedback(baseEntry, options.base, translate);
     syncMarketChoices(options);
     changed();
   });
   row.add_row(baseEntry);
   const quoteEntry = entry(translate("Quote"), options.quote, (text) => {
     options.quote = text.trim();
+    setFieldFeedback(quoteEntry, options.quote, translate);
     syncMarketChoices(options);
     changed();
   });
@@ -128,6 +144,16 @@ function addFields(
   });
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;
+    try {
+      previewIndicator(options);
+      format.remove_css_class("error");
+      format.set_tooltip_text(tooltipText(translate));
+    } catch {
+      format.add_css_class("error");
+      format.set_tooltip_text(
+        translate("Use documented placeholders and a format that produces visible output."),
+      );
+    }
     changed();
   });
   format.set_tooltip_text(tooltipText(translate));

@@ -11,8 +11,11 @@ import {
   INDICATORS_KEY,
   FIRST_RUN_KEY,
   MAX_ACTIVE_INDICATORS,
+  MAX_CONFIGURATION_DIAGNOSTICS,
+  MAX_CONFIGURATION_LENGTH,
   type IndicatorOptions,
 } from "./settings.js";
+import { MAX_SETTINGS_LENGTH } from "./validation.js";
 import { NewIndicatorDefaults } from "./defaults.js";
 
 export class IndicatorCollection {
@@ -58,15 +61,38 @@ export class IndicatorCollection {
   private updateIndicators(): void {
     const arrOptions: IndicatorOptions[] = [];
     const rawOptions = this.settings.get_strv(INDICATORS_KEY);
+    let work = 0;
+    let diagnostics = 0;
+    let skipped = 0;
+    const diagnose = (message: string, error?: unknown): void => {
+      if (diagnostics < MAX_CONFIGURATION_DIAGNOSTICS) {
+        this.ext.getLogger().warn(message, error);
+        diagnostics += 1;
+      }
+    };
     if (rawOptions.length > MAX_ACTIVE_INDICATORS) {
-      this.ext.getLogger().warn("Too many saved indicators; remaining entries are inactive");
+      diagnose("Too many saved indicators; remaining entries are inactive");
     }
     for (const raw of rawOptions.slice(0, MAX_ACTIVE_INDICATORS)) {
+      // Reject oversized rows without charging them to the aggregate budget, so
+      // Malformed entries cannot deactivate later valid entries.
+      if (raw.length > MAX_SETTINGS_LENGTH) {
+        skipped += 1;
+        continue;
+      }
+      if (work + raw.length > MAX_CONFIGURATION_LENGTH) {
+        skipped += 1;
+        continue;
+      }
+      work += raw.length;
       try {
         arrOptions.push(parseIndicator(raw));
       } catch (error: unknown) {
-        this.ext.getLogger().warn("Ignoring invalid indicator settings", error);
+        diagnose("Ignoring invalid indicator settings", error);
       }
+    }
+    if (skipped > 0) {
+      diagnose("Configuration work limit reached; some indicators are inactive");
     }
 
     // Reuse panel actors and retain subscriptions until the final target set is known.
