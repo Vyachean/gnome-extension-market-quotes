@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import next_version, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple
+from release_automation import next_version, publish_release, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -144,6 +144,39 @@ raise SystemExit('unexpected gh command')
             case.setdefault("old_version", "1.2.3")
             with self.assertRaises(ValueError, msg=str(case)):
                 release_action(**case)
+
+    def test_publish_requires_exact_draft_assets_and_is_idempotently_guarded(self):
+        assets = [
+            {"name": "extension.zip", "digest": "sha256:" + "a" * 64},
+            {"name": "extension.zip.sha256", "digest": "sha256:" + "b" * 64},
+        ]
+        draft = {"id": 8, "tag_name": "v1.2.4", "draft": True, "assets": assets}
+        with mock.patch("release_automation.exact_release", side_effect=[draft, draft]), mock.patch("release_automation.subprocess.run") as run:
+            publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
+            run.assert_called_once_with(["gh", "release", "edit", "v1.2.4", "--draft=false"], check=True)
+        for bad_row in (
+            {**draft, "draft": False},
+            {**draft, "assets": assets[:1]},
+            {**draft, "assets": [assets[0], {**assets[1], "digest": "sha256:" + "c" * 64}]},
+        ):
+            with mock.patch("release_automation.exact_release", return_value=bad_row), mock.patch("release_automation.subprocess.run") as run:
+                with self.assertRaises(ValueError):
+                    publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
+                run.assert_not_called()
+        changed = {**draft, "id": 9}
+        with mock.patch("release_automation.exact_release", side_effect=[draft, changed]), mock.patch("release_automation.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "identity changed"):
+                publish_release("owner/repo", "v1.2.4", {a["name"]: a["digest"] for a in assets})
+            run.assert_not_called()
+
+    def test_release_workflow_requires_explicit_label_and_exact_runtime_ci(self):
+        workflow = Path(".github/workflows/release.yml").read_text()
+        ci = Path(".github/workflows/ci.yml").read_text()
+        self.assertIn("release:publish", workflow)
+        self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
+        self.assertIn("needs: [input, validate, checks]", workflow)
+        self.assertIn("GNOME Shell 51 integration", ci)
+        self.assertIn("market-quotes.shell-extension.zip.sha256", workflow)
 
     def test_version_only_check_is_enforced_by_release_workflow_gate(self):
         with tempfile.TemporaryDirectory() as directory:

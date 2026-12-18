@@ -41,10 +41,14 @@ jobs:
   validate:
     needs: input
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       sha: ${{ needs.input.outputs.sha }}
       tag: ${{ steps.identity.outputs.tag }}
       action: ${{ steps.identity.outputs.action }}
+      publish: ${{ steps.identity.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -122,8 +126,14 @@ jobs:
           if versions and candidate <= max(versions): raise SystemExit('Retry version must exceed every existing stable tag')
           PY
           fi
+          publish=false
+          if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
+            prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
+            publish="$(python3 -c 'import json,sys; sha=sys.argv[1]; pages=json.load(sys.stdin); isinstance(pages,list) and all(isinstance(page,list) for page in pages) or sys.exit("Malformed associated PR response"); rows=[row for page in pages for row in page]; matches=[row for row in rows if isinstance(row,dict) and row.get("merged") is True and row.get("merge_commit_sha")==sha and row.get("base",{}).get("ref")=="master" and any(isinstance(label,dict) and label.get("name")=="release:publish" for label in row.get("labels",[]))]; print("true" if len(matches)==1 else "false")' "$SOURCE_SHA" <<<"$prs")"
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
   checks:
     needs: [input, validate]
@@ -139,6 +149,7 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -202,3 +213,17 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/tools/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
+      - name: Publish explicitly approved version release
+        if: needs.validate.outputs.publish == 'true'
+        env:
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          SHA: ${{ needs.validate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin --tags
+          test "$(git rev-parse "$TAG^{commit}")" = "$SHA" || { echo 'Release tag does not point to the validated source SHA' >&2; exit 1; }
+          (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
+          zip_digest="$(sha256sum dist/market-quotes.shell-extension.zip | cut -d' ' -f1)"
+          checksum_digest="$(sha256sum dist/market-quotes.shell-extension.zip.sha256 | cut -d' ' -f1)"
+          python3 scripts/tools/release_automation.py publish-release "$GH_REPO" "$TAG" market-quotes.shell-extension.zip "$zip_digest" market-quotes.shell-extension.zip.sha256 "$checksum_digest"

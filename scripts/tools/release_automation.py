@@ -99,8 +99,10 @@ def release_action(*, old_version: str | None, version: str, retry: bool, tag_ex
         raise ValueError("Push event requires a previous package version")
     if version_tuple(version) <= version_tuple(old_version):
         raise ValueError("Release version must increase monotonically")
-    if tag_exists or release_state == "draft":
-        raise ValueError("Release tag or draft already exists; use retry")
+    if tag_exists and not tag_sha_matches:
+        raise ValueError("Existing tag points to a different commit")
+    if release_state not in {"absent", "draft"}:
+        raise ValueError("Unexpected release state")
     return "prepare"
 
 
@@ -174,7 +176,7 @@ def verify_release(repo: str, tag: str, action: str) -> dict | None:
     row = exact_release(repo, tag)
     if row is None:
         return None
-    if action != "retry" or row["draft"] is not True:
+    if action not in {"prepare", "retry"} or row["draft"] is not True:
         raise ValueError("Release exists and cannot be safely resumed")
     return row
 
@@ -197,6 +199,36 @@ def resume_release(repo: str, tag: str, action: str, assets: list[str]) -> None:
     subprocess.run(["gh", "release", "upload", tag, *assets, "--clobber"], check=True)
 
 
+def publish_release(repo: str, tag: str, expected_assets: dict[str, str]) -> None:
+    """Publish only the exact draft whose uploaded asset names and digests match."""
+    row = exact_release(repo, tag)
+    if row is None or row["draft"] is not True:
+        raise ValueError("Only an existing draft release can be published")
+    def checked_assets(record: dict) -> dict[str, str]:
+        assets = record.get("assets")
+        if not isinstance(assets, list):
+            raise ValueError("Malformed release assets")
+        actual: dict[str, str] = {}
+        for asset in assets:
+            if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
+                raise ValueError("Malformed release asset")
+            digest = asset.get("digest")
+            if not isinstance(digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None:
+                raise ValueError("Release asset has no valid SHA-256 digest")
+            if asset["name"] in actual:
+                raise ValueError("Duplicate release asset name")
+            actual[asset["name"]] = digest
+        return actual
+    if checked_assets(row) != expected_assets:
+        raise ValueError("Uploaded release asset names or digests do not match")
+    current = exact_release(repo, tag)
+    if current is None or current.get("id") != row["id"] or current.get("draft") is not True:
+        raise ValueError("Release identity changed; refusing publication")
+    if checked_assets(current) != expected_assets:
+        raise ValueError("Uploaded release assets changed; refusing publication")
+    subprocess.run(["gh", "release", "edit", tag, "--draft=false"], check=True)
+
+
 def cli() -> None:
     try:
         command, repo, tag, *args = sys.argv[1:]
@@ -206,14 +238,16 @@ def cli() -> None:
             verify_release(repo, tag, args[0])
         elif command == "resume-release" and len(args) >= 2:
             resume_release(repo, tag, args[0], args[1:])
+        elif command == "publish-release" and len(args) == 4:
+            publish_release(repo, tag, {args[0]: "sha256:" + args[1], args[2]: "sha256:" + args[3]})
         else:
-            raise ValueError("Usage: release_automation.py lookup-release|verify-release|resume-release REPO TAG [ACTION [ASSET...]]")
+            raise ValueError("Usage: release_automation.py lookup-release|verify-release|resume-release|publish-release REPO TAG [ARGS...]")
     except (ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 2 and sys.argv[1] in {"lookup-release", "verify-release", "resume-release"}:
+    if len(sys.argv) >= 2 and sys.argv[1] in {"lookup-release", "verify-release", "resume-release", "publish-release"}:
         cli()
     elif len(sys.argv) == 4 and sys.argv[1] == "verify-version-only":
         try:
