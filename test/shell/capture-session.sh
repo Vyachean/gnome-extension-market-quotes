@@ -16,4 +16,6 @@ set_and_verify org.gnome.desktop.interface enable-animations false
 set_and_verify org.gnome.desktop.interface text-scaling-factor 1.0
 set_and_verify org.gnome.desktop.background color-shading-type "'solid'"
 set_and_verify org.gnome.desktop.background primary-color "'#202124'"
+set_and_verify org.gnome.desktop.background picture-uri "''"
+set_and_verify org.gnome.desktop.background picture-uri-dark "''"
 exec "$@"

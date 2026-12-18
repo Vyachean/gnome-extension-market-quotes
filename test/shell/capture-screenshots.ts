@@ -62,8 +62,22 @@ async function capture(
   }
 }
 
-function fixture(button: unknown, value: number, date: Date): void {
-  const candidate: unknown = button;
+function fixture(index: number, value: number, date: Date): void {
+  const found: unknown = Main.extensionManager.lookup(UUID);
+  assert(typeof found === "object" && found !== null, "Extension unavailable");
+  const extension: unknown = "stateObj" in found ? found.stateObj : found;
+  assert(
+    typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
+    "Indicator collection unavailable",
+  );
+  const collection: unknown = extension.indicatorCollection;
+  assert(
+    typeof collection === "object" && collection !== null && "indicators" in collection,
+    "Indicator subscribers unavailable",
+  );
+  const indicators: unknown = collection.indicators;
+  assert(Array.isArray(indicators), "Indicator subscribers unavailable");
+  const candidate: unknown = indicators[index];
   assert(
     typeof candidate === "object" && candidate !== null && "onUpdatePriceData" in candidate,
     "Unexpected indicator implementation",
@@ -156,8 +170,8 @@ export async function run(): Promise<void> {
   const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
   assert(button instanceof St.Widget, "Fiat indicator missing");
   assert(crypto instanceof St.Widget, "Crypto indicator missing");
-  fixture(button, 2.71, new Date("2026-12-18T12:00:00Z"));
-  fixture(crypto, 67_432.18, new Date("2026-12-18T12:00:00Z"));
+  fixture(0, 2.71, new Date("2026-12-18T12:00:00Z"));
+  fixture(1, 67_432.18, new Date("2026-12-18T12:00:00Z"));
   await sleep(500);
   assert(containsLabel(button, "USD/GEL"), "Fiat fixture value is not visible in the panel");
   assert(containsLabel(crypto, "BTC/USD"), "Crypto fixture value is not visible in the panel");
