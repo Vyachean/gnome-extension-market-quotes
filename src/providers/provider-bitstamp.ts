@@ -9,7 +9,7 @@ export const provider = BaseProvider.defineProvider({
   getCatalog: (): string => "https://www.bitstamp.net/api/v2/markets/",
 
   getLast: (data: unknown): unknown => {
-    BaseProvider.assertRecentSourceTimestamp(BaseProvider.field(data, "timestamp"));
+    BaseProvider.assertUnixSeconds(BaseProvider.field(data, "timestamp"));
     return BaseProvider.field(data, "last");
   },
 

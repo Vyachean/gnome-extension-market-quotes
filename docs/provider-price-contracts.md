@@ -1,13 +1,13 @@
 # Provider price contract audit
 
-Reviewed 2026-12-17 against the official references linked below. This is a
-documentation audit, not evidence that every market is available from every
-network location. “Receipt time” is when this extension accepted a response;
-it is not the provider's source timestamp. Existing quote-age indicators use
-receipt time. CoinGecko filters its per-row stale/anomaly flags. Bitstamp,
-HitBTC, HTX and Poloniex reject source/response timestamps older than five
-minutes or more than one minute ahead of local time; malformed/missing times
-also fail. This conservative check is independent of receipt-age display.
+Reviewed 2026-12-18 against the official references linked below. “Receipt
+time” is when this extension accepted a response; it is not the provider's
+source timestamp. Existing quote-age indicators use receipt time and preserve
+the last accepted quote when refreshes fail. CoinGecko filters its per-row
+stale/anomaly flags. Provider timestamps below are validated in their
+documented formats and units, but are not compared with local time: an old
+trade/update or a clock offset does not by itself invalidate a structurally
+valid price. Receipt-age staleness remains the extension's freshness signal.
 
 The extension intentionally continues to use each provider's current public
 endpoint and existing provider key. A well-formed response can still represent
@@ -21,20 +21,20 @@ a thin, delayed, manipulated, or otherwise incorrect market price.
 | Bitfinex — [`GET /v2/ticker/{symbol}`](https://docs.bitfinex.com/docs/tickers) | Last price, the seventh element of the documented ticker array; response does not echo the symbol. Legacy aliases DASH→DSH, IOTA→IOT, QTUM→QTM, DATA→DAT and QASH→QSH are applied after uppercasing. | No source timestamp or status in the response. Public; use the official rate-limit documentation linked by Bitfinex, as quotas can vary by endpoint/IP. |
 | BitPay — [`GET /api/rates/{base}`](https://developer.bitpay.com/reference/retrieve-all-the-rates-for-a-given-cryptocurrency) | Conversion rate for one unit of path base; select matching uppercase quote `code`. Not an exchange trade or executable market price; response has no base identity field. | No per-row source timestamp/status. Public, no credentials; rate limits are not specified on the endpoint reference. |
 | Bitso — [`GET /v3/ticker?book=BASE_QUOTE`](https://docs.bitso.com/bitso-api/docs/ticker) | Last trade (`last`); require `success=true` and matching `payload.book`. | No source timestamp or trading status in response. Public; docs describe a public API limit of 30 calls/minute. |
-| Bitstamp — [`GET /api/v2/ticker/{market}`](https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairInfo) | Last trade (`last`); endpoint path specifies the requested pair, response does not echo pair identity. | `timestamp` is checked for age. Public; current quota is governed by the linked API documentation. |
+| Bitstamp — [`GET /api/v2/ticker/{market}`](https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairInfo) | Last trade (`last`); endpoint path specifies the requested pair, response does not echo pair identity. | `timestamp` is a decimal Unix timestamp in seconds; syntax is validated, age is not inferred. Public; current quota is governed by the linked API documentation. |
 | BTC Markets — [`GET /v3/markets/{marketId}/ticker`](https://docs.btcmarkets.net/) | Last trade (`lastPrice`); require echoed `marketId` to match requested pair. | Response has no source timestamp/status. Public market data; per-endpoint limits are documented by BTC Markets and can change. |
 | Buda — [`GET /api/v2/markets/{market}/ticker`](https://api.buda.com/en/) | Last trade (`last_price[0]`); require matching `market_id` and quote denomination (`last_price[1]`). | No source timestamp/status in accepted fields. Public; no fixed ticker quota was located in the reviewed reference. |
 | CEX.IO — [`GET /api/ticker/{base}/{quote}`](https://docs.cex.io/) | Last trade (`last`); require `pair` to match the requested uppercase `BASE:QUOTE`; reject a non-empty `error`. | No source timestamp/status. Public; endpoint rate limit is not clearly specified in the reviewed reference. |
 | Coinbase — [`GET /v2/exchange-rates?currency={base}`](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates) | Base-conditioned conversion rate; require echoed `data.currency`, select quote key in `data.rates`. This is a conversion rate, not an exchange trade. | No source timestamp/status. Public without credentials; subject to Coinbase API rate limits. |
 | CoinGecko — [`GET /api/v3/coins/{id}/tickers`](https://docs.coingecko.com/reference/coins-id-tickers) | `last` from the first matching row with exact `coin_id`, uppercase `target`, `is_stale=false` and `is_anomaly=false`. It is one exchange/DEX ticker selected by response order, **not an aggregate price**; the source venue may change between refreshes. No credentials are sent; keyless access is not guaranteed by current Demo documentation. | `timestamp` is available on ticker rows but is not currently age-checked; stale and anomalous flags are checked. Public endpoint pagination may limit returned rows; current documented API limits depend on plan/authentication. |
 | Gate — [`GET /api/v4/spot/tickers`](https://www.gate.com/docs/developers/apiv4/en/#retrieve-tickers) | Last trade (`last`); require `currency_pair` to match requested uppercase `BASE_QUOTE`. Spot endpoint. | No source timestamp/status on ticker row. Public; documented request limits are shared and endpoint-specific. |
-| HitBTC — [`GET /api/3/public/ticker/{symbol}`](https://api.hitbtc.com/#get-ticker-by-symbol) | Last trade (`last`) for the requested symbol encoded in the path. This single-symbol response does not echo its symbol; identity is therefore only established by the request/endpoint. Spot ticker; no derivatives substitution. | `timestamp` is source last-update/refresh time and is checked for age. Public, no API key. |
-| HTX (legacy key `huobi`) — [`GET /market/detail/merged`](https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker) | Last trade in rolling 24-hour summary (`tick.close`); require `status=ok` and channel `ch` to match requested lowercase symbol. | Response `ts` is generation time in milliseconds, not the trade time; it is age-checked. Public; observe response rate headers as advised by docs. `huobi` remains an alias for `htx`. |
+| HitBTC — [`GET /api/3/public/ticker/{symbol}`](https://api.hitbtc.com/#get-ticker-by-symbol) | Last trade (`last`) for the requested symbol encoded in the path. This single-symbol response does not echo its symbol; identity is therefore only established by the request/endpoint. Spot ticker; no derivatives substitution. | `timestamp` is ISO 8601 UTC, documented as last ticker update/refresh, not trade time; syntax is validated without an age cutoff. Public, no API key. |
+| HTX (legacy key `huobi`) — [`GET /market/detail/merged`](https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker) | Last price (`tick.close`); require `status=ok` and channel `ch` to match requested lowercase symbol. | Response `ts` is generation time in integer milliseconds, not trade time; syntax is validated without an age cutoff. Public; observe response rate headers as advised by docs. `huobi` remains an alias for `htx`. |
 | Kraken — [`GET /0/public/Ticker`](https://docs.kraken.com/api/docs/rest-api/get-ticker-information/) | Most recent trade (`result[pair].c[0]`); select by requested native pair key. | No source timestamp/status in ticker response. Public; Kraken's public call counter is dynamic and pair/tier dependent. |
 | KuCoin — [`GET /api/v1/market/orderbook/level1`](https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-part-orderbook-aggregated) | Best ask (`data.price`), not last trade; request symbol is uppercase `BASE-QUOTE`, require success response code. | No timestamp in level-one response. Public; documented endpoint weight is 3 (weight limits are pool-specific). |
 | MEXC — [`GET /api/v3/ticker/price`](https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker) | Last price (`price`); require echoed `symbol` to match requested concatenated uppercase spot symbol. | No source timestamp/status. Public; endpoint weight is 1. |
 | Paymium — [`GET /api/v1/data/{quote}/ticker`](https://github.com/Paymium/api-documentation#ticker) | `price`; request path identifies quote, while response has no pair identity. Adapter only supports BTC base. | No source timestamp/status. Public; a complete supported-quote list and stable quota were not found in the reviewed reference. |
-| Poloniex — [`GET /markets/ticker24h`](https://api-docs.poloniex.com/spot/api/public/market-data#ticker) | 24-hour ticker `close`; require row `symbol` to match requested `BASE_QUOTE`. This is the 24-hour ticker close field, not a guaranteed last execution at receipt time. | `ts` is checked for age. Public reference data; current endpoint limits are described in Poloniex's API rate-limit documentation. |
+| Poloniex — [`GET /markets/ticker24h`](https://api-docs.poloniex.com/spot/api/public/market-data#ticker) | 24-hour ticker `close`; require row `symbol` to match requested `BASE_QUOTE`. The official contract calls it the price at the end of the 24-hour interval, not a guaranteed last execution at receipt time. | `closeTime` is interval end; `ts` is when the record was pushed (integer milliseconds), not trade time. Both meanings are distinct in the response; only `ts` format is validated and no age cutoff is applied. Public reference data; current endpoint limits are described in Poloniex's API rate-limit documentation. |
 
 CoinGecko aggregation would change the provider's price meaning and can require
 credentials under the current documented API plan. Replacing the individual
@@ -70,6 +70,12 @@ The health script in `scripts/tools/provider-health.ts` probes active default
 pairs and Coinbase USD/BTC/ETH to GEL using public endpoints, with a 10-second
 timeout, manual redirect handling, bounded JSON reads and sequential pacing.
 It is an opt-in live check, not deterministic CI; results depend on runner
-region, service availability, current market status and rate limits. No new live
-probe was run for this audit. Provider health output must not be read as proof
-of quote truth or source-timestamp freshness.
+region, service availability, current market status and rate limits. On
+2026-12-18, direct probes used 5-second timeouts, disabled redirects and
+response byte caps (4 KiB HTX; 500 KiB Poloniex). Both returned HTTP 200 without
+redirects. HTX returned 303 bytes with `status=ok`, a matching
+`market.btcusdt.detail.merged` channel, millisecond `ts` and `tick.close`.
+Poloniex returned 328,470 bytes; its BTC_USDT row had separate `closeTime` and
+`ts` millisecond values. This confirms current endpoint shape only, not quote
+truth, trade-time semantics beyond the official field descriptions, or
+freshness. Provider health output must not be read as proof of those claims.

@@ -14,7 +14,7 @@ export const provider = BaseProvider.defineProvider({
   getDefaultTicker: (): BaseProvider.Ticker => ({ base: "BTC", quote: "USDT" }),
 
   getLast: (data: unknown): unknown => {
-    BaseProvider.assertRecentSourceTimestamp(BaseProvider.field(data, "timestamp"));
+    BaseProvider.assertIsoTimestamp(BaseProvider.field(data, "timestamp"));
     return BaseProvider.field(data, "last");
   },
 
