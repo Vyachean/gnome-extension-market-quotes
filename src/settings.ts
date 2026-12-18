@@ -48,8 +48,11 @@ export function validateEditedIndicator(options: IndicatorOptions): IndicatorOpt
     throw new Error("unsupported provider");
   }
   provider.getUrl(validated);
+  // Validate each complete field against the documented vocabulary. The renderer
+  // Intentionally resolves unknown fields to an empty string for old saved rows;
+  // Edited drafts must not save a typo that silently disappears from the output.
   const remainder = validated.format.replaceAll(
-    /\{\{|\}\}|\{(?:0\.)?(?:b|bs|btc|q|qs|raw|moscow|(?:m|k|sat)?v[0-8]?)(?:!segment)?\}/gu,
+    /\{\{|\}\}|\{(?<index>0\.)?(?<field>b|bs|btc|q|qs|raw|moscow|(?:m|k|sat)?v[0-8]?)(?<transform>!segment)?\}/gu,
     "",
   );
   if (/[{}]/u.test(remainder) || formatQuote(PREVIEW_PRICE, validated).trim() === "") {
