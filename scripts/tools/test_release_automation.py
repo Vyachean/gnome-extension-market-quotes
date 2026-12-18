@@ -37,7 +37,10 @@ class ReleaseAutomationTests(unittest.TestCase):
             root = Path(directory)
             log = root / "calls"
             state = root / "state.json"
-            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": True, "assets": []}], []]))
+            asset = root / "one.zip"
+            asset.write_bytes(b"one")
+            digest = "sha256:" + __import__("hashlib").sha256(asset.read_bytes()).hexdigest()
+            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": True, "assets": [{"id": 11, "name": "one.zip", "digest": digest}]}], []]))
             gh = root / "gh"
             gh.write_text("""#!/usr/bin/env python3
 import json, os, pathlib, sys
@@ -45,8 +48,8 @@ log=pathlib.Path(os.environ['GH_LOG']); log.open('a').write(json.dumps(sys.argv[
 if sys.argv[1:3] == ['api','--paginate']:
  print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
 if sys.argv[1:3] == ['release','create']:
- pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':[]}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
-if sys.argv[1] == 'api' and '/assets?' in sys.argv[2]: raise SystemExit(0)
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':json.loads(os.environ['GH_ASSETS'])}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
+if sys.argv[1] == 'api' and (('/assets?' in sys.argv[2]) or (len(sys.argv) > 3 and sys.argv[2] == 'repos/owner/repo/releases/assets/11')): raise SystemExit(0)
 raise SystemExit('unexpected gh command: '+repr(sys.argv[1:]))
 """)
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
@@ -55,20 +58,23 @@ raise SystemExit('unexpected gh command: '+repr(sys.argv[1:]))
             common = ["python3", str(script)]
             lookup = subprocess.run([*common, "lookup-release", "owner/repo", "v1.2.4"], env=env, text=True, capture_output=True)
             self.assertEqual((lookup.returncode, lookup.stdout.strip()), (0, "draft"))
-            resume = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", "one.zip"], env=env, text=True, capture_output=True)
+            resume = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", str(asset)], env=env, text=True, capture_output=True)
             self.assertEqual(resume.returncode, 0, resume.stderr)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
-            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 3)
-            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/7/assets?name=one.zip", "--method", "POST"])
-            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": False}]]))
-            failed = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", "one.zip"], env=env, text=True, capture_output=True)
+            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 4)
+            self.assertIn(["api", "https://uploads.github.com/repos/owner/repo/releases/7/assets?name=one.zip", "--method", "POST"], [call[:4] for call in calls])
+            state.write_text(json.dumps([[{"id": 7, "tag_name": "v1.2.4", "draft": False, "assets": [{"id": 11, "name": "one.zip", "digest": digest}]}]]))
+            failed = subprocess.run([*common, "resume-release", "owner/repo", "v1.2.4", "retry", str(asset)], env=env, text=True, capture_output=True)
             self.assertNotEqual(failed.returncode, 0)
-            self.assertEqual(len(log.read_text().splitlines()), 5)
+            self.assertEqual(len(log.read_text().splitlines()), 7)
 
     def test_invoked_release_cli_creates_missing_draft_then_uploads(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             log, state = root / "calls", root / "state.json"
+            zip_asset, checksum_asset = root / "zip", root / "sha"
+            zip_asset.write_bytes(b"zip")
+            checksum_asset.write_bytes(b"sha")
             state.write_text("[[]]")
             gh = root / "gh"
             gh.write_text("""#!/usr/bin/env python3
@@ -77,18 +83,22 @@ pathlib.Path(os.environ['GH_LOG']).open('a').write(json.dumps(sys.argv[1:])+'\\n
 if sys.argv[1:3] == ['api','--paginate']:
  print(pathlib.Path(os.environ['GH_STATE']).read_text()); raise SystemExit
 if sys.argv[1:3] == ['release','create']:
- pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':[]}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
-if sys.argv[1] == 'api' and '/assets?' in sys.argv[2]: raise SystemExit(0)
+ pathlib.Path(os.environ['GH_STATE']).write_text(json.dumps([[{'id':8,'tag_name':sys.argv[3],'draft':True,'assets':json.loads(os.environ['GH_ASSETS'])}]])); print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
+if sys.argv[1] == 'api' and (('/assets?' in sys.argv[2]) or ('/releases/assets/' in sys.argv[2])): raise SystemExit(0)
 raise SystemExit('unexpected gh command')
 """)
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
-            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GH_LOG=str(log), GH_STATE=str(state))
+            import hashlib
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GH_LOG=str(log), GH_STATE=str(state), GH_ASSETS=json.dumps([
+                {"id": index, "name": path.name, "digest": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()}
+                for index, path in enumerate((zip_asset, checksum_asset), 1)
+            ]))
             script = Path(__file__).with_name("release_automation.py")
-            result = subprocess.run(["python3", str(script), "resume-release", "owner/repo", "v1.2.4", "prepare", "zip", "sha"], env=env, text=True, capture_output=True)
+            result = subprocess.run(["python3", str(script), "resume-release", "owner/repo", "v1.2.4", "prepare", str(zip_asset), str(checksum_asset)], env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             self.assertEqual(calls[1][:4], ["release", "create", "v1.2.4", "--verify-tag"])
-            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/8/assets?name=sha", "--method", "POST"])
+            self.assertIn(["api", f"https://uploads.github.com/repos/owner/repo/releases/8/assets?name={checksum_asset.name}", "--method", "POST"], [call[:4] for call in calls])
 
     def test_create_url_then_lagging_paginated_listing_resumes_exact_draft_id(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -106,11 +116,11 @@ if args[:2] == ['api','--paginate']:
  count=int(pathlib.Path(os.environ['GH_COUNT']).read_text()) if pathlib.Path(os.environ['GH_COUNT']).exists() else 0
  pathlib.Path(os.environ['GH_COUNT']).write_text(str(count+1))
  if count < 2: print('[[]]')
- else: print(json.dumps([[{'id':42,'tag_name':'v1.1.0','draft':True,'assets':[]}]]))
+ else: print(json.dumps([[{'id':42,'tag_name':'v1.1.0','draft':True,'assets':[{'id':77,'name':'extension.zip','digest':'sha256:3652341e67bf95e8f1e74b3c6f52c9b9714142c4eb393ee94f02d94eef9dcf70'}]}]]))
  raise SystemExit
 if args[:2] == ['release','create']:
  print('https://github.com/o/r/releases/tag/untagged-42e372132f5bf9e3d589'); raise SystemExit
-if args[:2] == ['api','https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip']: raise SystemExit(0)
+if args[:2] == ['api','https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip'] or (len(args) > 2 and args[1] == 'repos/owner/repo/releases/assets/77'): raise SystemExit(0)
 raise SystemExit('unexpected command: '+repr(args))
 """)
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
@@ -120,8 +130,8 @@ raise SystemExit('unexpected command: '+repr(args))
             self.assertEqual(result.returncode, 0, result.stderr)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             self.assertEqual(calls[1][:3], ["release", "create", "v1.1.0"])
-            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 4)
-            self.assertEqual(calls[-1][:4], ["api", "https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip", "--method", "POST"])
+            self.assertEqual(sum(call[:2] == ["api", "--paginate"] for call in calls), 5)
+            self.assertIn(["api", "https://uploads.github.com/repos/owner/repo/releases/42/assets?name=extension.zip", "--method", "POST"], [call[:4] for call in calls])
 
     def test_release_lookup_rejects_duplicates_and_bad_records(self):
         with mock.patch("release_automation.subprocess.check_output", return_value=json.dumps([[{"id": 1, "tag_name": "v1.2.4", "draft": True}], [{"id": 2, "tag_name": "v1.2.4", "draft": True}]])):
@@ -329,7 +339,9 @@ raise SystemExit('unexpected command: '+repr(args))
         self.assertNotIn("workflow_dispatch:\n    inputs:\n      source_sha:", ci)
         self.assertIn("ref: ${{ needs.source.outputs.sha }}", ci)
         self.assertIn("with:\n      source_sha: ${{ needs.input.outputs.sha }}", release)
-        self.assertIn("from scripts.tools.release_automation import release_action", release)
+        self.assertIn("from release_automation import release_action", release)
+        self.assertNotIn("../tooling/scripts/release_automation.py", release)
+        self.assertNotIn("../tooling/scripts/tools/tools/", release)
         self.assertIn("verify-version-only", release)
         self.assertNotIn("workflow_dispatch:\n    inputs:\n      source_sha:", release)
         self.assertIn('sha="$EVENT_SHA"', release)

@@ -101,7 +101,7 @@ jobs:
           action=gate
           if [[ "$retry" == false && -n "$old_version" && "$old_version" == "$version" ]]; then action=noop; fi
           if [[ "$action" != noop ]]; then
-            release_state="$(python3 ../tooling/scripts/release_automation.py lookup-release "$GH_REPO" "$tag")"
+            release_state="$(python3 ../tooling/scripts/tools/release_automation.py lookup-release "$GH_REPO" "$tag")"
             action="$(python3 - "$old_version" "$version" "$retry" "$([[ -n "$tag_sha" ]] && echo true || echo false)" "$([[ "$tag_sha" == "$SOURCE_SHA" ]] && echo true || echo false)" "$release_state" <<'PY'
           import sys
           sys.path.insert(0, '../tooling/scripts/tools')
@@ -113,7 +113,7 @@ jobs:
           fi
           if [[ "$action" == prepare ]]; then
             test "$BEFORE_SHA" != 0000000000000000000000000000000000000000
-            python3 ../tooling/scripts/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
+            python3 ../tooling/scripts/tools/release_automation.py verify-version-only "$BEFORE_SHA" "$SOURCE_SHA"
             python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
           import sys
           import subprocess
@@ -130,7 +130,7 @@ jobs:
           fi
           if [[ "$action" == retry ]]; then
             parent="$(git rev-parse "$SOURCE_SHA^1")"
-            python3 ../tooling/scripts/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
+            python3 ../tooling/scripts/tools/release_automation.py verify-version-only "$parent" "$SOURCE_SHA"
           python3 - "$version" "$tag_sha" "$SOURCE_SHA" <<'PY'
           import sys
           import subprocess
@@ -148,7 +148,7 @@ jobs:
           publish=false
           if [[ "$action" == prepare && "$EVENT_NAME" != workflow_dispatch ]]; then
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
-            publish="$(python3 ../tooling/scripts/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
+            publish="$(python3 ../tooling/scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           elif [[ "$EVENT_NAME" == workflow_dispatch && "$PUBLISH_RECOVERY" == true ]]; then
             publish=true
           fi
@@ -205,7 +205,7 @@ jobs:
           git merge-base --is-ancestor "$EXPECTED_SHA" origin/master || { echo 'Source is no longer an ancestor of master' >&2; exit 1; }
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           python3 ../tooling/scripts/tools/check_version.py "$TAG"
-          python3 ../tooling/scripts/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
+          python3 ../tooling/scripts/tools/release_automation.py verify-release "$GH_REPO" "$TAG" "$ACTION"
       - name: Create or verify immutable tag
         env:
           GH_REPO: ${{ github.repository }}
@@ -248,7 +248,7 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python3 ../tooling/scripts/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
+          python3 ../tooling/scripts/tools/release_automation.py resume-release "$GH_REPO" "$TAG" "$ACTION" dist/market-quotes.shell-extension.zip dist/market-quotes.shell-extension.zip.sha256
       - name: Publish explicitly approved version release
         if: needs.validate.outputs.publish == 'true'
         env:
@@ -264,4 +264,4 @@ jobs:
           (cd dist && sha256sum -c market-quotes.shell-extension.zip.sha256)
           zip_digest="$(sha256sum dist/market-quotes.shell-extension.zip | cut -d' ' -f1)"
           checksum_digest="$(sha256sum dist/market-quotes.shell-extension.zip.sha256 | cut -d' ' -f1)"
-          python3 ../tooling/scripts/release_automation.py publish-release "$GH_REPO" "$TAG" market-quotes.shell-extension.zip "$zip_digest" market-quotes.shell-extension.zip.sha256 "$checksum_digest"
+          python3 ../tooling/scripts/tools/release_automation.py publish-release "$GH_REPO" "$TAG" market-quotes.shell-extension.zip "$zip_digest" market-quotes.shell-extension.zip.sha256 "$checksum_digest"
