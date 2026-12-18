@@ -7,7 +7,7 @@ import {
   FIRST_RUN_KEY,
   INDICATORS_KEY,
   MAX_ACTIVE_INDICATORS,
-  MAX_CONFIGURATION_LENGTH,
+  configurationWithinLimit,
 } from "../settings.js";
 import {
   canApplyDrafts,
@@ -33,6 +33,7 @@ export class PreferencesController {
   private baseline: string[];
   private drafts: IndicatorDraft[];
   private overflow: string[];
+  private overflowLength = 0;
   private dirty = false;
   private confirming = false;
   private removeOverflow = false;
@@ -44,6 +45,7 @@ export class PreferencesController {
     this.baseline = settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
+    this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
 
     const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
     this.status = new Adw.ActionRow({
@@ -92,19 +94,18 @@ export class PreferencesController {
 
   private markDirty(): void {
     this.dirty = true;
-    const valid =
-      canApplyDrafts(this.drafts) && this.configurationLength() <= MAX_CONFIGURATION_LENGTH;
+    const valid = canApplyDrafts(this.drafts) && this.configurationWithinLimit();
     this.saveButton.sensitive = valid;
     this.status.subtitle = valid
       ? this.translate("Unsaved changes")
       : this.translate("Check the indicator values, format, and configuration size.");
   }
 
-  private configurationLength(): number {
-    return [
-      ...this.drafts.map((draft) => draft.raw),
-      ...(this.removeOverflow ? [] : this.overflow),
-    ].reduce((total, raw) => total + raw.length, 0);
+  private configurationWithinLimit(): boolean {
+    return configurationWithinLimit(
+      this.drafts.map((draft) => draft.raw),
+      this.removeOverflow ? 0 : this.overflowLength,
+    );
   }
 
   private canAdd(): boolean {
@@ -198,6 +199,7 @@ export class PreferencesController {
     this.baseline = this.settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
+    this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
     this.removeOverflow = false;
     this.dirty = false;
     this.saveButton.sensitive = false;
@@ -214,7 +216,7 @@ export class PreferencesController {
     }
     try {
       const next = [...serializeDrafts(this.drafts), ...(this.removeOverflow ? [] : this.overflow)];
-      if (next.reduce((total, raw) => total + raw.length, 0) > MAX_CONFIGURATION_LENGTH) {
+      if (!canApplyDrafts(this.drafts) || !configurationWithinLimit(next)) {
         throw new Error("Configuration exceeds aggregate size limit");
       }
       if (
@@ -247,6 +249,7 @@ export class PreferencesController {
       if (this.overflow.length > 0 && this.drafts.length < MAX_ACTIVE_INDICATORS) {
         this.drafts = loadDrafts(next.slice(0, MAX_ACTIVE_INDICATORS));
         this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
+        this.overflowLength = this.overflow.reduce((total, raw) => total + raw.length, 0);
         this.render();
       }
     } catch {

@@ -17,6 +17,20 @@ export const FIRST_RUN_KEY = "first-run";
 export const MAX_ACTIVE_INDICATORS = 32;
 /** Caps aggregate parsing/rendering work across saved entries (UTF-16 code units). */
 export const MAX_CONFIGURATION_LENGTH = MAX_ACTIVE_INDICATORS * MAX_SETTINGS_LENGTH;
+/** Oversized rows are invalid individually and must not consume the aggregate budget. */
+export function configurationWithinLimit(raws: readonly string[], initialLength = 0): boolean {
+  let total = initialLength;
+  if (total < 0 || total > MAX_CONFIGURATION_LENGTH) {
+    return false;
+  }
+  for (const raw of raws) {
+    if (raw.length > MAX_SETTINGS_LENGTH || total + raw.length > MAX_CONFIGURATION_LENGTH) {
+      return false;
+    }
+    total += raw.length;
+  }
+  return true;
+}
 /** Keep activation diagnostics bounded even for hostile settings. */
 export const MAX_CONFIGURATION_DIAGNOSTICS = 8;
 const PREVIEW_PRICE = 123.45;

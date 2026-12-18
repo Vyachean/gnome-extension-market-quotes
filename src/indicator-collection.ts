@@ -15,6 +15,7 @@ import {
   MAX_CONFIGURATION_LENGTH,
   type IndicatorOptions,
 } from "./settings.js";
+import { MAX_SETTINGS_LENGTH } from "./validation.js";
 import { NewIndicatorDefaults } from "./defaults.js";
 
 export class IndicatorCollection {
@@ -73,6 +74,12 @@ export class IndicatorCollection {
       diagnose("Too many saved indicators; remaining entries are inactive");
     }
     for (const raw of rawOptions.slice(0, MAX_ACTIVE_INDICATORS)) {
+      // Reject oversized rows without charging them to the aggregate budget, so
+      // Malformed entries cannot deactivate later valid entries.
+      if (raw.length > MAX_SETTINGS_LENGTH) {
+        skipped += 1;
+        continue;
+      }
       if (work + raw.length > MAX_CONFIGURATION_LENGTH) {
         skipped += 1;
         continue;

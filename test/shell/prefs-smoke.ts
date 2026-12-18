@@ -173,13 +173,11 @@ async function checkCatalogSelection(
     button(page, "Discard and reload").emit("clicked");
   }
 }
-
 function firstSaved(settings: Gio.Settings): string {
   const [raw] = settings.get_strv("indicators");
   assert(raw !== undefined, "Saved indicator missing");
   return raw;
 }
-
 async function checkEditing(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -206,6 +204,8 @@ async function checkEditing(
   settings.set_strv("indicators", [initial]);
   button(page, "Apply").emit("clicked");
   assert(firstSaved(settings) === initial, "External settings overwritten");
+  assert(quote(page).text === "EUR", "External change discarded the dirty draft");
+  assert(button(page, "Apply").sensitive, "External change cleared dirty draft state");
   button(page, "Discard and reload").emit("clicked");
 }
 function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
