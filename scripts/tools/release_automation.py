@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -202,6 +203,47 @@ def approved_publication(rows: list[dict], sha: str) -> bool:
     return len(matches) == 1
 
 
+def recovery_source(event: dict, pr: dict, permission: dict, repository: str) -> str:
+    """Validate an explicit trusted labeled event against the authoritative merged PR."""
+    if not all(isinstance(value, dict) for value in (event, pr, permission)):
+        raise ValueError("Malformed recovery authorization data")
+    event_repository = event.get("repository")
+    if event.get("action") != "labeled" or not isinstance(event_repository, dict) or event_repository.get("full_name") != repository:
+        raise ValueError("Not a recovery label event for this repository")
+    label = event.get("label")
+    if not isinstance(label, dict) or label.get("name") != "release:recover":
+        raise ValueError("Recovery requires the dedicated release:recover label")
+    event_pr = event.get("pull_request")
+    if not isinstance(event_pr, dict) or type(event_pr.get("number")) is not int:
+        raise ValueError("Malformed event pull request")
+    if type(pr.get("number")) is not int or pr["number"] != event_pr["number"] or not isinstance(pr.get("merged_at"), str):
+        raise ValueError("Pull request is not authoritatively merged")
+    for key in ("base", "head"):
+        endpoint = pr.get(key)
+        if not isinstance(endpoint, dict) or not isinstance(endpoint.get("repo"), dict):
+            raise ValueError("Malformed pull request repository")
+        if endpoint["repo"].get("full_name") != repository:
+            raise ValueError("Fork pull requests cannot recover releases")
+    if pr["base"].get("ref") != "master":
+        raise ValueError("Recovery pull request must target master")
+    labels = pr.get("labels")
+    if not isinstance(labels, list) or not any(isinstance(item, dict) and item.get("name") == "release:recover" for item in labels):
+        raise ValueError("Recovery label is no longer present")
+    sender = event.get("sender")
+    if not isinstance(sender, dict) or not isinstance(sender.get("login"), str):
+        raise ValueError("Malformed event sender")
+    permission_user = permission.get("user")
+    if not isinstance(permission_user, dict) or permission_user.get("login") != sender["login"]:
+        raise ValueError("Repository permission response does not match event sender")
+    if permission.get("permission") not in {"admin", "maintain", "write"}:
+        raise ValueError("Event sender lacks trusted repository write permission")
+    sha = validate_sha(pr.get("merge_commit_sha"))
+    event_base = event_pr.get("base")
+    if event_pr.get("merged") is not True or not isinstance(event_base, dict) or event_base.get("ref") != "master":
+        raise ValueError("Event PR must be merged into master")
+    return sha
+
+
 def release_state(repo: str, tag: str) -> str:
     row = exact_release(repo, tag)
     return "absent" if row is None else ("draft" if row["draft"] else "published")
@@ -327,6 +369,12 @@ if __name__ == "__main__":
         try:
             verify_version_only(sys.argv[2], sys.argv[3])
         except (ValueError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(str(exc)) from exc
+    elif len(sys.argv) == 5 and sys.argv[1] == "authorize-recovery":
+        try:
+            event, pr, permission = (json.loads(Path(path).read_text(encoding="utf-8")) for path in sys.argv[2:5])
+            print(recovery_source(event, pr, permission, os.environ["GH_REPO"]))
+        except (ValueError, OSError, KeyError, json.JSONDecodeError) as exc:
             raise SystemExit(str(exc)) from exc
     else:
         raise SystemExit("Usage: release_automation.py verify-version-only BEFORE_SHA AFTER_SHA")

@@ -7,10 +7,82 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from release_automation import approved_publication, exact_release, next_version, publish_release, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
+from release_automation import approved_publication, exact_release, next_version, publish_release, recovery_source, release_action, update_versions, validate_sha, verify_tag_mutation, version_tuple, wait_for_exact_release
 
 
 class ReleaseAutomationTests(unittest.TestCase):
+    def test_authorized_recovery_label_uses_authoritative_merged_pr_sha(self):
+        sha = "a" * 40
+        repo = "Vyachean/gnome-extension-market-quotes"
+        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
+              "base": {"ref": "master", "repo": {"full_name": repo}},
+              "head": {"repo": {"full_name": repo}},
+              "labels": [{"name": "release:recover"}]}
+        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
+                 "sender": {"login": "authorized-maintainer"},
+                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
+        self.assertEqual(recovery_source(event, pr, {"permission": "write", "user": {"login": "authorized-maintainer"}}, repo), sha)
+
+    def test_authorize_recovery_cli_reads_fixture_json_and_gh_repo(self):
+        repo, sha = "Vyachean/gnome-extension-market-quotes", "c" * 40
+        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
+              "base": {"ref": "master", "repo": {"full_name": repo}},
+              "head": {"repo": {"full_name": repo}}, "labels": [{"name": "release:recover"}]}
+        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
+                 "sender": {"login": "authorized-maintainer"},
+                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
+        permission = {"permission": "write", "user": {"login": "authorized-maintainer"}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixtures = []
+            for name, value in (("event.json", event), ("pr.json", pr), ("permission.json", permission)):
+                fixture = root / name
+                fixture.write_text(json.dumps(value), encoding="utf-8")
+                fixtures.append(str(fixture))
+            script = Path(__file__).with_name("release_automation.py")
+            result = subprocess.run(
+                ["python3", str(script), "authorize-recovery", *fixtures],
+                env={**os.environ, "GH_REPO": repo}, text=True, capture_output=True,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), sha)
+
+    def test_recovery_event_fail_closed_for_unrelated_or_untrusted_inputs(self):
+        repo, sha = "Vyachean/gnome-extension-market-quotes", "b" * 40
+        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
+              "base": {"ref": "master", "repo": {"full_name": repo}},
+              "head": {"repo": {"full_name": repo}}, "labels": [{"name": "release:recover"}]}
+        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
+                 "sender": {"login": "maintainer"},
+                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
+        cases = [
+            ({**event, "label": {"name": "bug"}}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
+            ({**event, "action": "opened"}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
+            (event, {**pr, "merged_at": None}, {"permission": "admin", "user": {"login": "maintainer"}}),
+            (event, {**pr, "base": {"ref": "main", "repo": {"full_name": repo}}}, {"permission": "admin", "user": {"login": "maintainer"}}),
+            (event, {**pr, "head": {"repo": {"full_name": "fork/project"}}}, {"permission": "admin", "user": {"login": "maintainer"}}),
+            (event, pr, {"permission": "read", "user": {"login": "maintainer"}}),
+            (event, pr, {"permission": "none", "user": {"login": "maintainer"}}),
+            (event, {**pr, "labels": []}, {"permission": "admin", "user": {"login": "maintainer"}}),
+            ({**event, "pull_request": {"number": 99, "merged": True, "base": {"ref": "master"}}}, pr, {"permission": "admin", "user": {"login": "maintainer"}}),
+            (event, pr, {"permission": "admin", "user": {"login": "different-user"}}),
+        ]
+        for candidate_event, candidate_pr, permission in cases:
+            with self.subTest(candidate_event=candidate_event, candidate_pr=candidate_pr, permission=permission):
+                with self.assertRaises(ValueError):
+                    recovery_source(candidate_event, candidate_pr, permission, repo)
+
+    def test_recovery_workflow_pins_tooling_to_event_sha_and_filters_unrelated_labels(self):
+        workflow = Path(".github/workflows/release.yml").read_text()
+        self.assertIn("pull_request_target:", workflow)
+        self.assertIn("types: [labeled]", workflow)
+        self.assertGreaterEqual(workflow.count("ref: ${{ github.sha }}"), 3)
+        self.assertIn("authorize-recovery", workflow)
+        self.assertIn("github.event.label.name == 'release:recover'", workflow)
+        self.assertIn("format('ignored-{0}', github.run_id)", workflow)
+        self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
+        self.assertIn("git merge-base --is-ancestor \"$SOURCE_SHA\" origin/master", workflow)
+
     def test_historical_source_helper_is_not_executed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
