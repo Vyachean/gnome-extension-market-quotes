@@ -9,6 +9,11 @@
 - For requested releases, use the authenticated maintainer-agent GitHub App to open a version-only PR from current `master`; keep only one open version PR. Publication requires explicit review and the `release:publish` PR label. Never bypass held Actions approval or publish a draft during workflow implementation.
 - Keep the independent fork UUID `market-quotes@vyachean.github.io`, schema `org.gnome.shell.extensions.market-quotes` and provider keys stable. Never reuse the upstream UUID or silently migrate or overwrite settings. Document and test any explicitly agreed identity or settings migration.
 
+## Scope and simplicity
+
+- Prioritize user-visible improvements, demonstrated reliability problems and measured performance issues. Prefer the smallest sufficient solution; avoid speculative abstractions, refactors and hypothetical edge-case work.
+- Keep working release infrastructure unchanged unless a demonstrated defect or explicit requirement warrants a change. Finish existing tasks without expanding their scope; weigh practical benefit against maintenance cost. Preserve existing safety and CI gates.
+
 ## Efficient preflight and handoff
 
 - Select the smallest sufficient set of local checks based on changed files, affected behavior and regression risk. Run cheap relevant checks early; run targeted regression tests after implementation. Avoid repeated full suites, unrelated checks and expensive runtime setup when required CI already covers them.
