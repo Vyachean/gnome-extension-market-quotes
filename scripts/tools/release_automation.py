@@ -97,6 +97,33 @@ def release_state(repo: str, tag: str) -> str:
     return "draft" if matches[0]["draft"] else "published"
 
 
+def release_asset(repo: str, tag: str, asset_name: str) -> tuple[int, str]:
+    """Find one exact release (including drafts) and its named asset digest."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise ValueError("Invalid repository or release tag")
+    if not isinstance(asset_name, str) or not asset_name or len(asset_name) > 255:
+        raise ValueError("Invalid release asset name")
+    raw = subprocess.check_output(["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"], text=True)
+    pages = json.loads(raw)
+    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+        raise ValueError("Malformed paginated release response")
+    matches = []
+    for page in pages:
+        for row in page:
+            if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0 or not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool or not isinstance(row.get("assets"), list):
+                raise ValueError("Malformed release record")
+            if row["tag_name"] == tag:
+                matches.append(row)
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one release for tag")
+    if matches[0]["draft"] is not True:
+        raise ValueError("Expected a draft release")
+    assets = [asset for asset in matches[0]["assets"] if isinstance(asset, dict) and asset.get("name") == asset_name]
+    if len(assets) != 1 or not isinstance(assets[0].get("digest"), str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0]["digest"]):
+        raise ValueError("Expected exactly one release asset with a valid SHA-256 digest")
+    return matches[0]["id"], assets[0]["digest"]
+
+
 def approved_publication(rows: list[dict], sha: str) -> bool:
     """Match the REST associated-PR shape for one merged, labeled master PR."""
     if not isinstance(sha, str) or SHA.fullmatch(sha) is None:
@@ -119,6 +146,9 @@ def cli() -> None:
         command, *args = sys.argv[1:]
         if command == "lookup-release" and len(args) == 2:
             print(release_state(*args))
+        elif command == "lookup-release-asset" and len(args) == 3:
+            release_id, digest = release_asset(*args)
+            print(json.dumps({"id": release_id, "digest": digest}))
         elif command == "approved-publication" and len(args) == 1:
             pages = json.load(sys.stdin)
             if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
