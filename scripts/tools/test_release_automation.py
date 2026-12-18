@@ -23,6 +23,30 @@ class ReleaseAutomationTests(unittest.TestCase):
                  "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
         self.assertEqual(recovery_source(event, pr, {"permission": "write", "user": {"login": "authorized-maintainer"}}, repo), sha)
 
+    def test_authorize_recovery_cli_reads_fixture_json_and_gh_repo(self):
+        repo, sha = "Vyachean/gnome-extension-market-quotes", "c" * 40
+        pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
+              "base": {"ref": "master", "repo": {"full_name": repo}},
+              "head": {"repo": {"full_name": repo}}, "labels": [{"name": "release:recover"}]}
+        event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
+                 "sender": {"login": "authorized-maintainer"},
+                 "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
+        permission = {"permission": "write", "user": {"login": "authorized-maintainer"}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixtures = []
+            for name, value in (("event.json", event), ("pr.json", pr), ("permission.json", permission)):
+                fixture = root / name
+                fixture.write_text(json.dumps(value), encoding="utf-8")
+                fixtures.append(str(fixture))
+            script = Path(__file__).with_name("release_automation.py")
+            result = subprocess.run(
+                ["python3", str(script), "authorize-recovery", *fixtures],
+                env={**os.environ, "GH_REPO": repo}, text=True, capture_output=True,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), sha)
+
     def test_recovery_event_fail_closed_for_unrelated_or_untrusted_inputs(self):
         repo, sha = "Vyachean/gnome-extension-market-quotes", "b" * 40
         pr = {"number": 43, "merged_at": "2026-12-18T04:00:00Z", "merge_commit_sha": sha,
