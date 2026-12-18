@@ -156,6 +156,50 @@ async function checkSettings(
   await count(2);
 }
 
+async function checkCalculatorLayout(): Promise<void> {
+  const button: unknown = Main.panel.statusArea[`${PREFIX}0`];
+  assert(button instanceof St.Widget && "menu" in button, "Calculator indicator unavailable");
+  const menu: unknown = button.menu;
+  assert(menu instanceof PopupMenu.PopupMenu, "Calculator popup unavailable");
+  const rows = menu.box
+    .get_children()
+    .filter(
+      (item) =>
+        item instanceof PopupMenu.PopupBaseMenuItem &&
+        item.get_children().some((child) => child instanceof St.Entry),
+    );
+  const entries = rows.flatMap((row) =>
+    row.get_children().filter((child) => child instanceof St.Entry),
+  );
+  assert(entries.length === 2, "Calculator entries unavailable for layout check");
+  const [base, quote] = entries;
+  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  menu.open();
+  await wait(300);
+  const initialWidth = menu.actor.width;
+  const [buttonX] = button.get_transformed_position();
+  const [popupX] = menu.actor.get_transformed_position();
+  const popupCenter = popupX + menu.actor.width / 2;
+  const buttonCenter = buttonX + button.width / 2;
+  const monitor = Main.layoutManager.primaryMonitor;
+  if (
+    monitor !== null &&
+    popupX >= monitor.x &&
+    popupX + menu.actor.width <= monitor.x + monitor.width
+  ) {
+    assert(Math.abs(popupCenter - buttonCenter) < 1, "Popup is not centered on its indicator");
+  }
+  base.text = "1234567890123456789012345678901234567890";
+  quote.text = "invalid";
+  await wait(300);
+  assert(menu.actor.width === initialWidth, "Long or invalid calculator input resized popup");
+  base.text = "";
+  quote.text = "0,123456789012345678901234567890";
+  await wait(300);
+  assert(menu.actor.width === initialWidth, "Empty or decimal calculator input resized popup");
+  menu.close();
+}
+
 async function checkCycle(settings: Gio.Settings, valid: readonly [string, string]): Promise<void> {
   await toggle(false);
   await count(0);
@@ -230,6 +274,7 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     await checkSettings(settings, valid);
+    await checkCalculatorLayout();
     await checkCapacity(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles

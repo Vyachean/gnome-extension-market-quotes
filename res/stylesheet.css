@@ -2,3 +2,7 @@
   text-align: center;
   width: 18pt;
 }
+
+.market-quotes-calculator-entry {
+  min-width: 0;
+}
