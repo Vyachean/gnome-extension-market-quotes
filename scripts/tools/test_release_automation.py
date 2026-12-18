@@ -2,10 +2,11 @@ import json
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from pathlib import Path
 
-from release_automation import approved_publication, next_version, update_versions, verify_version_only, version_tuple
+from release_automation import approved_publication, next_version, release_asset, update_versions, verify_version_only, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -39,6 +40,23 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertFalse(approved_publication([{**row, "base": {"ref": "main"}}], sha))
         self.assertFalse(approved_publication([{**row, "labels": []}], sha))
         self.assertFalse(approved_publication([row, row], sha))
+
+    def test_release_asset_lookup_finds_draft_by_exact_tag(self):
+        digest = "sha256:" + "a" * 64
+        draft = {"id": 123, "tag_name": "v1.1.2", "draft": True,
+                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
+        pages = [[draft, {"id": 124, "tag_name": "v1.1.20", "draft": False,
+                          "assets": [{"name": "market-quotes.shell-extension.zip", "digest": "sha256:" + "b" * 64}]}]]
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps(pages)) as call:
+            self.assertEqual(release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
+                                           "market-quotes.shell-extension.zip"), (123, digest))
+        self.assertIn("--paginate", call.call_args.args[0])
+        for rows in ([[{**draft, "assets": []}]], [[draft, draft]], [[{**draft, "draft": False}]],
+                     [[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": "bad"}]}]]):
+            with patch("release_automation.subprocess.check_output", return_value=json.dumps(rows)):
+                with self.assertRaises(ValueError):
+                    release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
+                                  "market-quotes.shell-extension.zip")
 
     def test_version_only_check_accepts_version_fields_and_rejects_other_changes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -75,8 +93,8 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("needs: [validate, checks]", workflow)
         self.assertIn("GNOME Shell 51 integration", ci)
         self.assertIn("market-quotes.shell-extension.zip", workflow)
-        self.assertIn(".digest", workflow)
-        self.assertIn("gh release edit \"$TAG\" --draft=false", workflow)
+        self.assertIn("lookup-release-asset", workflow)
+        self.assertIn('gh api "repos/$GH_REPO/releases/$release_id" --method PATCH -F draft=false', workflow)
         self.assertNotIn("workflow_dispatch", workflow)
         self.assertNotIn("retry_sha", workflow)
 

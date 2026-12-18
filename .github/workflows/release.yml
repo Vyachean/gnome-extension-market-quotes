@@ -136,6 +136,8 @@ jobs:
         run: |
           set -euo pipefail
           expected="sha256:$(sha256sum dist/market-quotes.shell-extension.zip | cut -d' ' -f1)"
-          actual="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | select(.name == "market-quotes.shell-extension.zip") | .digest')"
+          release="$(python3 scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$TAG" market-quotes.shell-extension.zip)"
+          release_id="$(jq -er '.id | select(type == "number" and . > 0)' <<<"$release")"
+          actual="$(jq -er '.digest | select(type == "string")' <<<"$release")"
           test "$actual" = "$expected" || { echo 'GitHub release asset digest does not match the validated ZIP' >&2; exit 1; }
-          if [[ "$PUBLISH" == true ]]; then gh release edit "$TAG" --draft=false; fi
+          if [[ "$PUBLISH" == true ]]; then gh api "repos/$GH_REPO/releases/$release_id" --method PATCH -F draft=false; fi
