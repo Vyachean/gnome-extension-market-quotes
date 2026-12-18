@@ -1,6 +1,6 @@
 {
   "name": "gnome-shell-market-quotes",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "GNOME Shell extension displaying currency and market quotes",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit && tsc -p test/gjs/tsconfig.json --noEmit && tsc -p test/shell/tsconfig.json --noEmit && tsc -p scripts/tools/tsconfig.json --noEmit",
