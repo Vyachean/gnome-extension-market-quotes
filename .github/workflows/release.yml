@@ -74,6 +74,7 @@ jobs:
 
   checks:
     needs: validate
+    if: needs.validate.outputs.sha != ''
     uses: ./.github/workflows/ci.yml
     with:
       source_sha: ${{ needs.validate.outputs.sha }}
@@ -82,9 +83,12 @@ jobs:
 
   release:
     needs: [validate, checks]
+    if: needs.validate.outputs.sha != '' && needs.checks.result == 'success'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
