@@ -6,7 +6,7 @@ import { QuoteHistory } from "../src/quote-history.js";
 import { RefreshQueue } from "../src/refresh-queue.js";
 import type { PriceData, Subscriber } from "../src/poll-types.js";
 
-function subscriber(quote: string, values: number[], errors: Error[]): Subscriber {
+function subscriber(quote: string, values: number[], errors: Error[], base = "BTC"): Subscriber {
   return {
     onUpdateError: (error) => {
       errors.push(error);
@@ -20,8 +20,47 @@ function subscriber(quote: string, values: number[], errors: Error[]): Subscribe
     onUpdateStart: () => {
       // No UI in this fixture.
     },
-    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote },
+    options: { api: "coinbase", attribute: "last", base, format: "{v}", quote },
   };
+}
+
+function assertFairRotation(): void {
+  const provider = getProvider("coinbase");
+  const targets = collectTargets(provider, [
+    subscriber("USD", [], [], "BTC"),
+    subscriber("GEL", [], [], "ETH"),
+    subscriber("EUR", [], [], "USD"),
+  ]);
+  const attempts = new Map<string, number>();
+  const duplicateTargets = collectTargets(provider, [
+    subscriber("USD", [], [], "BTC"),
+    subscriber("USD", [], [], "BTC"),
+    subscriber("GEL", [], [], "ETH"),
+    subscriber("EUR", [], [], "USD"),
+  ]);
+  assert.equal(new Set(duplicateTargets.map((target) => target.url)).size, 3);
+  const first = nextUrl(duplicateTargets, attempts);
+  assert.equal(first, targets[0]?.url);
+  assert.ok(first !== undefined);
+  attempts.set(first, 0);
+  const second = nextUrl(duplicateTargets, attempts);
+  assert.equal(second, targets[1]?.url);
+  assert.ok(second !== undefined);
+  attempts.set(second, 60_000);
+  const third = nextUrl(duplicateTargets, attempts);
+  assert.equal(third, targets[2]?.url);
+  assert.ok(third !== undefined);
+  attempts.set(third, 120_000);
+
+  // Removing and reordering targets preserves their deadlines and advances the
+  // Oldest remaining URL, without creating a second request for a duplicate.
+  const changedTargets = collectTargets(provider, [
+    subscriber("EUR", [], [], "USD"),
+    subscriber("USD", [], [], "BTC"),
+    subscriber("USD", [], [], "BTC"),
+  ]);
+  assert.equal(new Set(changedTargets.map((target) => target.url)).size, 2);
+  assert.equal(nextUrl(changedTargets, attempts), targets[0]?.url);
 }
 
 await describe("poll targets", async () => {
@@ -47,6 +86,10 @@ await describe("poll targets", async () => {
     assert.equal(usd.url, gel.url);
     assert.ok(sameTargets(targets, [gel, usd]));
     assert.equal(nextUrl(targets, new Map()), usd.url);
+  });
+
+  await it("selects one unique URL per request slot fairly across target changes", () => {
+    assertFairRotation();
   });
 
   await it("isolates malformed pairs and retains the last valid quote", () => {
