@@ -46,11 +46,12 @@ export function selectAllOnControlA(
 
 function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
   const text = entry.clutter_text;
-  text.connect("insert-text", (actor, inserted: string) => {
+  text.connect("insert-text", (actor, inserted: string, position: number) => {
     const cursor = text.get_cursor_position();
     const bound = text.get_selection_bound();
-    const start = Math.min(cursor, bound);
-    const end = Math.max(cursor, bound);
+    const hasSelection = cursor !== bound;
+    const start = hasSelection ? Math.min(cursor, bound) : position;
+    const end = hasSelection ? Math.max(cursor, bound) : position;
     const candidate = `${text.text.slice(0, start)}${inserted}${text.text.slice(end)}`;
     if (!isAmountEditingValue(candidate, decimalSeparator)) {
       GObject.signal_stop_emission_by_name(actor, "insert-text");

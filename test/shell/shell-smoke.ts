@@ -133,9 +133,11 @@ function checkRefreshMenu(): void {
     const expected = `1${decimalSeparator}5`;
     assert(text.get_text() === expected, "Numeric input did not replace selected text");
     const beforePaste = text.get_text();
-    text.set_cursor_position(text.text.length);
+    text.set_selection(0, text.text.length);
     text.insert_text("oops", text.text.length);
     assert(text.get_text() === beforePaste, "Malformed pasted input changed the amount");
+    assert(text.get_selection() === beforePaste, "Rejected paste did not preserve the selection");
+    text.set_cursor_position(text.text.length);
     text.insert_text("e+2", text.text.length);
     assert(text.get_text() === `${beforePaste}e+2`, "Valid scientific notation was rejected");
     text.set_selection(0, -1);
