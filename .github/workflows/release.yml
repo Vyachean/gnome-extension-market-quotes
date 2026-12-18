@@ -132,9 +132,11 @@ jobs:
             prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SOURCE_SHA/pulls?per_page=100")"
             publish="$(python3 scripts/tools/release_automation.py approved-publication "$SOURCE_SHA" <<<"$prs")"
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "action=$action" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$tag"
+            echo "action=$action"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   checks:
     needs: [input, validate]
