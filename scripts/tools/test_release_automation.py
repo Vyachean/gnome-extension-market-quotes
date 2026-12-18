@@ -11,6 +11,27 @@ from release_automation import approved_publication, exact_release, next_version
 
 
 class ReleaseAutomationTests(unittest.TestCase):
+    def test_historical_source_helper_is_not_executed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            tooling = root / "tooling"
+            (source / "scripts/tools").mkdir(parents=True)
+            (tooling / "scripts/tools").mkdir(parents=True)
+            (source / "scripts/tools/release_automation.py").write_text("raise SystemExit('old helper must not run')\n")
+            trusted = Path(__file__).with_name("release_automation.py")
+            (tooling / "scripts/tools/release_automation.py").symlink_to(trusted)
+            gh = root / "gh"
+            gh.write_text("#!/usr/bin/env python3\nprint('[[]]')\n")
+            gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+            result = subprocess.run(
+                ["python3", "../tooling/scripts/tools/release_automation.py", "lookup-release", "owner/repo", "v1.1.0"],
+                cwd=source, env=env, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "absent")
+
     def test_invoked_release_cli_uses_paginated_exact_lookup_and_refuses_published_mutation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

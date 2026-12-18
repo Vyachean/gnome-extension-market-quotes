@@ -252,6 +252,12 @@ def resume_release(repo: str, tag: str, action: str, assets: list[str]) -> None:
         subprocess.run(["gh", "api", f"https://uploads.github.com/repos/{repo}/releases/{row['id']}/assets?name={name}",
                         "--method", "POST", "--input", asset,
                         "--header", "Content-Type: application/octet-stream"], check=True)
+    uploaded = wait_for_exact_release(repo, tag)
+    expected = {Path(asset).name: "sha256:" + hashlib.sha256(Path(asset).read_bytes()).hexdigest() for asset in assets}
+    if uploaded is None or uploaded.get("id") != row["id"] or uploaded.get("draft") is not True:
+        raise ValueError("Draft identity changed or disappeared after upload")
+    if release_asset_digests(uploaded) != expected:
+        raise ValueError("Draft release assets do not match the validated build")
 
 
 def release_asset_digests(record: dict) -> dict[str, str]:
