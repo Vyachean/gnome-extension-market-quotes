@@ -32,16 +32,36 @@ async function capture(
   y: number,
   width: number,
   height: number,
+  anchor?: { x: number; y: number; width: number; height: number },
 ): Promise<void> {
   // oxlint-disable-next-line unicorn/prefer-global-this -- GJS compositor global has the stage API.
   const screenWidth = global.stage.get_width();
   // oxlint-disable-next-line unicorn/prefer-global-this -- GJS compositor global has the stage API.
   const screenHeight = global.stage.get_height();
-  const left = Math.max(0, Math.floor(x));
-  const top = Math.max(0, Math.floor(y));
-  const right = Math.min(screenWidth, Math.ceil(x + width));
-  const bottom = Math.min(screenHeight, Math.ceil(y + height));
+  const monitors = Main.layoutManager.monitors;
+  const monitor = monitors.find(
+    (item) => x + width / 2 >= item.x && x + width / 2 < item.x + item.width &&
+      y + height / 2 >= item.y && y + height / 2 < item.y + item.height,
+  ) ?? monitors[0];
+  assert(monitor !== undefined, `No monitor available for ${name}`);
+  const requested = { x, y, width, height };
+  const paddedLeft = Math.max(monitor.x, Math.floor(x));
+  const paddedTop = Math.max(monitor.y, Math.floor(y));
+  const paddedRight = Math.min(monitor.x + monitor.width, Math.ceil(x + width));
+  const paddedBottom = Math.min(monitor.y + monitor.height, Math.ceil(y + height));
+  const left = Math.max(0, paddedLeft);
+  const top = Math.max(0, paddedTop);
+  const right = Math.min(screenWidth, paddedRight);
+  const bottom = Math.min(screenHeight, paddedBottom);
+  console.info(`${name} crop geometry ${JSON.stringify({ requested, monitor, stage: { width: screenWidth, height: screenHeight }, clamped: { left, top, right, bottom } })}`);
   assert(right > left && bottom > top, `Invalid crop for ${name}`);
+  if (anchor !== undefined) {
+    assert(
+      Math.min(right, anchor.x + anchor.width) > Math.max(left, anchor.x) &&
+        Math.min(bottom, anchor.y + anchor.height) > Math.max(top, anchor.y),
+      `${name} crop does not intersect its visible target`,
+    );
+  }
   const file = Gio.File.new_for_path(GLib.build_filenamev([output, name]));
   const stream = file.replace(null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
   try {
@@ -190,10 +210,27 @@ export async function run(): Promise<void> {
   const menu = menuValue;
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
+  await sleep(500);
   assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
   const [popupX, popupY] = menu.actor.get_transformed_position();
   const [popupWidth, popupHeight] = menu.actor.get_transformed_size();
-  await capture("popup.png", popupX - 80, popupY - 50, popupWidth + 160, popupHeight + 100);
+  const stageWidth = global.stage.get_width();
+  const stageHeight = global.stage.get_height();
+  const popupBounds = {
+    x: popupX,
+    y: popupY,
+    width: popupWidth,
+    height: popupHeight,
+  };
+  console.info(`popup settled geometry ${JSON.stringify({ popup: popupBounds, stage: { width: stageWidth, height: stageHeight }, mapped: menu.actor.mapped, visible: menu.actor.visible, opacity: menu.actor.opacity })}`);
+  assert(menu.actor.visible && menu.actor.mapped && menu.actor.opacity > 0, "Quote popup is not visibly mapped");
+  assert(popupWidth > 0 && popupHeight > 0, "Quote popup has empty transformed bounds");
+  assert(
+    Math.min(stageWidth, popupX + popupWidth) > Math.max(0, popupX) &&
+      Math.min(stageHeight, popupY + popupHeight) > Math.max(0, popupY),
+    "Quote popup does not intersect the stage",
+  );
+  await capture("popup.png", popupX - 80, popupY - 50, popupWidth + 160, popupHeight + 100, popupBounds);
   menu.close();
 
   const found: unknown = Main.extensionManager.lookup(UUID);
