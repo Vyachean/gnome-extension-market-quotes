@@ -70,7 +70,12 @@ three minutes, plus the time spent on the requests in between. A request is boun
 per second; provider scheduling is slower and single-flight. Settings changes cannot
 bypass the shared interval or server cooldown. Adding, removing, or reordering targets
 preserves attempt times for URLs that remain configured, and oldest-attempt-first
-selection prevents a configured URL from being skipped indefinitely.
+selection rotates ordinary polling among configured URLs. Manual refresh requests are
+coalesced by URL and share the provider's request budget. When manual work and ordinary
+polling are both queued, the scheduler alternates between them; manual refresh is not
+priority work and may wait behind ordinary polls and cooldowns. This balances the two
+queues under steady polling but does not guarantee a fixed completion time or absolute
+starvation bound during outages, repeated reconfiguration, or other interruptions.
 
 A warning marks a failed or outdated quote without discarding its last valid value. The
 age threshold accounts for the number of unique URLs, the request interval and the
