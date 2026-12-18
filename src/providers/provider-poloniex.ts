@@ -19,8 +19,6 @@ export const provider = BaseProvider.defineProvider({
     if (row === undefined) {
       throw new Error(`no data for pair ${pair}`);
     }
-    // Poloniex ts is when the ticker record was pushed; it is not close's trade time.
-    BaseProvider.assertUnixMilliseconds(BaseProvider.field(row, "ts"));
     return BaseProvider.field(row, "close");
   },
 

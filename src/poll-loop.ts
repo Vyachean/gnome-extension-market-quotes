@@ -9,7 +9,7 @@ import { QuoteHistory } from "./quote-history.js";
 import * as PollConstants from "./poll-constants.js";
 import { RefreshQueue } from "./refresh-queue.js";
 import { requestSubscriberRefresh, updateNetworkAvailability } from "./poll-refresh.js";
-import { reportTargets, schedulePoll } from "./poll-timers.js";
+import { removePoll, reportTargets, schedulePoll } from "./poll-timers.js";
 import { updateAgeTimer } from "./poll-age.js";
 import {
   reportTransportError,
@@ -60,7 +60,7 @@ export class PollLoop {
   }
   private cancelRequest(): void {
     if (this.source !== undefined) {
-      timeoutRemove(this.source);
+      removePoll(this.source);
       this.source = undefined;
     }
     if (this.activeUrl !== undefined) {
@@ -151,7 +151,7 @@ export class PollLoop {
       this.refreshQueue,
       () => {
         if (this.cancellable !== undefined && this.source !== undefined) {
-          timeoutRemove(this.source);
+          removePoll(this.source);
           this.source = undefined;
           this.schedule(this.cancellable);
         }
@@ -170,9 +170,7 @@ export class PollLoop {
     if (this.cancellable !== cancellable || this.targets.length === 0 || !this.online) {
       return;
     }
-    this.source = schedulePoll(this.now(), this.deadlines(), () => {
-      this.start(cancellable);
-    });
+    this.source = schedulePoll(this.now(), this.deadlines(), this.start.bind(this, cancellable));
   }
   private checkAge(): void {
     this.ageSource = updateAgeTimer(

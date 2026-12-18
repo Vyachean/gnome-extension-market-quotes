@@ -22,38 +22,6 @@ export function formatSymbol(base: string, quote: string): string {
   return `${base}${quote}`.toUpperCase();
 }
 
-/** Validate a provider's documented millisecond epoch field without inferring freshness. */
-export function assertUnixMilliseconds(value: unknown): void {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new Error("missing or invalid millisecond timestamp");
-  }
-}
-
-/** Validate a provider's documented seconds epoch field without inferring freshness. */
-export function assertUnixSeconds(value: unknown): void {
-  if (typeof value !== "string" || !/^\d{1,12}$/u.test(value)) {
-    throw new Error("missing or invalid seconds timestamp");
-  }
-  const timestamp = Number(value);
-  if (!Number.isSafeInteger(timestamp) || timestamp <= 0) {
-    throw new Error("missing or invalid seconds timestamp");
-  }
-}
-
-/** Validate the documented ISO-8601 UTC timestamp returned by HitBTC. */
-const MAX_ISO_TIMESTAMP_LENGTH = 32;
-
-export function assertIsoTimestamp(value: unknown): void {
-  if (
-    typeof value !== "string" ||
-    value.length > MAX_ISO_TIMESTAMP_LENGTH ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(value) ||
-    !Number.isFinite(Date.parse(value))
-  ) {
-    throw new Error("missing or invalid ISO timestamp");
-  }
-}
-
 export interface Ticker {
   base: string;
   quote: string;

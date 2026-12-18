@@ -20,6 +20,26 @@ function assertNoSources(): void {
   assert(activeSourceCount() === 0, "Extension left GLib sources running");
 }
 
+function fixtureSubscriber(
+  quote: string,
+  onPrice: (price: number) => void,
+  onError: (error: Error) => void,
+): Subscriber {
+  return {
+    onUpdateError: onError,
+    onUpdatePriceData: (prices) => {
+      const [price] = prices;
+      if (price !== undefined) {
+        onPrice(price.value);
+      }
+    },
+    onUpdateStart: () => {
+      // No UI is needed.
+    },
+    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote },
+  };
+}
+
 async function checkPollCancellation(): Promise<void> {
   let started: (() => void) | undefined;
   let freshQuote: (() => void) | undefined;
@@ -80,26 +100,6 @@ async function checkPollCancellation(): Promise<void> {
   } finally {
     loop.destroy();
   }
-}
-
-function fixtureSubscriber(
-  quote: string,
-  onPrice: (price: number) => void,
-  onError: (error: Error) => void,
-): Subscriber {
-  return {
-    onUpdateError: onError,
-    onUpdatePriceData: (prices) => {
-      const [price] = prices;
-      if (price !== undefined) {
-        onPrice(price.value);
-      }
-    },
-    onUpdateStart: () => {
-      // No UI is needed.
-    },
-    options: { api: "coinbase", attribute: "last", base: "BTC", format: "{v}", quote },
-  };
 }
 
 async function checkSharedUrl(): Promise<void> {

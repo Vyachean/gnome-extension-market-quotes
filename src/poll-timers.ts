@@ -3,15 +3,33 @@ import * as PollConstants from "./poll-constants.js";
 import type { Target } from "./poll-types.js";
 import type { QuoteHistory } from "./quote-history.js";
 
+export interface PollTimer {
+  readonly add: (delay: number, callback: () => void) => number;
+  readonly remove: (source: number) => void;
+}
+
+const defaultPollTimer: PollTimer = {
+  add: (delay, callback) => (delay === 0 ? idleAdd(callback) : timeoutAdd(delay, callback)),
+  remove: timeoutRemove,
+};
+
+let pollTimer = defaultPollTimer;
+
+export function setPollTimerForTests(timer: PollTimer | undefined): void {
+  pollTimer = timer ?? defaultPollTimer;
+}
+
+export function removePoll(source: number): void {
+  pollTimer.remove(source);
+}
+
 export function schedulePoll(
   now: number,
   deadlines: readonly number[],
   callback: () => void,
 ): number {
   const delay = PollConstants.scheduleDelay(now, ...deadlines);
-  return delay === 0
-    ? idleAdd(callback)
-    : timeoutAdd(Math.min(delay, PollConstants.MAX_TIMER_DELAY_MS), callback);
+  return pollTimer.add(Math.min(delay, PollConstants.MAX_TIMER_DELAY_MS), callback);
 }
 
 export function checkAge(
