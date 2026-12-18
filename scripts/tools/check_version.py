@@ -20,7 +20,7 @@ def verify(package, lock, metadata, tag=None):
 
 
 def main():
-    root = Path(__file__).resolve().parents[2]
+    root = Path.cwd()
     package, lock, metadata = (
         json.loads((root / path).read_text(encoding="utf-8"))
         for path in ("package.json", "package-lock.json", "src/metadata.json")

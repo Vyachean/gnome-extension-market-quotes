@@ -23,6 +23,9 @@ msgstr "Mercados activos (JSON)"
 msgid "Add indicator"
 msgstr "Añadir indicador"
 
+msgid "Amount"
+msgstr "Cantidad"
+
 msgid "Apply"
 msgstr "Aplicar"
 
@@ -35,14 +38,17 @@ msgstr "Pares de activos (JSON)"
 msgid "Base"
 msgstr "Moneda base"
 
+msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
+msgstr "La moneda base ha cambiado. Vuelve a cargar las sugerencias para la moneda base seleccionada o introduce las monedas manualmente."
+
 msgid "Base currency code"
 msgstr "Código de la moneda base"
 
 msgid "Base currency symbol"
 msgstr "Símbolo de la moneda base"
 
-msgid "Market Quotes Indicator"
-msgstr "Indicador de cotizaciones"
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Se cargaron sugerencias de tipos condicionadas por la moneda base; no son pares de intercambio"
 
 msgid "Bitcoin symbol (₿)"
 msgstr "Símbolo de bitcoin (₿)"
@@ -56,6 +62,9 @@ msgstr "Cancelar"
 msgid "Cannot apply changes. Check the indicator values and format."
 msgstr "No se pueden aplicar los cambios. Comprueba los valores y el formato del indicador."
 
+msgid "Catalog unavailable. Enter currencies manually and apply normally."
+msgstr "Catálogo no disponible. Introduce las monedas manualmente y aplica los cambios con normalidad."
+
 msgid "Changes applied"
 msgstr "Cambios aplicados"
 
@@ -64,6 +73,9 @@ msgstr "Los cambios solo se guardan al aplicarlos."
 
 msgid "Check the indicator values and format."
 msgstr "Comprueba los valores y el formato del indicador."
+
+msgid "Check the indicator values, format, and configuration size."
+msgstr "Comprueba los valores del indicador, el formato y el tamaño de la configuración."
 
 msgid "Coins List (JSON)"
 msgstr "Lista de monedas (JSON)"
@@ -80,17 +92,23 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
+msgid "Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr "Se cargaron sugerencias de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
+
 msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
 msgstr "Los indicadores guardados adicionales están inactivos. Elimina entradas y aplica los cambios para mostrarlos."
-
-msgid "Format preview (example)"
-msgstr "Vista previa del formato (ejemplo)"
 
 msgid "Format"
 msgstr "Formato"
 
+msgid "Format preview (example)"
+msgstr "Vista previa del formato (ejemplo)"
+
 msgid "Help"
 msgstr "Ayuda"
+
+msgid "Inactive saved indicators"
+msgstr "Indicadores guardados inactivos"
 
 msgid "Indicator order"
 msgstr "Orden de los indicadores"
@@ -104,8 +122,26 @@ msgstr "Configuración de indicador no válida"
 msgid "Last received quote"
 msgstr "Última cotización recibida"
 
+msgid "Load markets"
+msgstr "Cargar mercados"
+
+msgid "Loading provider markets…"
+msgstr "Cargando mercados del proveedor…"
+
+msgid "Manual value"
+msgstr "Valor manual"
+
 msgid "Market Data"
 msgstr "Datos de mercado"
+
+msgid "Market Quotes Indicator"
+msgstr "Indicador de cotizaciones"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "La búsqueda de mercados no está disponible; introduce las monedas manualmente."
+
+msgid "Market suggestions"
+msgstr "Sugerencias de mercado"
 
 msgid "Move down"
 msgstr "Mover hacia abajo"
@@ -113,11 +149,31 @@ msgstr "Mover hacia abajo"
 msgid "Move up"
 msgstr "Mover hacia arriba"
 
+msgid "No valid rate; conversion unavailable"
+msgstr "No hay un tipo válido; conversión no disponible"
+
+msgid "Offline; refresh will resume when connected"
+msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
+
+msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
+msgstr "Sugerencias de pares cargadas; el estado actual de negociación no está verificado. Puedes seguir introduciendo valores manualmente"
+
 msgid "Pairs (JSON)"
 msgstr "Pares (JSON)"
 
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr "Catálogo parcial del proveedor cargado; puedes seguir introduciendo valores manualmente"
+
 msgid "Provider"
 msgstr "Proveedor"
+
+msgid "Provider catalog loaded"
+msgstr "Catálogo del proveedor cargado"
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Proveedor cambiado. Carga los mercados del proveedor seleccionado."
 
 msgid "Provider is no longer supported. Select another provider."
 msgstr "El proveedor ya no es compatible. Selecciona otro proveedor."
@@ -131,8 +187,26 @@ msgstr "Código de la moneda de cotización"
 msgid "Quote currency symbol"
 msgstr "Símbolo de la moneda de cotización"
 
+msgid "Quote is outdated"
+msgstr "La cotización está desactualizada"
+
+msgid "Rate"
+msgstr "Tipo"
+
+msgid "Refresh queued"
+msgstr "Actualización en cola"
+
+msgid "Refresh waiting for request cooldown"
+msgstr "La actualización espera el intervalo entre solicitudes"
+
+msgid "Refreshing quote"
+msgstr "Actualizando cotización"
+
 msgid "Remove"
 msgstr "Eliminar"
+
+msgid "Remove inactive entries"
+msgstr "Eliminar entradas inactivas"
 
 msgid "Reset"
 msgstr "Restablecer"
@@ -152,14 +226,41 @@ msgstr "La configuración ha cambiado en otro lugar. Recárgala antes de aplicar
 msgid "Show Change"
 msgstr "Mostrar variación"
 
+msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
+msgstr "Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; puedes seguir introduciendo valores manualmente"
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr "Se muestran sugerencias antiguas de la caché; puedes seguir introduciendo valores manualmente"
+
+msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
+msgstr "Se muestran sugerencias antiguas de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
+
+msgid "Suggested base"
+msgstr "Base sugerida"
+
+msgid "Suggested quote"
+msgstr "Cotización sugerida"
+
 msgid "Symbols (JSON)"
 msgstr "Símbolos (JSON)"
+
+msgid "These raw entries are preserved. Remove them explicitly to repair the configuration limit."
+msgstr "Estas entradas sin procesar se conservan. Elimínalas explícitamente para corregir el límite de configuración."
 
 msgid "Unknown error"
 msgstr "Error desconocido"
 
 msgid "Unsaved changes"
 msgstr "Cambios sin guardar"
+
+msgid "Use documented placeholders and a format that produces visible output."
+msgstr "Usa marcadores documentados y un formato que produzca una salida visible."
+
+msgid "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgstr "Usa letras, números, punto, guion bajo o guion; máximo 64 caracteres."
+
+msgid "Using the last known rate; quote is outdated"
+msgstr "Se usa el último tipo conocido; la cotización está desactualizada"
 
 msgid "formatted in moscow time"
 msgstr "formato Moscow Time"
@@ -190,86 +291,3 @@ msgstr "valor con formato predeterminado, multiplicado por "
 
 msgid "raw value without additional formatting"
 msgstr "valor original sin formato adicional"
-
-msgid "Quote is outdated"
-msgstr "La cotización está desactualizada"
-
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr "Catálogo no disponible. Introduce las monedas manualmente y aplica los cambios con normalidad."
-
-msgid "Load markets"
-msgstr "Cargar mercados"
-
-msgid "Manual value"
-msgstr "Valor manual"
-
-msgid "Loading provider markets…"
-msgstr "Cargando mercados del proveedor…"
-
-msgid "Market discovery is unavailable; enter currencies manually."
-msgstr "La búsqueda de mercados no está disponible; introduce las monedas manualmente."
-
-msgid "Market suggestions"
-msgstr "Sugerencias de mercado"
-
-msgid "Provider changed. Load markets for the selected provider."
-msgstr "Proveedor cambiado. Carga los mercados del proveedor seleccionado."
-
-msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias antiguas de la caché; puedes seguir introduciendo valores manualmente"
-
-msgid "Suggested base"
-msgstr "Base sugerida"
-
-msgid "Suggested quote"
-msgstr "Cotización sugerida"
-
-msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr "Catálogo parcial del proveedor cargado; puedes seguir introduciendo valores manualmente"
-
-msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
-msgstr "Sugerencias de pares cargadas; el estado actual de negociación no está verificado. Puedes seguir introduciendo valores manualmente"
-
-msgid "Provider catalog loaded"
-msgstr "Catálogo del proveedor cargado"
-msgid "Refresh"
-msgstr "Actualizar"
-
-msgid "Refresh queued"
-msgstr "Actualización en cola"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "La actualización espera el intervalo entre solicitudes"
-
-msgid "Refreshing quote"
-msgstr "Actualizando cotización"
-
-msgid "Offline; refresh will resume when connected"
-msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
-
-msgid "Amount"
-msgstr "Cantidad"
-
-msgid "No valid rate; conversion unavailable"
-msgstr "No hay un tipo válido; conversión no disponible"
-
-msgid "Using the last known rate; quote is outdated"
-msgstr "Se usa el último tipo conocido; la cotización está desactualizada"
-
-msgid "Rate"
-msgstr "Tipo"
-
-msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
-msgstr "La moneda base ha cambiado. Vuelve a cargar las sugerencias para la moneda base seleccionada o introduce las monedas manualmente."
-
-msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
-msgstr "Se cargaron sugerencias de tipos condicionadas por la moneda base; no son pares de intercambio"
-
-msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; puedes seguir introduciendo valores manualmente"
-
-msgid "Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr "Se cargaron sugerencias de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
-
-msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias antiguas de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
