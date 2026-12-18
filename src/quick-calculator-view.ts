@@ -1,5 +1,6 @@
 import St from "gi://St";
 import Clutter from "gi://Clutter";
+import GObject from "gi://GObject";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
@@ -13,6 +14,55 @@ import {
 import type { IndicatorOptions } from "./settings.js";
 
 const DECIMAL_SAMPLE = 1.1;
+const SELECTION_END = -1;
+
+function isAmountEditingValue(value: string, decimalSeparator: string): boolean {
+  if (value.length > MAX_AMOUNT_LENGTH || decimalSeparator.length !== 1) {
+    return false;
+  }
+  const normalized = decimalSeparator === "." ? value : value.replace(decimalSeparator, ".");
+  // Accept unfinished decimal and exponent suffixes; completed values pass parseAmount.
+  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]*)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
+    return false;
+  }
+  return (
+    normalized === "." ||
+    /e[+-]?$/iu.test(normalized) ||
+    parseAmount(value, decimalSeparator) !== undefined
+  );
+}
+
+export function selectAllOnControlA(
+  text: Clutter.Text,
+  keySymbol: number,
+  hasControl: boolean,
+): boolean {
+  if (!hasControl || keySymbol !== Clutter.KEY_a) {
+    return false;
+  }
+  text.set_selection(0, SELECTION_END);
+  return true;
+}
+
+function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
+  const text = entry.clutter_text;
+  text.connect("insert-text", (actor, inserted: string) => {
+    const cursor = text.get_cursor_position();
+    const bound = text.get_selection_bound();
+    const start = Math.min(cursor, bound);
+    const end = Math.max(cursor, bound);
+    const candidate = `${text.text.slice(0, start)}${inserted}${text.text.slice(end)}`;
+    if (!isAmountEditingValue(candidate, decimalSeparator)) {
+      GObject.signal_stop_emission_by_name(actor, "insert-text");
+    }
+  });
+  text.connect("key-press-event", (_actor, event) => {
+    if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
+      return Clutter.EVENT_STOP;
+    }
+    return Clutter.EVENT_PROPAGATE;
+  });
+}
 
 export function createCalculatorMenuItems(
   menu: PopupMenu.PopupMenu,
@@ -52,6 +102,9 @@ export function createCalculatorMenuItems(
   });
   baseEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
   quoteEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
+  for (const entry of [baseEntry, quoteEntry]) {
+    connectEntryInputHandling(entry, decimalSeparator);
+  }
   baseEntry.accessible_name = `${options.base} ${extension.gettext("Amount")}`;
   quoteEntry.accessible_name = `${options.quote} ${extension.gettext("Amount")}`;
   baseRow.add_child(baseLabel);

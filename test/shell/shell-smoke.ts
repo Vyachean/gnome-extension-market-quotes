@@ -1,10 +1,13 @@
 import Gio from "gi://Gio";
 import St from "gi://St";
+import Clutter from "gi://Clutter";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
+import { checkCalculatorLayout } from "./calculator-layout-smoke.js";
+import { selectAllOnControlA } from "../../src/quick-calculator-view.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -113,6 +116,32 @@ function checkRefreshMenu(): void {
   assert(entries.length === 2, "Calculator does not expose two native entries");
   const [base, quote] = entries;
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  const decimalSeparator =
+    new Intl.NumberFormat().formatToParts(1.1).find((part) => part.type === "decimal")?.value ??
+    ".";
+  for (const entry of [base, quote]) {
+    const text = entry.clutter_text;
+    text.text = "12";
+    assert(
+      selectAllOnControlA(text, Clutter.KEY_a, true),
+      "Ctrl+A was not handled in calculator entry",
+    );
+    assert(text.get_selection() === "12", "Ctrl+A did not select the full amount");
+    text.text = "12";
+    text.set_selection(1, 2);
+    text.insert_text(`${decimalSeparator}5`, 1);
+    const expected = `1${decimalSeparator}5`;
+    assert(text.get_text() === expected, "Numeric input did not replace selected text");
+    const beforePaste = text.get_text();
+    text.set_cursor_position(text.text.length);
+    text.insert_text("oops", text.text.length);
+    assert(text.get_text() === beforePaste, "Malformed pasted input changed the amount");
+    text.insert_text("e+2", text.text.length);
+    assert(text.get_text() === `${beforePaste}e+2`, "Valid scientific notation was rejected");
+    text.set_selection(0, -1);
+    text.insert_text(`0${decimalSeparator}25`, 0);
+    assert(text.get_text() === `0${decimalSeparator}25`, "Selection replacement failed");
+  }
   menu.open();
   base.text = "1.25";
   assert(base.text === "1.25", "Base entry rejected typed text");
@@ -154,50 +183,6 @@ async function checkSettings(
   await count(0);
   settings.set_strv("indicators", [...valid]);
   await count(2);
-}
-
-async function checkCalculatorLayout(): Promise<void> {
-  const button: unknown = Main.panel.statusArea[`${PREFIX}0`];
-  assert(button instanceof St.Widget && "menu" in button, "Calculator indicator unavailable");
-  const menu: unknown = button.menu;
-  assert(menu instanceof PopupMenu.PopupMenu, "Calculator popup unavailable");
-  const rows = menu.box
-    .get_children()
-    .filter(
-      (item) =>
-        item instanceof PopupMenu.PopupBaseMenuItem &&
-        item.get_children().some((child) => child instanceof St.Entry),
-    );
-  const entries = rows.flatMap((row) =>
-    row.get_children().filter((child) => child instanceof St.Entry),
-  );
-  assert(entries.length === 2, "Calculator entries unavailable for layout check");
-  const [base, quote] = entries;
-  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
-  menu.open();
-  await wait(300);
-  const initialWidth = menu.actor.width;
-  const [buttonX] = button.get_transformed_position();
-  const [popupX] = menu.actor.get_transformed_position();
-  const popupCenter = popupX + menu.actor.width / 2;
-  const buttonCenter = buttonX + button.width / 2;
-  const monitor = Main.layoutManager.primaryMonitor;
-  if (
-    monitor !== null &&
-    popupX >= monitor.x &&
-    popupX + menu.actor.width <= monitor.x + monitor.width
-  ) {
-    assert(Math.abs(popupCenter - buttonCenter) < 1, "Popup is not centered on its indicator");
-  }
-  base.text = "1234567890123456789012345678901234567890";
-  quote.text = "invalid";
-  await wait(300);
-  assert(menu.actor.width === initialWidth, "Long or invalid calculator input resized popup");
-  base.text = "";
-  quote.text = "0,123456789012345678901234567890";
-  await wait(300);
-  assert(menu.actor.width === initialWidth, "Empty or decimal calculator input resized popup");
-  menu.close();
 }
 
 async function checkCycle(settings: Gio.Settings, valid: readonly [string, string]): Promise<void> {
