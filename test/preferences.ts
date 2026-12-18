@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseIndicator, previewIndicator } from "../src/settings.js";
+import { MAX_CONFIGURATION_LENGTH, parseIndicator, previewIndicator } from "../src/settings.js";
 import {
   canApplyDrafts,
   loadDrafts,
@@ -75,5 +75,10 @@ await describe("preferences drafts", async () => {
     assert.equal(sameSettings(["a", "b"], ["a", "b"]), true);
     assert.equal(sameSettings(["a", "b"], ["b", "a"]), false);
     assert.equal(sameSettings(["a"], ["a", "b"]), false);
+  });
+
+  await it("defines an aggregate configuration boundary from the per-entry bound", () => {
+    assert.equal(MAX_CONFIGURATION_LENGTH, 32 * 8192);
+    assert.throws(() => parseIndicator(JSON.stringify({ format: "x".repeat(513) })));
   });
 });

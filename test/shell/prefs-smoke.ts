@@ -13,6 +13,7 @@ import {
   checkCatalogRequestLifecycle,
 } from "./prefs-catalog-smoke.js";
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
+import { checkExplicitOverflowRemoval } from "./prefs-overflow-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -193,22 +194,20 @@ async function checkEditing(
   assert(parseIndicator(firstSaved(settings)).quote === "GEL", "Valid edit not saved");
   assert(quote(page) === editor, "Apply recreated the editor");
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
-
   quote(page).text = "USD&bad=1";
+  assert(quote(page).has_css_class("error"), "Invalid quote did not show field feedback");
   assert(!button(page, "Apply").sensitive, "Invalid draft enabled Apply");
   const saved = JSON.stringify(settings.get_strv("indicators"));
   button(page, "Apply").emit("clicked");
   assert(JSON.stringify(settings.get_strv("indicators")) === saved, "Invalid edit saved");
   button(page, "Discard and reload").emit("clicked");
   assert(quote(page).text === "GEL", "Reload failed");
-
   quote(page).text = "EUR";
   settings.set_strv("indicators", [initial]);
   button(page, "Apply").emit("clicked");
   assert(firstSaved(settings) === initial, "External settings overwritten");
   button(page, "Discard and reload").emit("clicked");
 }
-
 function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   const add = find(
     page,
@@ -236,8 +235,11 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   assert(settings.get_strv("indicators").length === 1, "Wrong persisted count");
   assert(parseIndicator(firstSaved(settings)).base === "BTC", "Reorder/remove failed");
 }
-
-function checkOverflow(page: Adw.PreferencesPage, settings: Gio.Settings, initial: string): void {
+async function checkOverflow(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
   const extra = '{"api":"coinbase","base":"ETH","quote":"GEL","format":"{v}","marker":"overflow"}';
   const original = [...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => initial), extra];
   settings.set_strv("indicators", original);
@@ -261,8 +263,8 @@ function checkOverflow(page: Adw.PreferencesPage, settings: Gio.Settings, initia
   assert(saved.at(-1) === extra, "Overflow entry was lost or rewritten");
   assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Overflow entry did not become editable");
   assert(!add.sensitive, "Add enabled despite full configuration");
+  await checkExplicitOverflowRemoval(page, settings, original, initial);
 }
-
 async function main(): Promise<void> {
   Adw.init();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -270,7 +272,6 @@ async function main(): Promise<void> {
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
 
-  // GNOME 51 provides a native preferences window.
   // oxlint-disable-next-line typescript/no-deprecated
   const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 600 });
   const page = new Adw.PreferencesPage({ title: "Indicators" });
@@ -289,7 +290,7 @@ async function main(): Promise<void> {
     await checkEditorCatalogBaseChanges(page, settings, initial);
     await checkEditing(page, settings, initial);
     checkReorder(page, settings);
-    checkOverflow(page, settings, initial);
+    await checkOverflow(page, settings, initial);
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {
     window.destroy();

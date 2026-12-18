@@ -3,7 +3,12 @@ import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import type { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
-import { FIRST_RUN_KEY, INDICATORS_KEY, MAX_ACTIVE_INDICATORS } from "../settings.js";
+import {
+  FIRST_RUN_KEY,
+  INDICATORS_KEY,
+  MAX_ACTIVE_INDICATORS,
+  MAX_CONFIGURATION_LENGTH,
+} from "../settings.js";
 import {
   canApplyDrafts,
   loadDrafts,
@@ -30,6 +35,8 @@ export class PreferencesController {
   private overflow: string[];
   private dirty = false;
   private confirming = false;
+  private removeOverflow = false;
+  private overflowRow: Adw.ActionRow | undefined;
 
   public constructor(settings: Gio.Settings, translate: Translate, page: Adw.PreferencesPage) {
     this.settings = settings;
@@ -85,15 +92,53 @@ export class PreferencesController {
 
   private markDirty(): void {
     this.dirty = true;
-    const valid = canApplyDrafts(this.drafts);
+    const valid =
+      canApplyDrafts(this.drafts) && this.configurationLength() <= MAX_CONFIGURATION_LENGTH;
     this.saveButton.sensitive = valid;
     this.status.subtitle = valid
       ? this.translate("Unsaved changes")
-      : this.translate("Check the indicator values and format.");
+      : this.translate("Check the indicator values, format, and configuration size.");
+  }
+
+  private configurationLength(): number {
+    return [
+      ...this.drafts.map((draft) => draft.raw),
+      ...(this.removeOverflow ? [] : this.overflow),
+    ].reduce((total, raw) => total + raw.length, 0);
   }
 
   private canAdd(): boolean {
     return this.overflow.length === 0 && this.drafts.length < MAX_ACTIVE_INDICATORS;
+  }
+
+  private renderOverflow(): void {
+    if (this.overflowRow !== undefined) {
+      this.group.remove(this.overflowRow);
+      this.overflowRow = undefined;
+    }
+    if (this.overflow.length === 0) {
+      return;
+    }
+    const overflowRow = new Adw.ActionRow({
+      subtitle: this.translate(
+        "These raw entries are preserved. Remove them explicitly to repair the configuration limit.",
+      ),
+      title: this.translate("Inactive saved indicators"),
+    });
+    const removeOverflow = new Gtk.Button({
+      label: this.translate("Remove inactive entries"),
+      valign: Gtk.Align.CENTER,
+    });
+    removeOverflow.add_css_class("destructive-action");
+    removeOverflow.sensitive = !this.removeOverflow;
+    removeOverflow.connect("clicked", () => {
+      this.removeOverflow = true;
+      this.markDirty();
+      this.render();
+    });
+    overflowRow.add_suffix(removeOverflow);
+    this.group.add(overflowRow);
+    this.overflowRow = overflowRow;
   }
 
   private render(expand?: IndicatorDraft): void {
@@ -113,6 +158,7 @@ export class PreferencesController {
       this.group.remove(row);
     }
     this.rows.clear();
+    this.renderOverflow();
     for (const [index, draft] of this.drafts.entries()) {
       const row = indicatorEditor(
         draft,
@@ -152,6 +198,7 @@ export class PreferencesController {
     this.baseline = this.settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
+    this.removeOverflow = false;
     this.dirty = false;
     this.saveButton.sensitive = false;
     this.status.subtitle = this.translate("Configuration reloaded");
@@ -166,7 +213,10 @@ export class PreferencesController {
       return;
     }
     try {
-      const next = [...serializeDrafts(this.drafts), ...this.overflow];
+      const next = [...serializeDrafts(this.drafts), ...(this.removeOverflow ? [] : this.overflow)];
+      if (next.reduce((total, raw) => total + raw.length, 0) > MAX_CONFIGURATION_LENGTH) {
+        throw new Error("Configuration exceeds aggregate size limit");
+      }
       if (
         !this.settings.is_writable(INDICATORS_KEY) ||
         (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))
@@ -177,6 +227,7 @@ export class PreferencesController {
         throw new Error("Settings are not writable");
       }
       this.baseline = next;
+      this.removeOverflow = false;
       if (
         this.settings.get_boolean(FIRST_RUN_KEY) &&
         !this.settings.set_boolean(FIRST_RUN_KEY, false)

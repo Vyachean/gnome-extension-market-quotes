@@ -2,13 +2,23 @@ import { Defaults } from "./defaults.js";
 import { formatTemplate } from "./format/template.js";
 import { format as formatQuote } from "./format/format.js";
 import { getProvider } from "./providers/index.js";
-import { field, parseSettingsJson, validateFormat, validateSymbol } from "./validation.js";
+import {
+  field,
+  MAX_SETTINGS_LENGTH,
+  parseSettingsJson,
+  validateFormat,
+  validateSymbol,
+} from "./validation.js";
 
 export type IndicatorOptions = typeof Defaults;
 export const INDICATORS_KEY = "indicators";
 export const FIRST_RUN_KEY = "first-run";
 // Bound the work performed by Shell and preferences, not the stored settings.
 export const MAX_ACTIVE_INDICATORS = 32;
+/** Caps aggregate parsing/rendering work across saved entries (UTF-16 code units). */
+export const MAX_CONFIGURATION_LENGTH = MAX_ACTIVE_INDICATORS * MAX_SETTINGS_LENGTH;
+/** Keep activation diagnostics bounded even for hostile settings. */
+export const MAX_CONFIGURATION_DIAGNOSTICS = 8;
 const PREVIEW_PRICE = 123.45;
 
 /** Preserve legacy settings on disk; normalize and validate them before use. */
