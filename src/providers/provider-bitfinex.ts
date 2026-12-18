@@ -13,8 +13,9 @@ export const provider = BaseProvider.defineProvider({
   getLast: (data: unknown): unknown => BaseProvider.list(data)[6],
 
   getUrl: ({ base, quote }: BaseProvider.Ticker): string => {
-    let symbol = base;
-    switch (base) {
+    const normalizedBase = base.toUpperCase();
+    let symbol = normalizedBase;
+    switch (normalizedBase) {
       case "DASH": {
         symbol = "DSH";
         break;
@@ -39,7 +40,7 @@ export const provider = BaseProvider.defineProvider({
         break;
       }
     }
-    return `https://api.bitfinex.com/v2/ticker/t${symbol}${quote}/`;
+    return `https://api.bitfinex.com/v2/ticker/t${symbol}${quote.toUpperCase()}/`;
   },
 
   /* Quote https://www.bitfinex.com/posts/188

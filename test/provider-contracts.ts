@@ -110,7 +110,12 @@ await describe("provider API contracts", async () => {
     const ticker = { base: "BTC", quote: "USDT" };
     assert.equal(
       provider.parseData(
-        { ch: "market.btcusdt.detail.merged", status: "ok", tick: { bid: [120, 1], close: 123 } },
+        {
+          ch: "market.btcusdt.detail.merged",
+          status: "ok",
+          tick: { bid: [120, 1], close: 123 },
+          ts: Date.now(),
+        },
         ticker,
       ),
       123,
@@ -118,7 +123,12 @@ await describe("provider API contracts", async () => {
     assert.throws(
       () =>
         provider.parseData(
-          { ch: "market.ethusdt.detail.merged", status: "ok", tick: { close: 123 } },
+          {
+            ch: "market.ethusdt.detail.merged",
+            status: "ok",
+            tick: { close: 123 },
+            ts: Date.now(),
+          },
           ticker,
         ),
       /unexpected ticker channel/u,
@@ -141,6 +151,27 @@ await describe("provider API contracts", async () => {
       () =>
         provider.parseData({ payload: { book: "eth_usd", last: "123" }, success: true }, ticker),
       /unexpected order book/u,
+    );
+  });
+});
+
+await describe("provider-specific symbol casing", async () => {
+  await it("normalizes BitPay currency codes without rewriting stored symbols", () => {
+    const provider = getProvider("bitpay");
+    const ticker = { base: "btc", quote: "gel" };
+    assert.equal(provider.getUrl(ticker), "https://bitpay.com/api/rates/BTC");
+    assert.equal(provider.parseData([{ code: "GEL", rate: "2.7" }], ticker), 2.7);
+  });
+
+  await it("applies Bitfinex's legacy asset aliases case-insensitively", () => {
+    const provider = getProvider("bitfinex");
+    assert.equal(
+      provider.getUrl({ base: "dash", quote: "usd" }),
+      "https://api.bitfinex.com/v2/ticker/tDSHUSD/",
+    );
+    assert.equal(
+      provider.getUrl({ base: "iota", quote: "usd" }),
+      "https://api.bitfinex.com/v2/ticker/tIOTUSD/",
     );
   });
 });
