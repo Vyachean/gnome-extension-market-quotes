@@ -22,12 +22,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-preparation
+  group: ${{ github.event_name == 'pull_request_target' && github.event.label.name != 'release:recover' && format('ignored-{0}', github.run_id) || 'release-preparation' }}
   cancel-in-progress: false
 
 jobs:
   input:
-    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
+    if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master' && (github.event_name != 'pull_request_target' || github.event.label.name == 'release:recover')
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: refs/heads/master
+          ref: ${{ github.sha }}
           persist-credentials: false
       - id: validate
         env:
@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: refs/heads/master
+          ref: ${{ github.sha }}
           path: tooling
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -200,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: refs/heads/master
+          ref: ${{ github.sha }}
           path: tooling
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

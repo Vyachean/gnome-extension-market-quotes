@@ -19,9 +19,9 @@ class ReleaseAutomationTests(unittest.TestCase):
               "head": {"repo": {"full_name": repo}},
               "labels": [{"name": "release:recover"}]}
         event = {"action": "labeled", "repository": {"full_name": repo}, "label": {"name": "release:recover"},
-                 "sender": {"login": "maintainer-agent[bot]"},
+                 "sender": {"login": "authorized-maintainer"},
                  "pull_request": {"number": 43, "merged": True, "base": {"ref": "master"}}}
-        self.assertEqual(recovery_source(event, pr, {"permission": "write", "user": {"login": "maintainer-agent[bot]"}}, repo), sha)
+        self.assertEqual(recovery_source(event, pr, {"permission": "write", "user": {"login": "authorized-maintainer"}}, repo), sha)
 
     def test_recovery_event_fail_closed_for_unrelated_or_untrusted_inputs(self):
         repo, sha = "Vyachean/gnome-extension-market-quotes", "b" * 40
@@ -48,13 +48,14 @@ class ReleaseAutomationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     recovery_source(candidate_event, candidate_pr, permission, repo)
 
-    def test_recovery_workflow_uses_master_tooling_and_existing_serialized_release_path(self):
+    def test_recovery_workflow_pins_tooling_to_event_sha_and_filters_unrelated_labels(self):
         workflow = Path(".github/workflows/release.yml").read_text()
         self.assertIn("pull_request_target:", workflow)
         self.assertIn("types: [labeled]", workflow)
-        self.assertGreaterEqual(workflow.count("ref: refs/heads/master"), 2)
+        self.assertGreaterEqual(workflow.count("ref: ${{ github.sha }}"), 3)
         self.assertIn("authorize-recovery", workflow)
-        self.assertIn("group: release-preparation", workflow)
+        self.assertIn("github.event.label.name == 'release:recover'", workflow)
+        self.assertIn("format('ignored-{0}', github.run_id)", workflow)
         self.assertIn("needs.validate.outputs.publish == 'true'", workflow)
         self.assertIn("git merge-base --is-ancestor \"$SOURCE_SHA\" origin/master", workflow)
 
