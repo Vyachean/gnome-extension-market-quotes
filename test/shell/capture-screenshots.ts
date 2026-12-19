@@ -9,14 +9,16 @@ import {
   captureRegion,
   checkpoint,
   closePopup,
+  containsLabel,
+  countEntries,
   findWindowActor,
   findPreferencesWindow,
   sleep,
-  stageSize,
   waitUntil,
   windowActors,
   windowTitles,
 } from "./capture-boundary.js";
+import { contextualCrop } from "./contextual-crop.js";
 
 const UUID = "market-quotes@vyachean.github.io";
 function fixture(base: string, quote: string, value: number, date: Date): void {
@@ -78,24 +80,6 @@ function isIndicatorMenu(value: unknown): value is IndicatorMenu {
     value.actor instanceof St.Widget
   );
 }
-function containsLabel(actor: Clutter.Actor, text: string): boolean {
-  if (actor instanceof St.Label && actor.text.includes(text)) {
-    return true;
-  }
-  return actor
-    .get_children()
-    .some((child) => child instanceof St.Widget && containsLabel(child, text));
-}
-
-function countEntries(actor: Clutter.Actor): number {
-  return (
-    (actor instanceof St.Entry ? 1 : 0) +
-    actor
-      .get_children()
-      .reduce((count, child) => count + (child instanceof St.Widget ? countEntries(child) : 0), 0)
-  );
-}
-
 function settingsForDemo(): void {
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   settings.set_boolean("first-run", false);
@@ -142,14 +126,14 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
   const [x, y] = menu.actor.get_transformed_position();
   const [width, height] = menu.actor.get_transformed_size();
-  const { height: stageHeight, width: stageWidth } = stageSize();
   const bounds = { height, width, x, y };
+  const { crop, visibleTarget } = contextualCrop(bounds, 80, 50);
   console.info(
     `popup settled geometry ${JSON.stringify({
+      crop,
       mapped: menu.actor.mapped,
       opacity: menu.actor.opacity,
       popup: bounds,
-      stage: { height: stageHeight, width: stageWidth },
       visible: menu.actor.visible,
     })}`,
   );
@@ -158,13 +142,16 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
     "Quote popup is not visibly mapped",
   );
   assert(width > 0 && height > 0, "Quote popup has empty transformed bounds");
-  assert(
-    Math.min(stageWidth, x + width) > Math.max(0, x) &&
-      Math.min(stageHeight, y + height) > Math.max(0, y),
-    "Quote popup does not intersect the stage",
-  );
   capturePanelClock();
-  await captureRegion("popup.png", x - 80, y - 50, width + 160, height + 100, bounds);
+  await captureRegion(
+    "popup.png",
+    crop.left,
+    crop.top,
+    crop.right - crop.left,
+    crop.bottom - crop.top,
+    visibleTarget,
+    [visibleTarget],
+  );
   checkpoint("Quote popup close requested without animation");
   await closePopup(menu);
   checkpoint("Quote popup hidden and layout settled");

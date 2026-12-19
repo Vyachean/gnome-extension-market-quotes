@@ -3,6 +3,7 @@ import type Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
 import type Meta from "gi://Meta";
 import Shell from "gi://Shell";
+import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 
@@ -136,6 +137,24 @@ export function actorBounds(actor: Clutter.Actor): {
   const [x, y] = actor.get_transformed_position();
   const [width, height] = actor.get_transformed_size();
   return { height, width, x, y };
+}
+
+export function containsLabel(actor: Clutter.Actor, text: string): boolean {
+  if (actor instanceof St.Label && actor.text.includes(text)) {
+    return true;
+  }
+  return actor
+    .get_children()
+    .some((child) => child instanceof St.Widget && containsLabel(child, text));
+}
+
+export function countEntries(actor: Clutter.Actor): number {
+  return (
+    (actor instanceof St.Entry ? 1 : 0) +
+    actor
+      .get_children()
+      .reduce((count, child) => count + (child instanceof St.Widget ? countEntries(child) : 0), 0)
+  );
 }
 
 export function unionBounds(bounds: { height: number; width: number; x: number; y: number }[]): {
