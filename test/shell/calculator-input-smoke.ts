@@ -1,5 +1,6 @@
 import Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
+import type Shell from "gi://Shell";
 import St from "gi://St";
 import { assert } from "./assert.js";
 
@@ -12,8 +13,16 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
+function isShellGlobal(value: unknown): value is Shell.Global {
+  return typeof value === "object" && value !== null && "stage" in value;
+}
+
 function keyDevice(): Clutter.VirtualInputDevice {
-  return global.stage.context
+  const shellGlobal = Reflect.get(globalThis, "global") as unknown;
+  if (!isShellGlobal(shellGlobal)) {
+    throw new Error("GNOME Shell global is unavailable");
+  }
+  return shellGlobal.stage.context
     .get_backend()
     .get_default_seat()
     .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
