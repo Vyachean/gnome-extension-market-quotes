@@ -107,7 +107,12 @@ async function capturePanel(button: Clutter.Actor): Promise<void> {
   const [width] = button.get_transformed_size();
   assert(button.visible && width > 0, "Fiat panel indicator is not mapped");
   capturePanelClock();
-  await captureRegion("panel.png", x - 190, y - 58, width + 380, 140);
+  await captureRegion("panel.png", x - 190, y - 58, width + 380, 140, {
+    height: button.get_transformed_size()[1],
+    width,
+    x,
+    y,
+  });
 }
 
 function clearNotifications(): void {
@@ -289,6 +294,7 @@ export async function run(): Promise<void> {
     rect.y - 24,
     rect.width + 48,
     rect.height + 48,
+    { height: rect.height, width: rect.width, x: rect.x, y: rect.y },
   );
   checkpoint("Preferences PNG capture completed");
   checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");

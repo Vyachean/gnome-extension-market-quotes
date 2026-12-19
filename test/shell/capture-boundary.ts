@@ -166,7 +166,13 @@ export async function captureRegion(
     );
     GLib.file_set_contents(
       GLib.build_filenamev([requireOutput(), name.replace(/\.png$/u, ".json")]),
-      JSON.stringify({ height: bottom - top, width: right - left }),
+      JSON.stringify({
+        crop: { bottom, left, right, top },
+        height: bottom - top,
+        requested,
+        target: anchor ?? null,
+        width: right - left,
+      }),
     );
     console.info(`Captured ${name} ${right - left}x${bottom - top}`);
   } catch (error) {

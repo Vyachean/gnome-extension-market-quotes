@@ -71,11 +71,37 @@ jobs:
           fi
           python3 - <<'PY'
           from pathlib import Path
+          import json
           from PIL import Image, ImageChops
+
+          minimum_context = {
+              'panel.png': (100, 20),
+              'popup.png': (40, 30),
+              'preferences.png': (0, 0),
+          }
+
+          def validate_capture(directory, name, image):
+              metadata = json.loads((directory / name.replace('.png', '.json')).read_text())
+              target = metadata['target']
+              crop = metadata['crop']
+              assert target is not None, f'{name} has no target bounds'
+              assert crop['left'] <= target['x'] and crop['top'] <= target['y'], (name, crop, target)
+              assert crop['right'] >= target['x'] + target['width'], (name, crop, target)
+              assert crop['bottom'] >= target['y'] + target['height'], (name, crop, target)
+              context_width, context_height = minimum_context[name]
+              assert image.width >= target['width'] + context_width, (name, image.size, target)
+              assert image.height >= target['height'] + context_height, (name, image.size, target)
+              assert image.getbbox() is not None, f'{name} is blank'
+              return metadata
+
           for name in ('panel.png', 'popup.png', 'preferences.png'):
-              first = Image.open(Path('artifacts/screenshots/run-1') / name).convert('RGB')
-              second = Image.open(Path('artifacts/screenshots/run-2') / name).convert('RGB')
-              assert first.width >= 300 and first.height >= 100, (name, first.size)
+              first_dir = Path('artifacts/screenshots/run-1')
+              second_dir = Path('artifacts/screenshots/run-2')
+              first = Image.open(first_dir / name).convert('RGB')
+              second = Image.open(second_dir / name).convert('RGB')
+              first_metadata = validate_capture(first_dir, name, first)
+              second_metadata = validate_capture(second_dir, name, second)
+              assert first_metadata == second_metadata, f'{name} capture bounds differ'
               assert first.size == second.size, (name, first.size, second.size)
               difference = ImageChops.difference(first, second)
               assert difference.getbbox() is None, f'{name} differs between independent captures'
