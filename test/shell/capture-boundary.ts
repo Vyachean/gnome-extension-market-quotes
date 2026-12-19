@@ -127,6 +127,47 @@ export function stageSize(): { height: number; width: number } {
   return { height: stage.get_height(), width: stage.get_width() };
 }
 
+export function actorBounds(actor: Clutter.Actor): {
+  height: number;
+  width: number;
+  x: number;
+  y: number;
+} {
+  const [x, y] = actor.get_transformed_position();
+  const [width, height] = actor.get_transformed_size();
+  return { height, width, x, y };
+}
+
+export function unionBounds(bounds: { height: number; width: number; x: number; y: number }[]): {
+  height: number;
+  width: number;
+  x: number;
+  y: number;
+} {
+  assert(bounds.length > 0, "At least one actor is required for screenshot bounds");
+  const left = Math.min(...bounds.map((item) => item.x));
+  const top = Math.min(...bounds.map((item) => item.y));
+  const right = Math.max(...bounds.map((item) => item.x + item.width));
+  const bottom = Math.max(...bounds.map((item) => item.y + item.height));
+  return { height: bottom - top, width: right - left, x: left, y: top };
+}
+
+function assertTargetsContained(
+  name: string,
+  targets: { height: number; width: number; x: number; y: number }[],
+  crop: { bottom: number; left: number; right: number; top: number },
+): void {
+  for (const target of targets) {
+    assert(
+      crop.left <= target.x &&
+        crop.top <= target.y &&
+        crop.right >= target.x + target.width &&
+        crop.bottom >= target.y + target.height,
+      `${name} crop does not fully contain a visible target`,
+    );
+  }
+}
+
 export async function captureRegion(
   name: string,
   x: number,
@@ -134,6 +175,7 @@ export async function captureRegion(
   width: number,
   height: number,
   anchor?: { height: number; width: number; x: number; y: number },
+  containedTargets: { height: number; width: number; x: number; y: number }[] = [],
 ): Promise<void> {
   const compositor = shellGlobal();
   const screenWidth = compositor.stage.get_width();
@@ -169,6 +211,7 @@ export async function captureRegion(
       `${name} crop does not intersect its visible target`,
     );
   }
+  assertTargetsContained(name, containedTargets, { bottom, left, right, top });
 
   const file = Gio.File.new_for_path(GLib.build_filenamev([requireOutput(), name]));
   const stream = file.replace(null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
@@ -194,4 +237,36 @@ export async function captureRegion(
     stream.close(null);
     throw error;
   }
+}
+
+export async function captureActorGroup(
+  name: string,
+  actors: Clutter.Actor[],
+  horizontalPadding: number,
+  verticalPadding: number,
+): Promise<void> {
+  const targets = actors.map((actor) => actorBounds(actor));
+  assert(
+    actors.every((actor, index) => {
+      const target = targets[index];
+      return (
+        actor.visible &&
+        actor.mapped &&
+        target !== undefined &&
+        target.width > 0 &&
+        target.height > 0
+      );
+    }),
+    `${name} actors must be mapped with nonempty bounds`,
+  );
+  const bounds = unionBounds(targets);
+  await captureRegion(
+    name,
+    bounds.x - horizontalPadding,
+    bounds.y - verticalPadding,
+    bounds.width + horizontalPadding * 2,
+    bounds.height + verticalPadding * 2,
+    bounds,
+    targets,
+  );
 }

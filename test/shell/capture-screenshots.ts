@@ -5,6 +5,7 @@ import type Meta from "gi://Meta";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import {
+  captureActorGroup,
   captureRegion,
   checkpoint,
   closePopup,
@@ -103,17 +104,9 @@ function capturePanelClock(): void {
   assert(clockDisplay.text === "12:00", "Panel clock did not accept fixed capture time");
 }
 
-async function capturePanel(button: Clutter.Actor): Promise<void> {
-  const [x, y] = button.get_transformed_position();
-  const [width] = button.get_transformed_size();
-  assert(button.visible && width > 0, "Fiat panel indicator is not mapped");
+async function capturePanel(button: Clutter.Actor, crypto: Clutter.Actor): Promise<void> {
   capturePanelClock();
-  await captureRegion("panel.png", x - 190, y - 58, width + 380, 140, {
-    height: button.get_transformed_size()[1],
-    width,
-    x,
-    y,
-  });
+  await captureActorGroup("panel.png", [button, crypto], 64, 44);
 }
 
 function clearNotifications(): void {
@@ -245,9 +238,12 @@ export async function run(): Promise<void> {
   fixture(0, 2.71, new Date("2026-12-18T12:00:00Z"));
   fixture(1, 67_432.18, new Date("2026-12-18T12:00:00Z"));
   await sleep(500);
-  assert(containsLabel(button, "USD/GEL"), "Fiat fixture value is not visible in the panel");
-  assert(containsLabel(crypto, "BTC/USD"), "Crypto fixture value is not visible in the panel");
-  await capturePanel(button);
+  assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
+  assert(
+    containsLabel(crypto, "BTC/USD 67,432.18"),
+    "Crypto fixture value is not visible in the panel",
+  );
+  await capturePanel(button, crypto);
 
   const target: unknown = button;
   assert(
