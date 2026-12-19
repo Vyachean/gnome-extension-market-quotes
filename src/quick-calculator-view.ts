@@ -49,6 +49,8 @@ export function selectAllOnControlA(
 
 function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
   const text = entry.clutter_text;
+  let acceptedValue = text.text;
+  let acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
   let replacement:
     | { readonly value: string; readonly start: number; readonly end: number }
     | undefined;
@@ -57,6 +59,8 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     const bound = text.get_selection_bound();
     if (cursor !== bound && start === Math.min(cursor, bound) && end === Math.max(cursor, bound)) {
       replacement = { end, start, value: text.text };
+      acceptedValue = text.text;
+      acceptedSelection = { end: bound, start: cursor };
     }
   });
   text.connect("insert-text", (actor, inserted: string, position: number) => {
@@ -78,6 +82,21 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
         text.set_selection(pendingReplacement.start, pendingReplacement.end);
       }
     }
+  });
+  // Keep the last accepted state to reject invalid paste across clipboard paths.
+  text.connect("text-changed", () => {
+    if (!isAmountEditingValue(text.text, decimalSeparator)) {
+      text.text = acceptedValue;
+      text.set_selection(acceptedSelection.start, acceptedSelection.end);
+      replacement = undefined;
+      return;
+    }
+    // Retain a deleted selection's snapshot until its insertion is resolved.
+    if (replacement !== undefined) {
+      return;
+    }
+    acceptedValue = text.text;
+    acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
   });
   text.connect("key-press-event", (_actor, event) => {
     replacement = undefined;

@@ -79,6 +79,18 @@ async function checkEntryInput(
     "Rejected paste did not preserve the selection",
   );
 
+  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, `0${decimalSeparator}75`);
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
+  assert(entry.text === `0${decimalSeparator}75`, "Valid numeric paste was rejected");
+
+  entry.text = "12";
+  entry.grab_key_focus();
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
+  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "1oops");
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
+  assert(entry.text === "12", "Malformed paste replaced selected amount");
+  assert(entry.clutter_text.get_selection() === "12", "Rejected paste lost selection");
+
   entry.clutter_text.set_cursor_position(entry.text.length);
   await sendKeys(device, Clutter.KEY_e, Clutter.KEY_plus, Clutter.KEY_2);
   assert(entry.text === `${beforePaste}e+2`, "Valid scientific notation was rejected");
