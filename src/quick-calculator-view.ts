@@ -58,9 +58,9 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     const cursor = text.get_cursor_position();
     const bound = text.get_selection_bound();
     if (cursor !== bound && start === Math.min(cursor, bound) && end === Math.max(cursor, bound)) {
-      replacement = { end, start, value: text.text };
-      acceptedValue = text.text;
-      acceptedSelection = { end: bound, start: cursor };
+      replacement ??= { end, start, value: text.text };
+      acceptedValue = replacement.value;
+      acceptedSelection = { end: replacement.end, start: replacement.start };
     }
   });
   text.connect("insert-text", (actor, inserted: string, position: number) => {
@@ -102,6 +102,22 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     replacement = undefined;
     if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
       return Clutter.EVENT_STOP;
+    }
+    // Clutter may delete a selection before emitting delete-text. Snapshot the
+    // range during key dispatch, before the editor's default handler mutates it.
+    // Clipboard delivery is asynchronous, so retain the snapshot across Ctrl+V.
+    const cursor = text.get_cursor_position();
+    const bound = text.get_selection_bound();
+    const keyval = event.get_key_symbol();
+    const isPaste =
+      event.has_control_modifier() && (keyval === Clutter.KEY_v || keyval === Clutter.KEY_V);
+    const isTypedCharacter = !event.has_control_modifier() && Clutter.keysym_to_unicode(keyval) > 0;
+    if (cursor !== bound && (isPaste || isTypedCharacter)) {
+      replacement = {
+        end: Math.max(cursor, bound),
+        start: Math.min(cursor, bound),
+        value: text.text,
+      };
     }
     return Clutter.EVENT_PROPAGATE;
   });
