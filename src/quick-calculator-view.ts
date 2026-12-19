@@ -49,18 +49,38 @@ export function selectAllOnControlA(
 
 function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
   const text = entry.clutter_text;
+  let replacement:
+    | { readonly value: string; readonly start: number; readonly end: number }
+    | undefined;
+  text.connect("delete-text", (_actor, start: number, end: number) => {
+    const cursor = text.get_cursor_position();
+    const bound = text.get_selection_bound();
+    if (cursor !== bound && start === Math.min(cursor, bound) && end === Math.max(cursor, bound)) {
+      replacement = { end, start, value: text.text };
+    }
+  });
   text.connect("insert-text", (actor, inserted: string, position: number) => {
     const cursor = text.get_cursor_position();
     const bound = text.get_selection_bound();
+    const pendingReplacement = replacement;
+    replacement = undefined;
     const hasSelection = cursor !== bound;
-    const start = hasSelection ? Math.min(cursor, bound) : position;
-    const end = hasSelection ? Math.max(cursor, bound) : position;
-    const candidate = `${text.text.slice(0, start)}${inserted}${text.text.slice(end)}`;
+    const value = pendingReplacement?.value ?? text.text;
+    const start = pendingReplacement?.start ?? (hasSelection ? Math.min(cursor, bound) : position);
+    const end = pendingReplacement?.end ?? (hasSelection ? Math.max(cursor, bound) : position);
+    const insertionPoint = start < 0 ? value.length : start;
+    const deletionEnd = end < 0 ? value.length : end;
+    const candidate = `${value.slice(0, insertionPoint)}${inserted}${value.slice(deletionEnd)}`;
     if (!isAmountEditingValue(candidate, decimalSeparator)) {
       GObject.signal_stop_emission_by_name(actor, "insert-text");
+      if (pendingReplacement !== undefined) {
+        text.text = pendingReplacement.value;
+        text.set_selection(pendingReplacement.start, pendingReplacement.end);
+      }
     }
   });
   text.connect("key-press-event", (_actor, event) => {
+    replacement = undefined;
     if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
       return Clutter.EVENT_STOP;
     }

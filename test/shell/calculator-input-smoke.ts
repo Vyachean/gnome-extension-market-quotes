@@ -52,6 +52,7 @@ async function sendShortcut(
 async function checkEntryInput(
   device: Clutter.VirtualInputDevice,
   entry: St.Entry,
+  conversionEntry: St.Entry,
   decimalSeparator: string,
 ): Promise<void> {
   const decimalKey = decimalSeparator === "," ? Clutter.KEY_comma : Clutter.KEY_period;
@@ -68,9 +69,11 @@ async function checkEntryInput(
   entry.grab_key_focus();
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
   const beforePaste = entry.text;
+  const conversionBeforePaste = conversionEntry.text;
   St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "oops");
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
   assert(entry.text === beforePaste, "Malformed pasted input changed the amount");
+  assert(conversionEntry.text === conversionBeforePaste, "Malformed paste changed the conversion");
   assert(
     entry.clutter_text.get_selection() === beforePaste,
     "Rejected paste did not preserve the selection",
@@ -90,7 +93,7 @@ export async function checkCalculatorInput(
   decimalSeparator: string,
 ): Promise<void> {
   const device = keyDevice();
-  await checkEntryInput(device, entries[0], decimalSeparator);
-  await checkEntryInput(device, entries[1], decimalSeparator);
+  await checkEntryInput(device, entries[0], entries[1], decimalSeparator);
+  await checkEntryInput(device, entries[1], entries[0], decimalSeparator);
   device.run_dispose();
 }
