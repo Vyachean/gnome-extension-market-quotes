@@ -32,10 +32,7 @@ export function isAmountEditingValue(value: string, decimalSeparator: string): b
   if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
     return false;
   }
-  return (
-    /e[+-]?$/iu.test(normalized) ||
-    parseAmount(value, decimalSeparator) !== undefined
-  );
+  return /e[+-]?$/iu.test(normalized) || parseAmount(value, decimalSeparator) !== undefined;
 }
 
 export function selectAllOnControlA(
