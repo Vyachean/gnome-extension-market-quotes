@@ -273,10 +273,13 @@ export async function run(): Promise<void> {
   );
   const { openPreferences } = extension;
   assert(typeof openPreferences === "function", "Preferences opener unavailable");
-  openPreferences.call(extension);
+  console.info("Preferences launch requested");
+  await Promise.resolve(openPreferences.call(extension));
+  console.info("Preferences launch completed");
   const window = await preferencesWindow();
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
+  console.info(`Preferences capture starting frame=${JSON.stringify(rect)}`);
   await captureRegion(
     "preferences.png",
     rect.x - 24,
@@ -284,6 +287,7 @@ export async function run(): Promise<void> {
     rect.width + 48,
     rect.height + 48,
   );
+  console.info("Preferences PNG capture completed");
   console.info("MARKET_QUOTES_SCREENSHOTS_OK");
 }
 
