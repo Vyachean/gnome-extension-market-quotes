@@ -16,13 +16,16 @@ import type { IndicatorOptions } from "./settings.js";
 const DECIMAL_SAMPLE = 1.1;
 const SELECTION_END = -1;
 
-function isAmountEditingValue(value: string, decimalSeparator: string): boolean {
+export function isAmountEditingValue(value: string, decimalSeparator: string): boolean {
   if (value.length > MAX_AMOUNT_LENGTH || decimalSeparator.length !== 1) {
     return false;
   }
   const normalized = decimalSeparator === "." ? value : value.replace(decimalSeparator, ".");
   // Accept unfinished decimal and exponent suffixes; completed values pass parseAmount.
-  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]*)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
+  if (normalized === "") {
+    return true;
+  }
+  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
     return false;
   }
   return (

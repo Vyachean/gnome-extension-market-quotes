@@ -7,7 +7,7 @@ import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 import { checkCalculatorLayout } from "./calculator-layout-smoke.js";
-import { selectAllOnControlA } from "../../src/quick-calculator-view.js";
+import { isAmountEditingValue, selectAllOnControlA } from "../../src/quick-calculator-view.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -93,6 +93,18 @@ function hasLabel(index: number, prefix: string): boolean {
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
+function checkEditingGrammar(decimalSeparator: string): void {
+  for (const value of ["", ".", "1.", "1e"]) {
+    assert(isAmountEditingValue(value, decimalSeparator), `Editing state ${value} was rejected`);
+  }
+  for (const value of [".e", ".e+"]) {
+    assert(
+      !isAmountEditingValue(value, decimalSeparator),
+      `Invalid editing state ${value} was accepted`,
+    );
+  }
+}
+
 function checkRefreshMenu(): void {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
@@ -119,6 +131,7 @@ function checkRefreshMenu(): void {
   const decimalSeparator =
     new Intl.NumberFormat().formatToParts(1.1).find((part) => part.type === "decimal")?.value ??
     ".";
+  checkEditingGrammar(decimalSeparator);
   for (const entry of [base, quote]) {
     const text = entry.clutter_text;
     text.text = "12";
