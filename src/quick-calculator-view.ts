@@ -25,11 +25,14 @@ export function isAmountEditingValue(value: string, decimalSeparator: string): b
   if (normalized === "") {
     return true;
   }
+  // A bare decimal separator is editable, though it is not a convertible amount.
+  if (normalized === ".") {
+    return true;
+  }
   if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
     return false;
   }
   return (
-    normalized === "." ||
     /e[+-]?$/iu.test(normalized) ||
     parseAmount(value, decimalSeparator) !== undefined
   );
