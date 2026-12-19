@@ -97,6 +97,21 @@ export function windowTitles(actors: Meta.WindowActor[]): string[] {
   return titles;
 }
 
+export function findWindowActor(
+  actors: Meta.WindowActor[],
+  window: Meta.Window | undefined,
+): Meta.WindowActor | undefined {
+  if (window === undefined) {
+    return undefined;
+  }
+  for (const actor of actors) {
+    if (actor.meta_window === window) {
+      return actor;
+    }
+  }
+  return undefined;
+}
+
 export function findPreferencesWindow(actors: Meta.WindowActor[]): Meta.Window | undefined {
   for (const actor of actors) {
     const window = actor.meta_window;

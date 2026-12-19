@@ -8,6 +8,7 @@ import {
   captureRegion,
   checkpoint,
   closePopup,
+  findWindowActor,
   findPreferencesWindow,
   sleep,
   stageSize,
@@ -161,21 +162,6 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   checkpoint("Quote popup close requested without animation");
   await closePopup(menu);
   checkpoint("Quote popup hidden and layout settled");
-}
-
-function findWindowActor(
-  actors: Meta.WindowActor[],
-  window: Meta.Window | undefined,
-): Meta.WindowActor | undefined {
-  if (window === undefined) {
-    return undefined;
-  }
-  for (const actor of actors) {
-    if (actor.meta_window === window) {
-      return actor;
-    }
-  }
-  return undefined;
 }
 
 async function findPreferencesAttempt(attempt: number): Promise<Meta.Window | undefined> {
