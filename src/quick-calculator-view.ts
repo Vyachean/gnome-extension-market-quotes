@@ -47,13 +47,55 @@ export function selectAllOnControlA(
   return true;
 }
 
+function fullTextReplacement(text: Clutter.Text): {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+} {
+  return { end: text.text.length, start: 0, value: text.text };
+}
+
+interface TextReplacement {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+function captureReplacement(
+  text: Clutter.Text,
+  event: Clutter.Event,
+  current?: TextReplacement,
+): {
+  readonly replacement: TextReplacement | undefined;
+  readonly result: boolean;
+} {
+  if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
+    return { replacement: fullTextReplacement(text), result: Clutter.EVENT_STOP };
+  }
+  const cursor = text.get_cursor_position();
+  const bound = text.get_selection_bound();
+  const keyval = event.get_key_symbol();
+  const isPaste =
+    event.has_control_modifier() && (keyval === Clutter.KEY_v || keyval === Clutter.KEY_V);
+  const isTypedCharacter = !event.has_control_modifier() && Clutter.keysym_to_unicode(keyval) > 0;
+  if (cursor !== bound && (isPaste || isTypedCharacter)) {
+    return {
+      replacement: {
+        end: Math.max(cursor, bound),
+        start: Math.min(cursor, bound),
+        value: text.text,
+      },
+      result: Clutter.EVENT_PROPAGATE,
+    };
+  }
+  return { replacement: isPaste ? current : undefined, result: Clutter.EVENT_PROPAGATE };
+}
+
 function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
   const text = entry.clutter_text;
   let acceptedValue = text.text;
   let acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
-  let replacement:
-    | { readonly value: string; readonly start: number; readonly end: number }
-    | undefined;
+  let replacement: TextReplacement | undefined;
   text.connect("delete-text", (_actor, start: number, end: number) => {
     const cursor = text.get_cursor_position();
     const bound = text.get_selection_bound();
@@ -83,7 +125,6 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
       }
     }
   });
-  // Keep the last accepted state to reject invalid paste across clipboard paths.
   text.connect("text-changed", () => {
     if (!isAmountEditingValue(text.text, decimalSeparator)) {
       text.text = acceptedValue;
@@ -91,7 +132,6 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
       replacement = undefined;
       return;
     }
-    // Retain a deleted selection's snapshot until its insertion is resolved.
     if (replacement !== undefined) {
       return;
     }
@@ -99,27 +139,9 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
   });
   text.connect("key-press-event", (_actor, event) => {
-    replacement = undefined;
-    if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
-      return Clutter.EVENT_STOP;
-    }
-    // Clutter may delete a selection before emitting delete-text. Snapshot the
-    // range during key dispatch, before the editor's default handler mutates it.
-    // Clipboard delivery is asynchronous, so retain the snapshot across Ctrl+V.
-    const cursor = text.get_cursor_position();
-    const bound = text.get_selection_bound();
-    const keyval = event.get_key_symbol();
-    const isPaste =
-      event.has_control_modifier() && (keyval === Clutter.KEY_v || keyval === Clutter.KEY_V);
-    const isTypedCharacter = !event.has_control_modifier() && Clutter.keysym_to_unicode(keyval) > 0;
-    if (cursor !== bound && (isPaste || isTypedCharacter)) {
-      replacement = {
-        end: Math.max(cursor, bound),
-        start: Math.min(cursor, bound),
-        value: text.text,
-      };
-    }
-    return Clutter.EVENT_PROPAGATE;
+    const { replacement: nextReplacement, result } = captureReplacement(text, event, replacement);
+    replacement = nextReplacement;
+    return result;
   });
 }
 
