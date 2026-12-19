@@ -13,7 +13,8 @@ function wait(milliseconds: number): Promise<void> {
 }
 
 function keyDevice(): Clutter.VirtualInputDevice {
-  return Clutter.get_default_backend()
+  return global.stage.context
+    .get_backend()
     .get_default_seat()
     .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 }
