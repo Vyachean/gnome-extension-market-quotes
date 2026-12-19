@@ -1,87 +1,20 @@
 import Gio from "gi://Gio";
 import type Clutter from "gi://Clutter";
-import GLib from "gi://GLib";
-import Shell from "gi://Shell";
 import St from "gi://St";
 import type Meta from "gi://Meta";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
+import {
+  captureRegion,
+  findPreferencesWindow,
+  sleep,
+  stageSize,
+  waitUntil,
+  windowActors,
+  windowTitles,
+} from "./capture-boundary.js";
 
 const UUID = "market-quotes@vyachean.github.io";
-function requireValue<T>(value: T | null | undefined, message: string): T {
-  assert(value !== null && value !== undefined, message);
-  return value;
-}
-
-const output = requireValue(
-  GLib.getenv("SCREENSHOT_CAPTURE_DIR"),
-  "SCREENSHOT_CAPTURE_DIR is required",
-);
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-      resolve();
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-}
-
-async function capture(
-  name: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  anchor?: { x: number; y: number; width: number; height: number },
-): Promise<void> {
-  // oxlint-disable-next-line unicorn/prefer-global-this -- GJS compositor global has the stage API.
-  const screenWidth = global.stage.get_width();
-  // oxlint-disable-next-line unicorn/prefer-global-this -- GJS compositor global has the stage API.
-  const screenHeight = global.stage.get_height();
-  const monitors = Main.layoutManager.monitors;
-  const monitor = monitors.find(
-    (item) => x + width / 2 >= item.x && x + width / 2 < item.x + item.width &&
-      y + height / 2 >= item.y && y + height / 2 < item.y + item.height,
-  ) ?? monitors[0];
-  assert(monitor !== undefined, `No monitor available for ${name}`);
-  const requested = { x, y, width, height };
-  const paddedLeft = Math.max(monitor.x, Math.floor(x));
-  const paddedTop = Math.max(monitor.y, Math.floor(y));
-  const paddedRight = Math.min(monitor.x + monitor.width, Math.ceil(x + width));
-  const paddedBottom = Math.min(monitor.y + monitor.height, Math.ceil(y + height));
-  const left = Math.max(0, paddedLeft);
-  const top = Math.max(0, paddedTop);
-  const right = Math.min(screenWidth, paddedRight);
-  const bottom = Math.min(screenHeight, paddedBottom);
-  console.info(`${name} crop geometry ${JSON.stringify({ requested, monitor, stage: { width: screenWidth, height: screenHeight }, clamped: { left, top, right, bottom } })}`);
-  assert(right > left && bottom > top, `Invalid crop for ${name}`);
-  if (anchor !== undefined) {
-    assert(
-      Math.min(right, anchor.x + anchor.width) > Math.max(left, anchor.x) &&
-        Math.min(bottom, anchor.y + anchor.height) > Math.max(top, anchor.y),
-      `${name} crop does not intersect its visible target`,
-    );
-  }
-  const file = Gio.File.new_for_path(GLib.build_filenamev([output, name]));
-  const stream = file.replace(null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
-  try {
-    await Shell.Screenshot.new().screenshot_area(left, top, right - left, bottom - top, stream);
-    assert(stream.close(null), `Could not close ${name}`);
-    assert(
-      file.query_info("standard::size", Gio.FileQueryInfoFlags.NONE, null).get_size() > 1000,
-      `${name} is empty`,
-    );
-    GLib.file_set_contents(
-      GLib.build_filenamev([output, name.replace(/\.png$/u, ".json")]),
-      JSON.stringify({ height: bottom - top, width: right - left }),
-    );
-    console.info(`Captured ${name} ${right - left}x${bottom - top}`);
-  } catch (error) {
-    stream.close(null);
-    throw error;
-  }
-}
-
 function fixture(index: number, value: number, date: Date): void {
   const found: unknown = Main.extensionManager.lookup(UUID);
   assert(typeof found === "object" && found !== null, "Extension unavailable");
@@ -157,8 +90,27 @@ function settingsForDemo(): void {
   ]);
 }
 
-function dismissOverlays(): void {
-  Main.overview.hide();
+function capturePanelClock(): void {
+  const clockValue: unknown = Main.panel.statusArea.dateMenu;
+  assert(
+    typeof clockValue === "object" && clockValue !== null && "_clockDisplay" in clockValue,
+    "Panel clock unavailable",
+  );
+  const clockDisplay = Reflect.get(clockValue, "_clockDisplay");
+  assert(clockDisplay instanceof St.Label, "Panel clock label unavailable");
+  clockDisplay.set_text("12:00");
+  assert(clockDisplay.text === "12:00", "Panel clock did not accept fixed capture time");
+}
+
+async function capturePanel(button: Clutter.Actor): Promise<void> {
+  const [x, y] = button.get_transformed_position();
+  const [width] = button.get_transformed_size();
+  assert(button.visible && width > 0, "Fiat panel indicator is not mapped");
+  capturePanelClock();
+  await captureRegion("panel.png", x - 190, y - 58, width + 380, 140);
+}
+
+function clearNotifications(): void {
   for (const source of Main.messageTray.getSources()) {
     for (const notification of source.notifications) {
       notification.destroy();
@@ -166,15 +118,121 @@ function dismissOverlays(): void {
   }
 }
 
-async function waitUntil(predicate: () => boolean, description: string): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if (predicate()) {
-      return;
-    }
-    // oxlint-disable-next-line eslint/no-await-in-loop -- wait for a Shell state transition
-    await sleep(100);
+function dismissOverlays(): void {
+  Main.overview.hide();
+  clearNotifications();
+}
+
+async function capturePopup(menu: IndicatorMenu): Promise<void> {
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
+  await sleep(500);
+  assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
+  const [x, y] = menu.actor.get_transformed_position();
+  const [width, height] = menu.actor.get_transformed_size();
+  const { height: stageHeight, width: stageWidth } = stageSize();
+  const bounds = { height, width, x, y };
+  console.info(
+    `popup settled geometry ${JSON.stringify({
+      mapped: menu.actor.mapped,
+      opacity: menu.actor.opacity,
+      popup: bounds,
+      stage: { height: stageHeight, width: stageWidth },
+      visible: menu.actor.visible,
+    })}`,
+  );
+  assert(
+    menu.actor.visible && menu.actor.mapped && menu.actor.opacity > 0,
+    "Quote popup is not visibly mapped",
+  );
+  assert(width > 0 && height > 0, "Quote popup has empty transformed bounds");
+  assert(
+    Math.min(stageWidth, x + width) > Math.max(0, x) &&
+      Math.min(stageHeight, y + height) > Math.max(0, y),
+    "Quote popup does not intersect the stage",
+  );
+  capturePanelClock();
+  await captureRegion("popup.png", x - 80, y - 50, width + 160, height + 100, bounds);
+  menu.close();
+}
+
+function findWindowActor(
+  actors: Meta.WindowActor[],
+  window: Meta.Window | undefined,
+): Meta.WindowActor | undefined {
+  if (window === undefined) {
+    return undefined;
   }
-  throw new Error(`Timed out waiting for ${description}`);
+  for (const actor of actors) {
+    if (actor.meta_window === window) {
+      return actor;
+    }
+  }
+  return undefined;
+}
+
+async function findPreferencesAttempt(attempt: number): Promise<Meta.Window | undefined> {
+  const actors = windowActors();
+  const window = findPreferencesWindow(actors);
+  console.info(`Preferences startup ${attempt}/150 titles=${JSON.stringify(windowTitles(actors))}`);
+  const actor = findWindowActor(actors, window);
+  if (window !== undefined && actor !== undefined && actor.mapped && actor.visible) {
+    return window;
+  }
+  if (attempt === 150) {
+    return undefined;
+  }
+  await sleep(100);
+  return findPreferencesAttempt(attempt + 1);
+}
+
+async function settlePreferencesAttempt(
+  window: Meta.Window,
+  attempt: number,
+  previous: string,
+  stableFrames: number,
+): Promise<Meta.Window> {
+  clearNotifications();
+  Main.overview.hide();
+  const actor = findWindowActor(windowActors(), window);
+  const rect = window.get_frame_rect();
+  const frame = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+  const settled =
+    Boolean(actor?.mapped) &&
+    Boolean(actor?.visible) &&
+    rect.width > 0 &&
+    rect.height > 0 &&
+    !Main.overview.visible &&
+    !Main.messageTray.visible;
+  const stable = settled && frame === previous ? stableFrames + 1 : 0;
+  console.info(
+    `Preferences settle ${attempt}/150 mapped=${actor?.mapped ?? false} visible=${actor?.visible ?? false} frame=${frame} stable=${stable}`,
+  );
+  if (stable >= 3) {
+    return window;
+  }
+  if (attempt === 150) {
+    throw new Error(
+      "Preferences window did not remain mapped with a stable frame for three frames",
+    );
+  }
+  await sleep(100);
+  return settlePreferencesAttempt(window, attempt + 1, frame, stable);
+}
+
+async function findPreferences(): Promise<Meta.Window> {
+  const window = await findPreferencesAttempt(1);
+  assert(window !== undefined, "Preferences window did not map");
+  return window;
+}
+
+function settlePreferences(window: Meta.Window): Promise<Meta.Window> {
+  return settlePreferencesAttempt(window, 1, "", 0);
+}
+
+async function preferencesWindow(): Promise<Meta.Window> {
+  const window = await findPreferences();
+  return settlePreferences(window);
 }
 
 export async function run(): Promise<void> {
@@ -195,10 +253,7 @@ export async function run(): Promise<void> {
   await sleep(500);
   assert(containsLabel(button, "USD/GEL"), "Fiat fixture value is not visible in the panel");
   assert(containsLabel(crypto, "BTC/USD"), "Crypto fixture value is not visible in the panel");
-  const [px, py] = button.get_transformed_position();
-  const [pw] = button.get_transformed_size();
-  assert(button.visible && pw > 0, "Fiat panel indicator is not mapped");
-  await capture("panel.png", px - 190, py - 58, pw + 380, 140);
+  await capturePanel(button);
 
   const target: unknown = button;
   assert(
@@ -207,31 +262,7 @@ export async function run(): Promise<void> {
   );
   const menuValue: unknown = target.menu;
   assert(isIndicatorMenu(menuValue), "Unexpected menu");
-  const menu = menuValue;
-  menu.open();
-  await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
-  await sleep(500);
-  assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
-  const [popupX, popupY] = menu.actor.get_transformed_position();
-  const [popupWidth, popupHeight] = menu.actor.get_transformed_size();
-  const stageWidth = global.stage.get_width();
-  const stageHeight = global.stage.get_height();
-  const popupBounds = {
-    x: popupX,
-    y: popupY,
-    width: popupWidth,
-    height: popupHeight,
-  };
-  console.info(`popup settled geometry ${JSON.stringify({ popup: popupBounds, stage: { width: stageWidth, height: stageHeight }, mapped: menu.actor.mapped, visible: menu.actor.visible, opacity: menu.actor.opacity })}`);
-  assert(menu.actor.visible && menu.actor.mapped && menu.actor.opacity > 0, "Quote popup is not visibly mapped");
-  assert(popupWidth > 0 && popupHeight > 0, "Quote popup has empty transformed bounds");
-  assert(
-    Math.min(stageWidth, popupX + popupWidth) > Math.max(0, popupX) &&
-      Math.min(stageHeight, popupY + popupHeight) > Math.max(0, popupY),
-    "Quote popup does not intersect the stage",
-  );
-  await capture("popup.png", popupX - 80, popupY - 50, popupWidth + 160, popupHeight + 100, popupBounds);
-  menu.close();
+  await capturePopup(menuValue);
 
   const found: unknown = Main.extensionManager.lookup(UUID);
   assert(typeof found === "object" && found !== null, "Extension unavailable");
@@ -243,20 +274,16 @@ export async function run(): Promise<void> {
   const { openPreferences } = extension;
   assert(typeof openPreferences === "function", "Preferences opener unavailable");
   openPreferences.call(extension);
-  let window: Meta.Window | undefined;
-  await waitUntil(() => {
-    window =
-      // oxlint-disable-next-line unicorn/prefer-global-this -- GJS compositor global exposes window actors.
-      global
-        .get_window_actors()
-        .map((actor) => actor.meta_window)
-        .find((item) => item !== null && item.get_title().includes("Market Quotes")) ?? undefined;
-    return window !== undefined;
-  }, "preferences window");
-  await sleep(800);
-  const rect = requireValue(window, "Preferences window missing").get_frame_rect();
+  const window = await preferencesWindow();
+  const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
-  await capture("preferences.png", rect.x - 24, rect.y - 24, rect.width + 48, rect.height + 48);
+  await captureRegion(
+    "preferences.png",
+    rect.x - 24,
+    rect.y - 24,
+    rect.width + 48,
+    rect.height + 48,
+  );
   console.info("MARKET_QUOTES_SCREENSHOTS_OK");
 }
 

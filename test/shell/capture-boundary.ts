@@ -1,0 +1,157 @@
+import Gio from "gi://Gio";
+import type Clutter from "gi://Clutter";
+import GLib from "gi://GLib";
+import type Meta from "gi://Meta";
+import Shell from "gi://Shell";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { assert } from "./assert.js";
+
+interface ShellGlobal {
+  get_window_actors: () => Meta.WindowActor[];
+  stage: Clutter.Stage;
+}
+
+function isShellGlobal(value: unknown): value is ShellGlobal {
+  if (typeof value !== "object" || value === null || !("stage" in value)) {
+    return false;
+  }
+  const { stage } = value;
+  return (
+    typeof stage === "object" &&
+    stage !== null &&
+    "get_height" in stage &&
+    typeof stage.get_height === "function" &&
+    "get_width" in stage &&
+    typeof stage.get_width === "function" &&
+    "get_window_actors" in value &&
+    typeof value.get_window_actors === "function"
+  );
+}
+
+function shellGlobal(): ShellGlobal {
+  const value: unknown = Reflect.get(globalThis, "global");
+  assert(isShellGlobal(value), "GNOME Shell compositor global is unavailable");
+  return value;
+}
+
+const output = GLib.getenv("SCREENSHOT_CAPTURE_DIR");
+assert(output !== null, "SCREENSHOT_CAPTURE_DIR is required");
+
+function requireOutput(): string {
+  assert(output !== null, "SCREENSHOT_CAPTURE_DIR is required");
+  return output;
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
+export async function waitUntil(
+  predicate: () => boolean,
+  description: string,
+  remaining = 150,
+): Promise<void> {
+  if (predicate()) {
+    return;
+  }
+  if (remaining === 0) {
+    throw new Error(`Timed out waiting for ${description}`);
+  }
+  await sleep(100);
+  return waitUntil(predicate, description, remaining - 1);
+}
+
+export function windowActors(): Meta.WindowActor[] {
+  return shellGlobal().get_window_actors();
+}
+
+export function windowTitles(actors: Meta.WindowActor[]): string[] {
+  const titles: string[] = [];
+  for (const actor of actors) {
+    titles.push(actor.meta_window?.get_title() ?? "");
+  }
+  return titles;
+}
+
+export function findPreferencesWindow(actors: Meta.WindowActor[]): Meta.Window | undefined {
+  for (const actor of actors) {
+    const window = actor.meta_window;
+    if (window !== null && window.get_title().includes("Market Quotes")) {
+      return window;
+    }
+  }
+  return undefined;
+}
+
+export function stageSize(): { height: number; width: number } {
+  const { stage } = shellGlobal();
+  return { height: stage.get_height(), width: stage.get_width() };
+}
+
+export async function captureRegion(
+  name: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  anchor?: { height: number; width: number; x: number; y: number },
+): Promise<void> {
+  const compositor = shellGlobal();
+  const screenWidth = compositor.stage.get_width();
+  const screenHeight = compositor.stage.get_height();
+  const { monitors } = Main.layoutManager;
+  const monitor =
+    monitors.find(
+      (item) =>
+        x + width / 2 >= item.x &&
+        x + width / 2 < item.x + item.width &&
+        y + height / 2 >= item.y &&
+        y + height / 2 < item.y + item.height,
+    ) ?? monitors[0];
+  assert(monitor !== undefined, `No monitor available for ${name}`);
+  const requested = { height, width, x, y };
+  const left = Math.max(0, monitor.x, Math.floor(x));
+  const top = Math.max(0, monitor.y, Math.floor(y));
+  const right = Math.min(screenWidth, monitor.x + monitor.width, Math.ceil(x + width));
+  const bottom = Math.min(screenHeight, monitor.y + monitor.height, Math.ceil(y + height));
+  console.info(
+    `${name} crop geometry ${JSON.stringify({
+      clamped: { bottom, left, right, top },
+      monitor,
+      requested,
+      stage: { height: screenHeight, width: screenWidth },
+    })}`,
+  );
+  assert(right > left && bottom > top, `Invalid crop for ${name}`);
+  if (anchor !== undefined) {
+    assert(
+      Math.min(right, anchor.x + anchor.width) > Math.max(left, anchor.x) &&
+        Math.min(bottom, anchor.y + anchor.height) > Math.max(top, anchor.y),
+      `${name} crop does not intersect its visible target`,
+    );
+  }
+
+  const file = Gio.File.new_for_path(GLib.build_filenamev([requireOutput(), name]));
+  const stream = file.replace(null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+  try {
+    await Shell.Screenshot.new().screenshot_area(left, top, right - left, bottom - top, stream);
+    assert(stream.close(null), `Could not close ${name}`);
+    assert(
+      file.query_info("standard::size", Gio.FileQueryInfoFlags.NONE, null).get_size() > 1000,
+      `${name} is empty`,
+    );
+    GLib.file_set_contents(
+      GLib.build_filenamev([requireOutput(), name.replace(/\.png$/u, ".json")]),
+      JSON.stringify({ height: bottom - top, width: right - left }),
+    );
+    console.info(`Captured ${name} ${right - left}x${bottom - top}`);
+  } catch (error) {
+    stream.close(null);
+    throw error;
+  }
+}

@@ -48,14 +48,27 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts/screenshots/run-1 artifacts/screenshots/run-2
           chmod 0777 artifacts/screenshots/run-1 artifacts/screenshots/run-2
-          docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
+          capture_status=0
+          if ! docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
             -v "$PWD/dist:/input:ro" -v "$PWD/artifacts/screenshots/run-1:/output" \
-            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-1/capture.log
-          grep -Fx MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-1/capture.log
-          docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
+            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-1/capture.log; then
+            capture_status=1
+          fi
+          if ! grep -Fxq MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-1/capture.log; then
+            capture_status=1
+          fi
+          if ! docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
             -v "$PWD/dist:/input:ro" -v "$PWD/artifacts/screenshots/run-2:/output" \
-            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-2/capture.log
-          grep -Fx MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-2/capture.log
+            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-2/capture.log; then
+            capture_status=1
+          fi
+          if ! grep -Fxq MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-2/capture.log; then
+            capture_status=1
+          fi
+          if [[ "$capture_status" != 0 ]]; then
+            echo "One or both independent screenshot captures failed; retaining both diagnostics."
+            exit 1
+          fi
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image, ImageChops
