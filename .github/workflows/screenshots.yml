@@ -5,10 +5,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/screenshots.yml
-      - package.json
-      - package-lock.json
-      - tsconfig*.json
-      - test/shell/**
+      - test/shell/Dockerfile
+      - test/shell/capture-boundary.ts
+      - test/shell/capture-screenshots.ts
+      - test/shell/capture-session.sh
 
 permissions:
   contents: read
