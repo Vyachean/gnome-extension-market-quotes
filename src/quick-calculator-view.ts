@@ -1,5 +1,6 @@
 import St from "gi://St";
 import Clutter from "gi://Clutter";
+import GObject from "gi://GObject";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
@@ -13,6 +14,98 @@ import {
 import type { IndicatorOptions } from "./settings.js";
 
 const DECIMAL_SAMPLE = 1.1;
+const SELECTION_END = -1;
+
+export function isAmountEditingValue(value: string, decimalSeparator: string): boolean {
+  if (value.length > MAX_AMOUNT_LENGTH || decimalSeparator.length !== 1) {
+    return false;
+  }
+  const normalized = decimalSeparator === "." ? value : value.replace(decimalSeparator, ".");
+  // Accept unfinished decimal and exponent suffixes; completed values pass parseAmount.
+  if (normalized === "") {
+    return true;
+  }
+  // A bare decimal separator is editable, though it is not a convertible amount.
+  if (normalized === ".") {
+    return true;
+  }
+  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
+    return false;
+  }
+  return /e[+-]?$/iu.test(normalized) || parseAmount(value, decimalSeparator) !== undefined;
+}
+
+export function selectAllOnControlA(
+  text: Clutter.Text,
+  keySymbol: number,
+  hasControl: boolean,
+): boolean {
+  if (!hasControl || keySymbol !== Clutter.KEY_a) {
+    return false;
+  }
+  text.set_selection(0, SELECTION_END);
+  return true;
+}
+
+function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): void {
+  const text = entry.clutter_text;
+  let acceptedValue = text.text;
+  let acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
+  let replacement:
+    | { readonly value: string; readonly start: number; readonly end: number }
+    | undefined;
+  text.connect("delete-text", (_actor, start: number, end: number) => {
+    const cursor = text.get_cursor_position();
+    const bound = text.get_selection_bound();
+    if (cursor !== bound && start === Math.min(cursor, bound) && end === Math.max(cursor, bound)) {
+      replacement = { end, start, value: text.text };
+      acceptedValue = text.text;
+      acceptedSelection = { end: bound, start: cursor };
+    }
+  });
+  text.connect("insert-text", (actor, inserted: string, position: number) => {
+    const cursor = text.get_cursor_position();
+    const bound = text.get_selection_bound();
+    const pendingReplacement = replacement;
+    replacement = undefined;
+    const hasSelection = cursor !== bound;
+    const value = pendingReplacement?.value ?? text.text;
+    const start = pendingReplacement?.start ?? (hasSelection ? Math.min(cursor, bound) : position);
+    const end = pendingReplacement?.end ?? (hasSelection ? Math.max(cursor, bound) : position);
+    const insertionPoint = start < 0 ? value.length : start;
+    const deletionEnd = end < 0 ? value.length : end;
+    const candidate = `${value.slice(0, insertionPoint)}${inserted}${value.slice(deletionEnd)}`;
+    if (!isAmountEditingValue(candidate, decimalSeparator)) {
+      GObject.signal_stop_emission_by_name(actor, "insert-text");
+      if (pendingReplacement !== undefined) {
+        text.text = pendingReplacement.value;
+        text.set_selection(pendingReplacement.start, pendingReplacement.end);
+      }
+    }
+  });
+  // Keep the last accepted state to reject invalid paste across clipboard paths.
+  text.connect("text-changed", () => {
+    if (!isAmountEditingValue(text.text, decimalSeparator)) {
+      text.text = acceptedValue;
+      text.set_selection(acceptedSelection.start, acceptedSelection.end);
+      replacement = undefined;
+      return;
+    }
+    // Retain a deleted selection's snapshot until its insertion is resolved.
+    if (replacement !== undefined) {
+      return;
+    }
+    acceptedValue = text.text;
+    acceptedSelection = { end: text.get_selection_bound(), start: text.get_cursor_position() };
+  });
+  text.connect("key-press-event", (_actor, event) => {
+    replacement = undefined;
+    if (selectAllOnControlA(text, event.get_key_symbol(), event.has_control_modifier())) {
+      return Clutter.EVENT_STOP;
+    }
+    return Clutter.EVENT_PROPAGATE;
+  });
+}
 
 export function createCalculatorMenuItems(
   menu: PopupMenu.PopupMenu,
@@ -52,6 +145,9 @@ export function createCalculatorMenuItems(
   });
   baseEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
   quoteEntry.clutter_text.max_length = MAX_AMOUNT_LENGTH;
+  for (const entry of [baseEntry, quoteEntry]) {
+    connectEntryInputHandling(entry, decimalSeparator);
+  }
   baseEntry.accessible_name = `${options.base} ${extension.gettext("Amount")}`;
   quoteEntry.accessible_name = `${options.quote} ${extension.gettext("Amount")}`;
   baseRow.add_child(baseLabel);

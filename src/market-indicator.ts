@@ -17,6 +17,8 @@ import {
   updateCalculatorHint,
 } from "./quick-calculator-view.js";
 
+const CENTERED_MENU_ALIGNMENT = 0.5;
+
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
   public readonly button: PanelMenu.Button;
@@ -64,6 +66,9 @@ export class MarketIndicator implements Subscriber {
       if (!(menu instanceof PopupMenu.PopupMenu)) {
         throw new TypeError("Panel indicator menu is unavailable");
       }
+      // Keep the native box pointer centered on its source actor; GNOME clamps
+      // The popup is clamped at monitor edges and its arrow adjusts as needed.
+      menu.setSourceAlignment(CENTERED_MENU_ALIGNMENT);
       this.popupStatus = new PopupMenu.PopupMenuItem("", {
         activate: false,
         can_focus: false,

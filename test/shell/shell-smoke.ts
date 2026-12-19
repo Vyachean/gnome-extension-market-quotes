@@ -5,6 +5,9 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
+import { checkCalculatorLayout } from "./calculator-layout-smoke.js";
+import { checkCalculatorInput } from "./calculator-input-smoke.js";
+import { isAmountEditingValue } from "../../src/quick-calculator-view.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -90,7 +93,19 @@ function hasLabel(index: number, prefix: string): boolean {
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
-function checkRefreshMenu(): void {
+function checkEditingGrammar(decimalSeparator: string): void {
+  for (const value of ["", ".", "1.", "1e"]) {
+    assert(isAmountEditingValue(value, decimalSeparator), `Editing state ${value} was rejected`);
+  }
+  for (const value of ["e", ".e", ".e+", "letters"]) {
+    assert(
+      !isAmountEditingValue(value, decimalSeparator),
+      `Invalid editing state ${value} was accepted`,
+    );
+  }
+}
+
+async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
   const menu: unknown = button.menu;
@@ -113,12 +128,14 @@ function checkRefreshMenu(): void {
   assert(entries.length === 2, "Calculator does not expose two native entries");
   const [base, quote] = entries;
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  const decimalSeparator =
+    new Intl.NumberFormat().formatToParts(1.1).find((part) => part.type === "decimal")?.value ??
+    ".";
+  checkEditingGrammar(decimalSeparator);
   menu.open();
-  base.text = "1.25";
-  assert(base.text === "1.25", "Base entry rejected typed text");
+  await until(() => base.is_mapped() && quote.is_mapped(), "mapped calculator entries");
+  await checkCalculatorInput([base, quote], decimalSeparator);
   assert(menu.isOpen, "Typing in calculator closed the popup");
-  quote.text = "2.5";
-  assert(quote.text === "2.5", "Quote entry rejected typed text");
   menu.close();
 }
 
@@ -129,7 +146,7 @@ async function checkSettings(
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
-  checkRefreshMenu();
+  await checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
   settings.set_strv("indicators", [first, second, first]);
@@ -230,6 +247,7 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     await checkSettings(settings, valid);
+    await checkCalculatorLayout();
     await checkCapacity(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
