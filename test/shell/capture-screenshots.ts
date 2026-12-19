@@ -19,7 +19,7 @@ import {
 } from "./capture-boundary.js";
 
 const UUID = "market-quotes@vyachean.github.io";
-function fixture(index: number, value: number, date: Date): void {
+function fixture(base: string, quote: string, value: number, date: Date): void {
   const found: unknown = Main.extensionManager.lookup(UUID);
   assert(typeof found === "object" && found !== null, "Extension unavailable");
   const extension: unknown = "stateObj" in found ? found.stateObj : found;
@@ -34,10 +34,23 @@ function fixture(index: number, value: number, date: Date): void {
   );
   const indicators: unknown = collection.indicators;
   assert(Array.isArray(indicators), "Indicator subscribers unavailable");
-  const candidate: unknown = indicators[index];
+  const candidate: unknown = indicators.find((entry: unknown) => {
+    if (typeof entry !== "object" || entry === null || !("options" in entry)) {
+      return false;
+    }
+    const options: unknown = entry.options;
+    return (
+      typeof options === "object" &&
+      options !== null &&
+      "base" in options &&
+      options.base === base &&
+      "quote" in options &&
+      options.quote === quote
+    );
+  });
   assert(
     typeof candidate === "object" && candidate !== null && "onUpdatePriceData" in candidate,
-    "Unexpected indicator implementation",
+    `Quote subscriber unavailable for ${base}/${quote}`,
   );
   const update = candidate.onUpdatePriceData;
   assert(typeof update === "function", "Quote subscriber unavailable");
@@ -235,8 +248,8 @@ export async function run(): Promise<void> {
   const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
   assert(button instanceof St.Widget, "Fiat indicator missing");
   assert(crypto instanceof St.Widget, "Crypto indicator missing");
-  fixture(0, 2.71, new Date("2026-12-18T12:00:00Z"));
-  fixture(1, 67_432.18, new Date("2026-12-18T12:00:00Z"));
+  fixture("USD", "GEL", 2.71, new Date("2026-12-18T12:00:00Z"));
+  fixture("BTC", "USD", 67_432.18, new Date("2026-12-18T12:00:00Z"));
   await sleep(500);
   assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
   assert(

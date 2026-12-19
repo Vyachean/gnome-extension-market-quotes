@@ -46,7 +46,8 @@ jobs:
       - name: Capture rendered screenshots offline
         run: |
           set -euo pipefail
-          mkdir -p artifacts/screenshots/run-1 artifacts/screenshots/run-2
+          mkdir -p artifacts/screenshots
+          mkdir artifacts/screenshots/run-1 artifacts/screenshots/run-2
           chmod 0777 artifacts/screenshots/run-1 artifacts/screenshots/run-2
           capture_status=0
           if ! docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
