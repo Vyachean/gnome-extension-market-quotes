@@ -23,5 +23,22 @@ if [[ "${CAPTURE_SCREENSHOTS:-0}" == 1 ]]; then
   output=/output
   mkdir -p "$output"
   export SCREENSHOT_CAPTURE_DIR="$output"
-  timeout --kill-after=10s 120s dbus-run-session -- env LC_ALL=en_US.UTF-8 TZ=UTC GSETTINGS_BACKEND=dconf GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo bash /opt/bitcoin-test/capture-session.sh gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/capture-screenshots.js"
+  capture_status=0
+  timeout --kill-after=10s 120s dbus-run-session -- env LC_ALL=en_US.UTF-8 TZ=UTC GSETTINGS_BACKEND=dconf GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo bash /opt/bitcoin-test/capture-session.sh gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/capture-screenshots.js" || capture_status=$?
+  if [[ "$capture_status" == 124 ]]; then
+    printf '%s\n' 'Screenshot capture timed out after 120 seconds.'
+  elif [[ "$capture_status" == 137 ]]; then
+    printf '%s\n' 'Screenshot capture was killed after the timeout grace period.'
+  elif [[ "$capture_status" == 0 ]]; then
+    printf '%s\n' 'Screenshot capture process exited successfully.'
+  else
+    printf 'Screenshot capture process failed with exit status=%s.\n' "$capture_status"
+  fi
+  if [[ -f "$output/checkpoints.log" ]]; then
+    printf '%s\n' 'Screenshot checkpoints persisted by the Shell test:'
+    cat "$output/checkpoints.log"
+  else
+    printf '%s\n' 'No screenshot checkpoint was written before the Shell test exited.'
+  fi
+  exit "$capture_status"
 fi

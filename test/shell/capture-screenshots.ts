@@ -6,6 +6,8 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import {
   captureRegion,
+  checkpoint,
+  closePopup,
   findPreferencesWindow,
   sleep,
   stageSize,
@@ -39,10 +41,9 @@ function fixture(index: number, value: number, date: Date): void {
   assert(typeof update === "function", "Quote subscriber unavailable");
   update.call(candidate, [{ date, value }]);
 }
-
 interface IndicatorMenu {
   open: () => void;
-  close: () => void;
+  close: (params?: { animate: boolean }) => void;
   isOpen: boolean;
   actor: St.Widget;
 }
@@ -62,7 +63,6 @@ function isIndicatorMenu(value: unknown): value is IndicatorMenu {
     value.actor instanceof St.Widget
   );
 }
-
 function containsLabel(actor: Clutter.Actor, text: string): boolean {
   if (actor instanceof St.Label && actor.text.includes(text)) {
     return true;
@@ -153,7 +153,9 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   );
   capturePanelClock();
   await captureRegion("popup.png", x - 80, y - 50, width + 160, height + 100, bounds);
-  menu.close();
+  checkpoint("Quote popup close requested without animation");
+  await closePopup(menu);
+  checkpoint("Quote popup hidden and layout settled");
 }
 
 function findWindowActor(
@@ -236,6 +238,7 @@ async function preferencesWindow(): Promise<Meta.Window> {
 }
 
 export async function run(): Promise<void> {
+  checkpoint("Starting Market Quotes screenshot capture");
   settingsForDemo();
   dismissOverlays();
   await waitUntil(
@@ -273,13 +276,13 @@ export async function run(): Promise<void> {
   );
   const { openPreferences } = extension;
   assert(typeof openPreferences === "function", "Preferences opener unavailable");
-  console.info("Preferences launch requested");
+  checkpoint("Preferences launch requested");
   await Promise.resolve(openPreferences.call(extension));
-  console.info("Preferences launch completed");
+  checkpoint("Preferences launch completed");
   const window = await preferencesWindow();
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
-  console.info(`Preferences capture starting frame=${JSON.stringify(rect)}`);
+  checkpoint(`Preferences capture starting frame=${JSON.stringify(rect)}`);
   await captureRegion(
     "preferences.png",
     rect.x - 24,
@@ -287,10 +290,10 @@ export async function run(): Promise<void> {
     rect.width + 48,
     rect.height + 48,
   );
-  console.info("Preferences PNG capture completed");
-  console.info("MARKET_QUOTES_SCREENSHOTS_OK");
+  checkpoint("Preferences PNG capture completed");
+  checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
 }
 
 export function finish(): void {
-  console.info("Market Quotes screenshot capture finished");
+  checkpoint("Market Quotes screenshot capture finished");
 }

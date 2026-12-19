@@ -37,9 +37,18 @@ function shellGlobal(): ShellGlobal {
 const output = GLib.getenv("SCREENSHOT_CAPTURE_DIR");
 assert(output !== null, "SCREENSHOT_CAPTURE_DIR is required");
 
+let checkpointLog = "";
+
 function requireOutput(): string {
   assert(output !== null, "SCREENSHOT_CAPTURE_DIR is required");
   return output;
+}
+
+export function checkpoint(message: string): void {
+  checkpointLog += `${message}\n`;
+  const path = GLib.build_filenamev([requireOutput(), "checkpoints.log"]);
+  assert(GLib.file_set_contents(path, checkpointLog), "Could not write screenshot checkpoints");
+  print(message);
 }
 
 export function sleep(ms: number): Promise<void> {
@@ -64,6 +73,16 @@ export async function waitUntil(
   }
   await sleep(100);
   return waitUntil(predicate, description, remaining - 1);
+}
+
+export async function closePopup(menu: {
+  close: (params?: { animate: boolean }) => void;
+  isOpen: boolean;
+  actor: { visible: boolean };
+}): Promise<void> {
+  menu.close({ animate: false });
+  await waitUntil(() => !menu.isOpen && !menu.actor.visible, "quote popup close and actor hide");
+  await sleep(100);
 }
 
 export function windowActors(): Meta.WindowActor[] {
