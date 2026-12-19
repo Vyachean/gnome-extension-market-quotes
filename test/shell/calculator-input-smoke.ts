@@ -1,0 +1,86 @@
+import Clutter from "gi://Clutter";
+import GLib from "gi://GLib";
+import St from "gi://St";
+import { assert } from "./assert.js";
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
+function keyDevice(): Clutter.VirtualInputDevice {
+  return Clutter.get_default_backend()
+    .get_default_seat()
+    .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+}
+
+async function sendKeys(device: Clutter.VirtualInputDevice, ...keyvals: number[]): Promise<void> {
+  for (const keyval of keyvals) {
+    device.notify_keyval(GLib.get_monotonic_time(), keyval, Clutter.KeyState.PRESSED);
+    device.notify_keyval(GLib.get_monotonic_time(), keyval, Clutter.KeyState.RELEASED);
+  }
+  // Virtual device events are delivered by the Shell main loop asynchronously.
+  await wait(80);
+}
+
+async function sendShortcut(
+  device: Clutter.VirtualInputDevice,
+  modifier: number,
+  keyval: number,
+): Promise<void> {
+  device.notify_keyval(GLib.get_monotonic_time(), modifier, Clutter.KeyState.PRESSED);
+  device.notify_keyval(GLib.get_monotonic_time(), keyval, Clutter.KeyState.PRESSED);
+  device.notify_keyval(GLib.get_monotonic_time(), keyval, Clutter.KeyState.RELEASED);
+  device.notify_keyval(GLib.get_monotonic_time(), modifier, Clutter.KeyState.RELEASED);
+  await wait(80);
+}
+
+async function checkEntryInput(
+  device: Clutter.VirtualInputDevice,
+  entry: St.Entry,
+  decimalSeparator: string,
+): Promise<void> {
+  const decimalKey = decimalSeparator === "," ? Clutter.KEY_comma : Clutter.KEY_period;
+  entry.grab_key_focus();
+  entry.text = "12";
+  await wait(40);
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
+  assert(entry.clutter_text.get_selection() === "12", "Ctrl+A did not select the full amount");
+  await sendKeys(device, Clutter.KEY_1, decimalKey, Clutter.KEY_5);
+  const expected = `1${decimalSeparator}5`;
+  assert(entry.text === expected, "Numeric key input did not replace selected text");
+
+  entry.text = "12";
+  entry.grab_key_focus();
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
+  const beforePaste = entry.text;
+  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "oops");
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
+  assert(entry.text === beforePaste, "Malformed pasted input changed the amount");
+  assert(
+    entry.clutter_text.get_selection() === beforePaste,
+    "Rejected paste did not preserve the selection",
+  );
+
+  entry.clutter_text.set_cursor_position(entry.text.length);
+  await sendKeys(device, Clutter.KEY_e, Clutter.KEY_plus, Clutter.KEY_2);
+  assert(entry.text === `${beforePaste}e+2`, "Valid scientific notation was rejected");
+  entry.grab_key_focus();
+  await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
+  await sendKeys(device, Clutter.KEY_0, decimalKey, Clutter.KEY_2, Clutter.KEY_5);
+  assert(entry.text === `0${decimalSeparator}25`, "Ctrl+A numeric replacement failed");
+}
+
+export async function checkCalculatorInput(
+  entries: readonly [St.Entry, St.Entry],
+  decimalSeparator: string,
+): Promise<void> {
+  const device = keyDevice();
+  await checkEntryInput(device, entries[0], decimalSeparator);
+  await checkEntryInput(device, entries[1], decimalSeparator);
+  device.run_dispose();
+}

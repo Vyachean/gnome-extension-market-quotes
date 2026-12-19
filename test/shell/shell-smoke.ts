@@ -1,13 +1,13 @@
 import Gio from "gi://Gio";
 import St from "gi://St";
-import Clutter from "gi://Clutter";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 import { checkCalculatorLayout } from "./calculator-layout-smoke.js";
-import { isAmountEditingValue, selectAllOnControlA } from "../../src/quick-calculator-view.js";
+import { checkCalculatorInput } from "./calculator-input-smoke.js";
+import { isAmountEditingValue } from "../../src/quick-calculator-view.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -105,7 +105,7 @@ function checkEditingGrammar(decimalSeparator: string): void {
   }
 }
 
-function checkRefreshMenu(): void {
+async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
   const menu: unknown = button.menu;
@@ -132,37 +132,10 @@ function checkRefreshMenu(): void {
     new Intl.NumberFormat().formatToParts(1.1).find((part) => part.type === "decimal")?.value ??
     ".";
   checkEditingGrammar(decimalSeparator);
-  for (const entry of [base, quote]) {
-    const text = entry.clutter_text;
-    text.text = "12";
-    assert(
-      selectAllOnControlA(text, Clutter.KEY_a, true),
-      "Ctrl+A was not handled in calculator entry",
-    );
-    assert(text.get_selection() === "12", "Ctrl+A did not select the full amount");
-    text.text = "12";
-    text.set_selection(1, 2);
-    text.insert_text(`${decimalSeparator}5`, 1);
-    const expected = `1${decimalSeparator}5`;
-    assert(text.get_text() === expected, "Numeric input did not replace selected text");
-    const beforePaste = text.get_text();
-    text.set_selection(0, text.text.length);
-    text.insert_text("oops", text.text.length);
-    assert(text.get_text() === beforePaste, "Malformed pasted input changed the amount");
-    assert(text.get_selection() === beforePaste, "Rejected paste did not preserve the selection");
-    text.set_cursor_position(text.text.length);
-    text.insert_text("e+2", text.text.length);
-    assert(text.get_text() === `${beforePaste}e+2`, "Valid scientific notation was rejected");
-    text.set_selection(0, -1);
-    text.insert_text(`0${decimalSeparator}25`, 0);
-    assert(text.get_text() === `0${decimalSeparator}25`, "Selection replacement failed");
-  }
   menu.open();
-  base.text = "1.25";
-  assert(base.text === "1.25", "Base entry rejected typed text");
+  await until(() => base.is_mapped() && quote.is_mapped(), "mapped calculator entries");
+  await checkCalculatorInput([base, quote], decimalSeparator);
   assert(menu.isOpen, "Typing in calculator closed the popup");
-  quote.text = "2.5";
-  assert(quote.text === "2.5", "Quote entry rejected typed text");
   menu.close();
 }
 
@@ -173,7 +146,7 @@ async function checkSettings(
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
-  checkRefreshMenu();
+  await checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
   settings.set_strv("indicators", [first, second, first]);
