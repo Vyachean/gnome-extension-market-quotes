@@ -20,6 +20,13 @@ const MICROSECONDS_PER_MILLISECOND = 1000;
 
 const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
 let session: Soup.Session | null = null;
+let sessionFactory: ((userAgent: string) => Soup.Session) | null = null;
+
+export function setSessionFactoryForTests(
+  factory: ((userAgent: string) => Soup.Session) | null,
+): void {
+  sessionFactory = factory;
+}
 
 export { getDefaultUserAgent } from "./user-agent.js";
 
@@ -88,7 +95,10 @@ export async function getJSON(
   { userAgent, cancellable }: RequestOptions,
 ): Promise<unknown> {
   const message = requestMessage(url);
-  session ??= new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent });
+  session ??=
+    sessionFactory === null
+      ? new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent })
+      : sessionFactory(userAgent);
   const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
   let stream: Gio.InputStream | undefined;
   try {
