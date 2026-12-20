@@ -49,12 +49,27 @@ async function sendShortcut(
   await wait(80);
 }
 
+async function setClipboardText(text: string): Promise<void> {
+  const clipboard = St.Clipboard.get_default();
+  clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+  await new Promise<void>((resolve, reject) => {
+    clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, result) => {
+      if (result !== text) {
+        reject(new Error("Clipboard did not return the text just set"));
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
 async function checkEntryInput(
   device: Clutter.VirtualInputDevice,
   entry: St.Entry,
   conversionEntry: St.Entry,
   decimalSeparator: string,
 ): Promise<void> {
+  assert(entry.is_mapped(), "Calculator entry is not mapped for native input");
   const decimalKey = decimalSeparator === "," ? Clutter.KEY_comma : Clutter.KEY_period;
   entry.grab_key_focus();
   entry.text = "12";
@@ -70,7 +85,7 @@ async function checkEntryInput(
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
   const beforePaste = entry.text;
   const conversionBeforePaste = conversionEntry.text;
-  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "oops");
+  await setClipboardText("oops");
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
   assert(entry.text === beforePaste, "Malformed pasted input changed the amount");
   assert(conversionEntry.text === conversionBeforePaste, "Malformed paste changed the conversion");
@@ -79,14 +94,14 @@ async function checkEntryInput(
     "Rejected paste did not preserve the selection",
   );
 
-  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, `0${decimalSeparator}75`);
+  await setClipboardText(`0${decimalSeparator}75`);
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
   assert(entry.text === `0${decimalSeparator}75`, "Valid numeric paste was rejected");
 
   entry.text = "12";
   entry.grab_key_focus();
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_a);
-  St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "1oops");
+  await setClipboardText("1oops");
   await sendShortcut(device, Clutter.KEY_Control_L, Clutter.KEY_v);
   assert(entry.text === "12", "Malformed paste replaced selected amount");
   assert(entry.clutter_text.get_selection() === "12", "Rejected paste lost selection");
