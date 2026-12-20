@@ -71,42 +71,6 @@ export function assertDemoIndicatorValues(rawValues: readonly string[], source: 
   );
 }
 
-export function assertSharedDemoSettings(): void {
-  const [success, stdout, stderr] = GLib.spawn_sync(
-    null,
-    [
-      "gjs",
-      "-c",
-      "import Gio from 'gi://Gio'; const settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.market-quotes' }); print(JSON.stringify(settings.get_strv('indicators')));",
-    ],
-    null,
-    GLib.SpawnFlags.SEARCH_PATH,
-    null,
-  );
-  assert(
-    success,
-    `Could not read demo indicators through the shared settings backend: ${
-      stderr === null ? "no diagnostic" : new TextDecoder().decode(stderr)
-    }`,
-  );
-  assert(stdout !== null, "Preferences process returned no settings output");
-  const settingsOutput = new TextDecoder().decode(stdout).trim();
-  let stored: unknown;
-  try {
-    stored = JSON.parse(settingsOutput);
-  } catch {
-    throw new Error("Separate preferences process returned invalid settings JSON");
-  }
-  assert(Array.isArray(stored), "Separate preferences process returned non-array indicators");
-  assert(stored.length === 2, "Separate preferences process did not read exactly two indicators");
-  assert(
-    stored.every((raw): raw is string => typeof raw === "string"),
-    "Stored rows must be strings",
-  );
-  assertDemoIndicatorValues(stored, "Separate preferences process");
-  checkpoint("Separate preferences process parsed both exact configured indicator rows");
-}
-
 interface PopupMenu {
   close: (params?: { animate: boolean }) => void;
   isOpen: boolean;

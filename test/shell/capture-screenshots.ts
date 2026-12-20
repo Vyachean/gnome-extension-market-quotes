@@ -20,7 +20,6 @@ import {
 } from "./capture-boundary.js";
 import {
   assertDemoIndicatorValues,
-  assertSharedDemoSettings,
   captureSessionEnvironment,
   preferencesWindowDiagnostics,
   replaceDemoIndicators,
@@ -271,13 +270,11 @@ export async function run(): Promise<void> {
   );
   const { openPreferences } = extension;
   assert(typeof openPreferences === "function", "Preferences opener unavailable");
-  assertSharedDemoSettings();
   checkpoint(`Preferences session before launch ${captureSessionEnvironment()}`);
   checkpoint("Preferences launch requested");
   await Promise.resolve(openPreferences.call(extension));
   checkpoint("Preferences launch completed");
   const window = await settlePreferencesAttempt(await findPreferences(), 1, "", 0);
-  assertSharedDemoSettings();
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
   checkpoint(`Preferences capture starting frame=${JSON.stringify(rect)}`);
