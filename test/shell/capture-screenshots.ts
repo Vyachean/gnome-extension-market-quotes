@@ -115,8 +115,8 @@ async function capturePanel(button: Clutter.Actor, crypto: Clutter.Actor): Promi
 
 function clearNotifications(): void {
   for (const source of Main.messageTray.getSources()) {
-    for (const notification of source.notifications) {
-      notification.destroy();
+    for (let index = source.notifications.length - 1; index >= 0; index -= 1) {
+      source.notifications[index]?.destroy();
     }
   }
 }
@@ -185,6 +185,7 @@ async function settlePreferencesAttempt(
   previous: string,
   stableFrames: number,
 ): Promise<Meta.Window> {
+  await sleep(100);
   clearNotifications();
   Main.overview.hide();
   const actor = findWindowActor(windowActors(), window);
@@ -198,8 +199,9 @@ async function settlePreferencesAttempt(
     !Main.overview.visible &&
     !Main.messageTray.visible;
   const stable = settled && frame === previous ? stableFrames + 1 : 0;
+  const titles = windowTitles(windowActors());
   console.info(
-    `Preferences settle ${attempt}/150 mapped=${actor?.mapped ?? false} visible=${actor?.visible ?? false} frame=${frame} stable=${stable}`,
+    `Preferences settle ${attempt}/150 titles=${JSON.stringify(titles)} mapped=${actor?.mapped ?? false} visible=${actor?.visible ?? false} frame=${frame} stable=${stable}`,
   );
   if (stable >= 3) {
     return window;
@@ -209,7 +211,6 @@ async function settlePreferencesAttempt(
       "Preferences window did not remain mapped with a stable frame for three frames",
     );
   }
-  await sleep(100);
   return settlePreferencesAttempt(window, attempt + 1, frame, stable);
 }
 
