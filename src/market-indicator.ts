@@ -17,6 +17,8 @@ import {
   updateCalculatorHint,
 } from "./quick-calculator-view.js";
 
+const CENTER_ALIGNMENT = 0.5;
+
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
   public readonly button: PanelMenu.Button;
@@ -64,6 +66,7 @@ export class MarketIndicator implements Subscriber {
       if (!(menu instanceof PopupMenu.PopupMenu)) {
         throw new TypeError("Panel indicator menu is unavailable");
       }
+      menu.setSourceAlignment(CENTER_ALIGNMENT);
       this.popupStatus = new PopupMenu.PopupMenuItem("", {
         activate: false,
         can_focus: false,
@@ -77,6 +80,7 @@ export class MarketIndicator implements Subscriber {
       const calculator = createCalculatorMenuItems(menu, extension, options, (side) => {
         this.onCalculatorEdit(side);
       });
+      calculator.hint.label.add_style_class_name("market-quotes-calculator-hint");
       this.baseEntry = calculator.baseEntry;
       this.quoteEntry = calculator.quoteEntry;
       this.calculatorHint = calculator.hint;
