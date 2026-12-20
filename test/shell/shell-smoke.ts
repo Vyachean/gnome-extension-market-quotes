@@ -6,6 +6,7 @@ import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
+import type { MarketIndicator } from "../../src/market-indicator.js";
 
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -27,6 +28,15 @@ function readStateEnum(value: unknown): { active: number; inactive: number } {
 }
 
 const states = readStateEnum(ExtensionState);
+
+function hasPriceUpdate(value: unknown): value is Pick<MarketIndicator, "onUpdatePriceData"> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "onUpdatePriceData" in value &&
+    typeof value.onUpdatePriceData === "function"
+  );
+}
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
@@ -90,7 +100,7 @@ function hasLabel(index: number, prefix: string): boolean {
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
-function checkRefreshMenu(): void {
+async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
   const menu: unknown = button.menu;
@@ -114,6 +124,33 @@ function checkRefreshMenu(): void {
   const [base, quote] = entries;
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
   menu.open();
+  await wait(200);
+  const initialWidth = menu.actor.get_width();
+  base.text = "123456789012345678901234567890";
+  await wait(200);
+  const typedWidth = menu.actor.get_width();
+  const extension: unknown = Main.extensionManager.lookup(UUID).stateObj;
+  assert(
+    typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
+    "Indicator collection unavailable",
+  );
+  const collection: unknown = extension.indicatorCollection;
+  assert(
+    typeof collection === "object" &&
+      collection !== null &&
+      "indicators" in collection &&
+      Array.isArray(collection.indicators),
+    "Indicators unavailable",
+  );
+  const indicator: unknown = collection.indicators[0];
+  assert(hasPriceUpdate(indicator), "Indicator update unavailable");
+  indicator.onUpdatePriceData([{ date: new Date(), value: 123_456.789 }]);
+  await wait(200);
+  const updatedWidth = menu.actor.get_width();
+  assert(
+    Math.abs(initialWidth - typedWidth) <= 1 && Math.abs(initialWidth - updatedWidth) <= 1,
+    `Calculator popup widths changed: initial=${initialWidth}, typed=${typedWidth}, updated=${updatedWidth}`,
+  );
   base.text = "1.25";
   assert(base.text === "1.25", "Base entry rejected typed text");
   assert(menu.isOpen, "Typing in calculator closed the popup");
@@ -129,7 +166,7 @@ async function checkSettings(
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
   await count(2);
-  checkRefreshMenu();
+  await checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
   const initialButton = Main.panel.statusArea[`${PREFIX}0`];
   settings.set_strv("indicators", [first, second, first]);

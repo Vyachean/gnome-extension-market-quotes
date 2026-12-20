@@ -24,6 +24,10 @@ Managers: see [task-setter workflow](docs/task-setter-workflow.md).
 - Report the checks actually run, their results, remaining acceptance gaps and any checks deferred to CI. An incomplete or failing change is not ready for acceptance; report a genuine blocker explicitly rather than claiming completion.
 - Local preflight complements, not replaces, required CI and release/runtime verification. Keep the full merge gate unchanged.
 
+## Targeted development commands
+
+- See [development and runtime checks](docs/development.md) for targeted Node, GJS and isolated GNOME 51 commands, diagnostics, prerequisites and upstream API references.
+
 ## External data and reliability
 
 - Treat every network response, settings value, release manifest and other external input as unknown until runtime validation succeeds. Type assertions are not validation.
