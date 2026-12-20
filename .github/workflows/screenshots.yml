@@ -1,0 +1,140 @@
+name: Demonstration screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/screenshots.yml
+      - test/shell/Dockerfile
+      - test/shell/capture-boundary.ts
+      - test/shell/capture-screenshots.ts
+      - test/shell/capture-session.sh
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install packaging and image review tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3-pil
+      - run: npm ci --ignore-scripts
+      - run: npm run build && npm run package
+      - name: Prepare capture test files in Docker context
+        run: |
+          mkdir -p test/shell/compiled
+          cp build/test/shell/*.js test/shell/compiled/
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build GNOME Shell 51 capture environment
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: test/shell
+          tags: market-quotes-shell-capture:latest
+          load: true
+          cache-from: type=gha,scope=gnome51
+      - name: Capture rendered screenshots offline
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/screenshots
+          mkdir artifacts/screenshots/run-1 artifacts/screenshots/run-2
+          chmod 0777 artifacts/screenshots/run-1 artifacts/screenshots/run-2
+          capture_status=0
+          if ! docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
+            -v "$PWD/dist:/input:ro" -v "$PWD/artifacts/screenshots/run-1:/output" \
+            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-1/capture.log; then
+            capture_status=1
+          fi
+          if ! grep -Fxq MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-1/capture.log; then
+            capture_status=1
+          fi
+          if ! docker run --rm --network none -e CAPTURE_SCREENSHOTS=1 \
+            -v "$PWD/dist:/input:ro" -v "$PWD/artifacts/screenshots/run-2:/output" \
+            market-quotes-shell-capture 2>&1 | tee artifacts/screenshots/run-2/capture.log; then
+            capture_status=1
+          fi
+          if ! grep -Fxq MARKET_QUOTES_SCREENSHOTS_OK artifacts/screenshots/run-2/capture.log; then
+            capture_status=1
+          fi
+          if [[ "$capture_status" != 0 ]]; then
+            echo "One or both independent screenshot captures failed; retaining both diagnostics."
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          from PIL import Image, ImageChops
+
+          contextual_padding = {
+              # The panel's existing 44 px lower-context requirement is half
+              # of this vertical padding; its top edge is at the monitor edge.
+              'panel.png': (128, 88),
+              'popup.png': (40, 30),
+          }
+          monitor_width = 1280
+          monitor_height = 720
+
+          def validate_capture(directory, name, image):
+              metadata = json.loads((directory / name.replace('.png', '.json')).read_text())
+              target = metadata['target']
+              crop = metadata['crop']
+              assert target is not None, f'{name} has no target bounds'
+              assert crop['left'] <= target['x'] and crop['top'] <= target['y'], (name, crop, target)
+              assert crop['right'] >= target['x'] + target['width'], (name, crop, target)
+              assert crop['bottom'] >= target['y'] + target['height'], (name, crop, target)
+              horizontal_padding, vertical_padding = contextual_padding[name]
+              required_left = min(horizontal_padding // 2, target['x'])
+              required_right = min(
+                  horizontal_padding // 2,
+                  monitor_width - (target['x'] + target['width']),
+              )
+              required_top = min(vertical_padding // 2, target['y'])
+              required_bottom = min(
+                  vertical_padding // 2,
+                  monitor_height - (target['y'] + target['height']),
+              )
+              actual_left = target['x'] - crop['left']
+              actual_right = crop['right'] - (target['x'] + target['width'])
+              actual_top = target['y'] - crop['top']
+              actual_bottom = crop['bottom'] - (target['y'] + target['height'])
+              assert actual_left >= required_left, (name, 'left', actual_left, required_left)
+              assert actual_right >= required_right, (name, 'right', actual_right, required_right)
+              assert actual_top >= required_top, (name, 'top', actual_top, required_top)
+              assert actual_bottom >= required_bottom, (
+                  name, 'bottom', actual_bottom, required_bottom,
+              )
+              assert image.getbbox() is not None, f'{name} is blank'
+              return metadata
+
+          for name in ('panel.png', 'popup.png'):
+              first_dir = Path('artifacts/screenshots/run-1')
+              second_dir = Path('artifacts/screenshots/run-2')
+              first = Image.open(first_dir / name).convert('RGB')
+              second = Image.open(second_dir / name).convert('RGB')
+              first_metadata = validate_capture(first_dir, name, first)
+              second_metadata = validate_capture(second_dir, name, second)
+              assert first_metadata == second_metadata, f'{name} capture bounds differ'
+              assert first.size == second.size, (name, first.size, second.size)
+              difference = ImageChops.difference(first, second)
+              assert difference.getbbox() is None, f'{name} differs between independent captures'
+              exported = Path('artifacts/screenshots') / name
+              first.save(exported)
+              print(f'{name}: {first.width}x{first.height}; independent decoded pixels match')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: market-quotes-demonstration-screenshots
+          path: artifacts/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
