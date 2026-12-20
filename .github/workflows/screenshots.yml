@@ -7,6 +7,7 @@ on:
       - .github/workflows/screenshots.yml
       - test/shell/Dockerfile
       - test/shell/capture-boundary.ts
+      - test/shell/capture-settings.ts
       - test/shell/capture-screenshots.ts
       - test/shell/capture-session.sh
 

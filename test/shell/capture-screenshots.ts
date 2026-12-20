@@ -18,6 +18,7 @@ import {
   windowActors,
   windowTitles,
 } from "./capture-boundary.js";
+import { assertSharedDemoSettings } from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -83,10 +84,16 @@ function isIndicatorMenu(value: unknown): value is IndicatorMenu {
 function settingsForDemo(): void {
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   settings.set_boolean("first-run", false);
-  settings.set_strv("indicators", [
+  const indicators = [
     JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
     JSON.stringify({ api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" }),
-  ]);
+  ];
+  settings.set_strv("indicators", indicators);
+  Gio.Settings.sync();
+  assert(
+    JSON.stringify(settings.get_strv("indicators")) === JSON.stringify(indicators),
+    "Demo indicators were not persisted",
+  );
 }
 
 function capturePanelClock(): void {
@@ -267,6 +274,7 @@ export async function run(): Promise<void> {
   await Promise.resolve(openPreferences.call(extension));
   checkpoint("Preferences launch completed");
   const window = await preferencesWindow();
+  assertSharedDemoSettings();
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
   checkpoint(`Preferences capture starting frame=${JSON.stringify(rect)}`);
