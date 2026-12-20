@@ -7,6 +7,14 @@ Use Node 24 or newer and `npm ci --ignore-scripts` with the committed lockfile. 
 - `npm run build && npm run test:gjs` runs the offline GJS smoke tests; GJS and Soup 3 introspection data must be installed.
 - `scripts/runtime-diagnostics.sh` lists local prerequisites and versions. `scripts/runtime-diagnostics.sh test-results/shell.log` filters a saved log for useful failure lines; inspect the complete log too. Logs can contain sensitive data; review them before sharing. For a real host session, the manual journal command in the README is available separately.
 
+## ProPR executor setup and measurement
+
+Run `.propr/setup.sh` to install the committed lockfile with `npm ci --ignore-scripts`; it can be rerun. Use Node 24 or newer on PATH before running it and the checks.
+
+On December 20, 2026, in the ProPR executor, the default Node was 22.23.4; with Node 24.24.0 on PATH, two consecutive `time .propr/setup.sh` runs took 1.234 s and 1.135 s (warm npm cache). `time npm run check` took 3.306 s and passed typecheck, type-aware lint, formatting, build and all 125 Node tests, then failed in the network GJS smoke test: Debian GJS 1.74.2 lacks `Array.toSorted`. The independently run lifecycle and rate-limit GJS smoke tests passed (0.409 s and 0.097 s), as did `time npm run package` (0.265 s). Times are executor-specific, not performance guarantees.
+
+The executor provided unzip, gettext, GLib schema tools, Soup 3, GTK 4 and xauth. It did not provide GNOME Shell or Docker. Native GNOME 51 runtime verification and screenshot checks were therefore unavailable inside ProPR; the isolated integration job remains a CI gate, and screenshot work remains in PR #60. Run the full check with a compatible GJS and verify a real GNOME 51 runtime before release.
+
 ## GNOME 51 isolated integration
 
 With Docker, Node 24, gettext, GLib schema tools, zip and unzip installed:
