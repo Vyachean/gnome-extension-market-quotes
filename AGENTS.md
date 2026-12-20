@@ -1,5 +1,7 @@
 # Development rules
 
+Managers: see [task-setter workflow](docs/task-setter-workflow.md).
+
 ## Quality and architecture
 
 - Target GNOME Shell 51; compatibility must be verified in a real GNOME runtime before a release.
