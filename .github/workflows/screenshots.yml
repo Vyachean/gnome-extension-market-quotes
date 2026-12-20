@@ -77,8 +77,10 @@ jobs:
           import subprocess
           from PIL import Image, ImageChops
 
-          minimum_context = {
-              'panel.png': (100, 20),
+          contextual_padding = {
+              # Padding passed to captureActorGroup/captureRegion, accounting for
+              # the panel crop being clamped at the top of the monitor.
+              'panel.png': (128, 44),
               'popup.png': (40, 30),
               'preferences.png': (0, 0),
           }
@@ -91,9 +93,15 @@ jobs:
               assert crop['left'] <= target['x'] and crop['top'] <= target['y'], (name, crop, target)
               assert crop['right'] >= target['x'] + target['width'], (name, crop, target)
               assert crop['bottom'] >= target['y'] + target['height'], (name, crop, target)
-              context_width, context_height = minimum_context[name]
-              assert image.width >= target['width'] + context_width, (name, image.size, target)
-              assert image.height >= target['height'] + context_height, (name, image.size, target)
+              horizontal_padding, vertical_padding = contextual_padding[name]
+              assert image.width >= target['width'] + horizontal_padding, (
+                  name, image.size, target, horizontal_padding,
+              )
+              # The panel target touches the top edge, so only its 44 px
+              # lower padding is expected; other images use total context.
+              assert image.height >= target['height'] + vertical_padding, (
+                  name, image.size, target, vertical_padding,
+              )
               assert image.getbbox() is not None, f'{name} is blank'
               return metadata
 
