@@ -16,14 +16,16 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
-function hasRateUpdater(value: unknown): value is {
+interface RateUpdatableExtension {
   indicatorCollection: {
     indicators: (
       | { onUpdatePriceData: (data: { date: Date; value: number }[]) => void }
       | undefined
     )[];
   };
-} {
+}
+
+function hasRateUpdater(value: unknown): value is RateUpdatableExtension {
   if (typeof value !== "object" || value === null || !("indicatorCollection" in value)) {
     return false;
   }
@@ -58,6 +60,16 @@ function assertWidths(
     base.width === baseWidth && quote.width === quoteWidth,
     `${label} resized a calculator entry`,
   );
+}
+
+async function waitForRateUpdater(extension: unknown): Promise<RateUpdatableExtension> {
+  for (let attempt = 0; attempt < 100 && !hasRateUpdater(extension); attempt += 1) {
+    // Let a pending GSettings change finish rebuilding the collection before inspecting it.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- wait for real Shell initialization
+    await wait(20);
+  }
+  assert(hasRateUpdater(extension), "Indicator rate update unavailable for layout regression");
+  return extension;
 }
 
 function assertCenteredWhenUnclamped(button: St.Widget, menu: { actor: St.Widget }): void {
@@ -114,8 +126,7 @@ export async function checkCalculatorLayout(): Promise<void> {
     "long calculator input",
   );
 
-  const extension = Main.extensionManager.lookup(UUID);
-  assert(hasRateUpdater(extension), "Indicator rate update unavailable for layout regression");
+  const extension = await waitForRateUpdater(Main.extensionManager.lookup(UUID));
   extension.indicatorCollection.indicators[0]?.onUpdatePriceData([
     { date: new Date(), value: 987_654_321.123 },
   ]);

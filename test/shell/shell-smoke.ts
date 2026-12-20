@@ -8,7 +8,7 @@ import { assert } from "./assert.js";
 import { checkCalculatorLayout } from "./calculator-layout-smoke.js";
 import { checkCalculatorInput } from "./calculator-input-smoke.js";
 import { isAmountEditingValue } from "../../src/quick-calculator-view.js";
-import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
+import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -155,6 +155,12 @@ async function checkSettings(
 ): Promise<void> {
   const [first, second] = valid;
   settings.set_strv("indicators", [...valid]);
+  const readBack = settings.get_strv("indicators");
+  assert(readBack.length === valid.length, "Indicator fixture read-back count changed");
+  for (const [index, raw] of readBack.entries()) {
+    assert(raw === valid[index], `Indicator fixture read-back changed at ${index}`);
+    parseIndicator(raw);
+  }
   await count(2);
   await checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
