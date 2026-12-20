@@ -1,4 +1,5 @@
 import GLib from "gi://GLib";
+import type Meta from "gi://Meta";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
@@ -8,6 +9,39 @@ const EXPECTED_INDICATORS = [
   { api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" },
   { api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" },
 ];
+
+export function preferencesWindowDiagnostics(actors: Meta.WindowActor[]): string {
+  return JSON.stringify(
+    actors.map((actor) => {
+      const window = actor.meta_window;
+      if (window === null) {
+        return { mapped: actor.mapped, title: null, visible: actor.visible };
+      }
+      const frame = window.get_frame_rect();
+      return {
+        frame: `${frame.x},${frame.y},${frame.width},${frame.height}`,
+        mapped: actor.mapped,
+        title: window.get_title(),
+        visible: actor.visible,
+        wmClass: window.get_wm_class(),
+      };
+    }),
+  );
+}
+
+export function captureSessionEnvironment(): string {
+  return JSON.stringify(
+    Object.fromEntries(
+      [
+        "DISPLAY",
+        "GDK_BACKEND",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "XDG_SESSION_TYPE",
+      ].map((key) => [key, GLib.getenv(key)]),
+    ),
+  );
+}
 
 export function assertDemoIndicatorValues(rawValues: readonly string[], source: string): void {
   assert(rawValues.length === EXPECTED_INDICATORS.length, `${source}: expected two indicator rows`);

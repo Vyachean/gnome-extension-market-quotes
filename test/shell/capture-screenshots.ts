@@ -21,6 +21,8 @@ import {
 import {
   assertDemoIndicatorValues,
   assertSharedDemoSettings,
+  captureSessionEnvironment,
+  preferencesWindowDiagnostics,
   replaceDemoIndicators,
 } from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
@@ -169,7 +171,9 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
 async function findPreferencesAttempt(attempt: number): Promise<Meta.Window | undefined> {
   const actors = windowActors();
   const window = findPreferencesWindow(actors);
-  console.info(`Preferences startup ${attempt}/150 titles=${JSON.stringify(windowTitles(actors))}`);
+  console.info(
+    `Preferences startup ${attempt}/150 windows=${preferencesWindowDiagnostics(actors)}`,
+  );
   const actor = findWindowActor(actors, window);
   if (window !== undefined && actor !== undefined && actor.mapped && actor.visible) {
     return window;
@@ -218,17 +222,11 @@ async function settlePreferencesAttempt(
 
 async function findPreferences(): Promise<Meta.Window> {
   const window = await findPreferencesAttempt(1);
-  assert(window !== undefined, "Preferences window did not map");
+  assert(
+    window !== undefined,
+    `Preferences window did not map; session=${captureSessionEnvironment()}`,
+  );
   return window;
-}
-
-function settlePreferences(window: Meta.Window): Promise<Meta.Window> {
-  return settlePreferencesAttempt(window, 1, "", 0);
-}
-
-async function preferencesWindow(): Promise<Meta.Window> {
-  const window = await findPreferences();
-  return settlePreferences(window);
 }
 
 export async function run(): Promise<void> {
@@ -273,10 +271,12 @@ export async function run(): Promise<void> {
   );
   const { openPreferences } = extension;
   assert(typeof openPreferences === "function", "Preferences opener unavailable");
+  assertSharedDemoSettings();
+  checkpoint(`Preferences session before launch ${captureSessionEnvironment()}`);
   checkpoint("Preferences launch requested");
   await Promise.resolve(openPreferences.call(extension));
   checkpoint("Preferences launch completed");
-  const window = await preferencesWindow();
+  const window = await settlePreferencesAttempt(await findPreferences(), 1, "", 0);
   assertSharedDemoSettings();
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
