@@ -17,6 +17,10 @@ function isShellGlobal(value: unknown): value is Shell.Global {
   return typeof value === "object" && value !== null && "stage" in value;
 }
 
+function currentText(entry: St.Entry): string {
+  return entry.text;
+}
+
 function keyDevice(): Clutter.VirtualInputDevice {
   const shellGlobal = Reflect.get(globalThis, "global") as unknown;
   if (!isShellGlobal(shellGlobal)) {
@@ -91,7 +95,7 @@ async function checkEntryInput(
   assert(conversionEntry.text === conversionBeforePaste, "Malformed paste changed the conversion");
   assert(
     entry.clutter_text.get_selection() === beforePaste,
-    "Rejected paste did not preserve the selection",
+    `Rejected paste did not preserve the selection (text=${entry.text}, cursor=${entry.clutter_text.get_cursor_position()}, bound=${entry.clutter_text.get_selection_bound()}, selection=${entry.clutter_text.get_selection()})`,
   );
 
   await setClipboardText(`0${decimalSeparator}75`);
@@ -106,6 +110,18 @@ async function checkEntryInput(
   assert(entry.text === "12", "Malformed paste replaced selected amount");
   assert(entry.clutter_text.get_selection() === "12", "Rejected paste lost selection");
 
+  // A standalone deletion must retire the native replacement snapshot before
+  // The next key is inserted.
+  await sendKeys(device, Clutter.KEY_BackSpace);
+  assert(currentText(entry) === "", "Backspace did not delete the selected amount");
+  await sendKeys(device, Clutter.KEY_3, Clutter.KEY_4);
+  assert(
+    currentText(entry) === "34",
+    "Typing after standalone deletion used stale replacement state",
+  );
+
+  entry.text = beforePaste;
+  entry.grab_key_focus();
   entry.clutter_text.set_cursor_position(entry.text.length);
   await sendKeys(device, Clutter.KEY_e, Clutter.KEY_plus, Clutter.KEY_2);
   assert(entry.text === `${beforePaste}e+2`, "Valid scientific notation was rejected");
