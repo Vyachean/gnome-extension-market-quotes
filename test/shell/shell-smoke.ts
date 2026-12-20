@@ -94,14 +94,24 @@ function hasLabel(index: number, prefix: string): boolean {
 }
 
 function checkEditingGrammar(decimalSeparator: string): void {
-  for (const value of ["", ".", "1.", "1e", "1e+"]) {
+  for (const value of ["", decimalSeparator, `1${decimalSeparator}`, "1e", "1e+"]) {
     assert(isAmountEditingValue(value, decimalSeparator), `Editing state ${value} was rejected`);
   }
-  for (const value of ["e", ".e", ".e+", "1.e", "1.e+", "letters"]) {
+  for (const value of [
+    "e",
+    `${decimalSeparator}e`,
+    `${decimalSeparator}e+`,
+    `1${decimalSeparator}e`,
+    `1${decimalSeparator}e+`,
+    "letters",
+  ]) {
     assert(
       !isAmountEditingValue(value, decimalSeparator),
       `Invalid editing state ${value} was accepted`,
     );
+  }
+  if (decimalSeparator !== ".") {
+    assert(!isAmountEditingValue(".", decimalSeparator), "Inactive decimal separator was accepted");
   }
 }
 
