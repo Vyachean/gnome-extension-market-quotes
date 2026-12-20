@@ -29,7 +29,7 @@ jobs:
       - name: Install packaging and image review tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3-pil
+          sudo apt-get install -y --no-install-recommends gettext libglib2.0-bin python3-pil tesseract-ocr
       - run: npm ci --ignore-scripts
       - run: npm run build && npm run package
       - name: Prepare capture test files in Docker context
@@ -74,6 +74,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import json
+          import subprocess
           from PIL import Image, ImageChops
 
           minimum_context = {
@@ -96,6 +97,21 @@ jobs:
               assert image.getbbox() is not None, f'{name} is blank'
               return metadata
 
+          def validate_preferences_rows(path):
+              result = subprocess.run(
+                  ['tesseract', str(path), 'stdout', '--psm', '11'],
+                  check=True, capture_output=True, text=True,
+              )
+              recognized = ''.join(
+                  character for character in result.stdout.upper() if character.isalnum()
+              )
+              assert 'USDGEL' in recognized, (
+                  f'{path} is missing the rendered USD/GEL indicator row: {result.stdout!r}'
+              )
+              assert 'BTCUSD' in recognized, (
+                  f'{path} is missing the rendered BTC/USD indicator row: {result.stdout!r}'
+              )
+
           for name in ('panel.png', 'popup.png', 'preferences.png'):
               first_dir = Path('artifacts/screenshots/run-1')
               second_dir = Path('artifacts/screenshots/run-2')
@@ -107,7 +123,12 @@ jobs:
               assert first.size == second.size, (name, first.size, second.size)
               difference = ImageChops.difference(first, second)
               assert difference.getbbox() is None, f'{name} differs between independent captures'
-              first.save(Path('artifacts/screenshots') / name)
+              exported = Path('artifacts/screenshots') / name
+              first.save(exported)
+              if name == 'preferences.png':
+                  validate_preferences_rows(first_dir / name)
+                  validate_preferences_rows(second_dir / name)
+                  validate_preferences_rows(exported)
               print(f'{name}: {first.width}x{first.height}; independent decoded pixels match')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
