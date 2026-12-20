@@ -18,7 +18,7 @@ import {
   windowActors,
   windowTitles,
 } from "./capture-boundary.js";
-import { assertSharedDemoSettings } from "./capture-settings.js";
+import { assertSharedDemoSettings, replaceDemoIndicators } from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -231,7 +231,7 @@ async function preferencesWindow(): Promise<Meta.Window> {
 
 export async function run(): Promise<void> {
   checkpoint("Starting Market Quotes screenshot capture");
-  settingsForDemo();
+  await replaceDemoIndicators(settingsForDemo);
   dismissOverlays();
   await waitUntil(
     () =>
