@@ -1,4 +1,6 @@
 import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+import Meta from "gi://Meta";
 import type Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -161,6 +163,101 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   checkpoint("Quote popup hidden and layout settled");
 }
 
+function preparePreferencesEnvironment(): void {
+  const extension = Main.extensionManager.lookup(UUID);
+  assert(extension.hasPrefs, "Extension preferences unavailable");
+  const schemaDir = extension.dir.get_child("schemas").get_path();
+  assert(schemaDir !== null, "Installed extension schema directory unavailable");
+  assert(GLib.setenv("GSETTINGS_SCHEMA_DIR", schemaDir, true), "Could not set schema directory");
+  assert(GLib.setenv("GDK_BACKEND", "wayland", true), "Could not set preferences backend");
+  assert(
+    GLib.setenv("WAYLAND_DISPLAY", "gnome-shell-test-display", true),
+    "Could not set preferences display",
+  );
+  // The test tool gives Shell a private XDG directory and keyfile settings backend.
+  // D-Bus activated services otherwise inherit the outer session's environment.
+  const variables = [
+    "GSETTINGS_SCHEMA_DIR",
+    "GSETTINGS_BACKEND",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
+    "GDK_BACKEND",
+    "WAYLAND_DISPLAY",
+  ];
+  const [started, stdout, stderr, status] = GLib.spawn_sync(
+    null,
+    ["dbus-update-activation-environment", ...variables],
+    null,
+    GLib.SpawnFlags.SEARCH_PATH,
+    null,
+  );
+  console.info(
+    `Activation environment stdout: ${new TextDecoder().decode(stdout ?? new Uint8Array())}`,
+  );
+  console.info(
+    `Activation environment stderr: ${new TextDecoder().decode(stderr ?? new Uint8Array())}`,
+  );
+  assert(started, "Could not start dbus-update-activation-environment");
+  assert(GLib.spawn_check_wait_status(status), "Could not update D-Bus activation environment");
+}
+
+function windows(): Meta.WindowActor[] {
+  const shell: unknown = Reflect.get(globalThis, "global");
+  assert(
+    typeof shell === "object" && shell !== null && "get_window_actors" in shell,
+    "Window list unavailable",
+  );
+  const getActors: unknown = shell.get_window_actors;
+  assert(typeof getActors === "function", "Window list unavailable");
+  const actors: unknown = getActors.call(shell);
+  assert(Array.isArray(actors), "Window list unavailable");
+  return actors.filter(
+    (actor: unknown): actor is Meta.WindowActor => actor instanceof Meta.WindowActor,
+  );
+}
+
+function preferences(): Meta.WindowActor | undefined {
+  return windows().find(
+    (actor) => actor.get_meta_window()?.get_title() === "Market Quotes" && actor.mapped,
+  );
+}
+
+async function capturePreferences(): Promise<void> {
+  preparePreferencesEnvironment();
+  assert(Main.extensionManager.openExtensionPrefs(UUID, "", {}), "Could not open preferences");
+  try {
+    await waitUntil(() => preferences() !== undefined, "preferences window mapping");
+  } catch (error) {
+    checkpoint(
+      `Preferences window timeout; windows: ${JSON.stringify(
+        windows().map((actor) => ({
+          mapped: actor.mapped,
+          title: actor.get_meta_window()?.get_title(),
+          wm_class: actor.get_meta_window()?.get_wm_class(),
+        })),
+      )}`,
+    );
+    throw error;
+  }
+  await sleep(1000);
+  const actor = preferences();
+  assert(actor !== undefined, "Preferences window disappeared");
+  const window = actor.get_meta_window();
+  assert(window !== null, "Preferences window unavailable");
+  const { x, y, width, height } = window.get_frame_rect();
+  const { crop, visibleTarget } = contextualCrop({ height, width, x, y }, 40, 30);
+  await captureRegion(
+    "preferences.png",
+    crop.left,
+    crop.top,
+    crop.right - crop.left,
+    crop.bottom - crop.top,
+    visibleTarget,
+    [visibleTarget],
+  );
+}
+
 export async function run(): Promise<void> {
   checkpoint("Starting Market Quotes screenshot capture");
   settingsForDemo();
@@ -193,6 +290,7 @@ export async function run(): Promise<void> {
   const menuValue: unknown = target.menu;
   assert(isIndicatorMenu(menuValue), "Unexpected menu");
   await capturePopup(menuValue);
+  await capturePreferences();
   checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
 }
 
