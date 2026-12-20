@@ -6,7 +6,9 @@ set -euo pipefail
 # the same session database.
 capture_dconf_dir="$(mktemp -d)"
 trap 'rm -rf "$capture_dconf_dir"' EXIT
-printf 'user-db:%s/user\n' "$capture_dconf_dir" > "$capture_dconf_dir/profile"
+export XDG_RUNTIME_DIR="$capture_dconf_dir/runtime"
+install -d -m 0700 "$XDG_RUNTIME_DIR/dconf"
+printf 'user-db:user\n' > "$capture_dconf_dir/profile"
 export DCONF_PROFILE="$capture_dconf_dir/profile"
 
 set_and_verify() {
