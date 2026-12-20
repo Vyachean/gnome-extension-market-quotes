@@ -220,7 +220,7 @@ export function createCalculatorMenuItems(
   menu.addMenuItem(baseRow);
   menu.addMenuItem(quoteRow);
   const hint = new PopupMenu.PopupMenuItem("", { activate: false, can_focus: false, hover: false });
-  hint.label.set_style("max-width: 18em;");
+  hint.label.add_style_class_name("market-quotes-calculator-hint");
   hint.label.clutter_text.set_line_wrap(true);
   menu.addMenuItem(hint);
   baseEntry.clutter_text.connect("text-changed", () => {
