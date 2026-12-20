@@ -3,6 +3,7 @@ import Clutter from "gi://Clutter";
 import GObject from "gi://GObject";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
+import { idleAdd } from "./timeouts.js";
 
 import {
   calculate,
@@ -100,9 +101,24 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     const cursor = text.get_cursor_position();
     const bound = text.get_selection_bound();
     if (cursor !== bound && start === Math.min(cursor, bound) && end === Math.max(cursor, bound)) {
-      replacement ??= { end, start, value: text.text };
-      acceptedValue = replacement.value;
-      acceptedSelection = { end: replacement.end, start: replacement.start };
+      const pending = { end, start, value: text.text };
+      replacement = pending;
+      acceptedValue = pending.value;
+      acceptedSelection = { end: pending.end, start: pending.start };
+      // A standalone Delete/Backspace has no following insert-text signal.
+      // Retire this snapshot after the native key event had a chance to insert.
+      idleAdd(() => {
+        if (replacement === pending) {
+          replacement = undefined;
+          if (isAmountEditingValue(text.text, decimalSeparator)) {
+            acceptedValue = text.text;
+            acceptedSelection = {
+              end: text.get_selection_bound(),
+              start: text.get_cursor_position(),
+            };
+          }
+        }
+      });
     }
   });
   text.connect("insert-text", (actor, inserted: string, position: number) => {
@@ -120,8 +136,15 @@ function connectEntryInputHandling(entry: St.Entry, decimalSeparator: string): v
     if (!isAmountEditingValue(candidate, decimalSeparator)) {
       GObject.signal_stop_emission_by_name(actor, "insert-text");
       if (pendingReplacement !== undefined) {
-        text.text = pendingReplacement.value;
-        text.set_selection(pendingReplacement.start, pendingReplacement.end);
+        // StEntry/Clutter.Text updates the cursor after insert-text handlers
+        // Returns. Restore after that native update so it cannot collapse the
+        // Selection we need to preserve for the rejected paste.
+        idleAdd(() => {
+          text.text = pendingReplacement.value;
+          text.set_selection(pendingReplacement.start, pendingReplacement.end);
+          acceptedValue = pendingReplacement.value;
+          acceptedSelection = { end: pendingReplacement.end, start: pendingReplacement.start };
+        });
       }
     }
   });
