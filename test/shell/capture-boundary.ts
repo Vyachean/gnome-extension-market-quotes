@@ -1,14 +1,12 @@
 import Gio from "gi://Gio";
 import type Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
-import type Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 
 interface ShellGlobal {
-  get_window_actors: () => Meta.WindowActor[];
   stage: Clutter.Stage;
 }
 
@@ -23,9 +21,7 @@ function isShellGlobal(value: unknown): value is ShellGlobal {
     "get_height" in stage &&
     typeof stage.get_height === "function" &&
     "get_width" in stage &&
-    typeof stage.get_width === "function" &&
-    "get_window_actors" in value &&
-    typeof value.get_window_actors === "function"
+    typeof stage.get_width === "function"
   );
 }
 
@@ -84,43 +80,6 @@ export async function closePopup(menu: {
   menu.close({ animate: false });
   await waitUntil(() => !menu.isOpen && !menu.actor.visible, "quote popup close and actor hide");
   await sleep(100);
-}
-
-export function windowActors(): Meta.WindowActor[] {
-  return shellGlobal().get_window_actors();
-}
-
-export function windowTitles(actors: Meta.WindowActor[]): string[] {
-  const titles: string[] = [];
-  for (const actor of actors) {
-    titles.push(actor.meta_window?.get_title() ?? "");
-  }
-  return titles;
-}
-
-export function findWindowActor(
-  actors: Meta.WindowActor[],
-  window: Meta.Window | undefined,
-): Meta.WindowActor | undefined {
-  if (window === undefined) {
-    return undefined;
-  }
-  for (const actor of actors) {
-    if (actor.meta_window === window) {
-      return actor;
-    }
-  }
-  return undefined;
-}
-
-export function findPreferencesWindow(actors: Meta.WindowActor[]): Meta.Window | undefined {
-  for (const actor of actors) {
-    const window = actor.meta_window;
-    if (window !== null && window.get_title().includes("Market Quotes")) {
-      return window;
-    }
-  }
-  return undefined;
 }
 
 export function stageSize(): { height: number; width: number } {

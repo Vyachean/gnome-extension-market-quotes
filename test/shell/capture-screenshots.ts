@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import type Clutter from "gi://Clutter";
 import St from "gi://St";
-import type Meta from "gi://Meta";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import {
@@ -11,19 +10,9 @@ import {
   closePopup,
   containsLabel,
   countEntries,
-  findWindowActor,
-  findPreferencesWindow,
   sleep,
   waitUntil,
-  windowActors,
 } from "./capture-boundary.js";
-import {
-  assertDemoIndicatorValues,
-  captureSessionEnvironment,
-  preferencesWindowDiagnostics,
-  replaceDemoIndicators,
-  settlePreferencesWindow,
-} from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
 
 const UUID = "market-quotes@vyachean.github.io";
@@ -31,6 +20,19 @@ const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
   JSON.stringify({ api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" }),
 ];
+
+function settingsForDemo(): void {
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
+  settings.set_boolean("first-run", false);
+  settings.set_strv("indicators", DEMO_INDICATORS);
+  Gio.Settings.sync();
+  const actual = settings.get_strv("indicators");
+  assert(
+    actual.length === DEMO_INDICATORS.length &&
+      actual.every((value, index) => value === DEMO_INDICATORS[index]),
+    "Shell settings differ from serialized demo fixture",
+  );
+}
 
 function fixture(base: string, quote: string, value: number, date: Date): void {
   const found: unknown = Main.extensionManager.lookup(UUID);
@@ -91,14 +93,6 @@ function isIndicatorMenu(value: unknown): value is IndicatorMenu {
     value.actor instanceof St.Widget
   );
 }
-function settingsForDemo(): void {
-  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
-  settings.set_boolean("first-run", false);
-  settings.set_strv("indicators", DEMO_INDICATORS);
-  Gio.Settings.sync();
-  assertDemoIndicatorValues(settings.get_strv("indicators"), "Shell settings readback");
-}
-
 function capturePanelClock(): void {
   const clockValue: unknown = Main.panel.statusArea.dateMenu;
   assert(
@@ -167,35 +161,9 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   checkpoint("Quote popup hidden and layout settled");
 }
 
-async function findPreferencesAttempt(attempt: number): Promise<Meta.Window | undefined> {
-  const actors = windowActors();
-  const window = findPreferencesWindow(actors);
-  console.info(
-    `Preferences startup ${attempt}/150 windows=${preferencesWindowDiagnostics(actors)}`,
-  );
-  const actor = findWindowActor(actors, window);
-  if (window !== undefined && actor !== undefined && actor.mapped && actor.visible) {
-    return window;
-  }
-  if (attempt === 150) {
-    return undefined;
-  }
-  await sleep(100);
-  return findPreferencesAttempt(attempt + 1);
-}
-
-async function findPreferences(): Promise<Meta.Window> {
-  const window = await findPreferencesAttempt(1);
-  assert(
-    window !== undefined,
-    `Preferences window did not map; session=${captureSessionEnvironment()}`,
-  );
-  return window;
-}
-
 export async function run(): Promise<void> {
   checkpoint("Starting Market Quotes screenshot capture");
-  await replaceDemoIndicators(settingsForDemo);
+  settingsForDemo();
   dismissOverlays();
   await waitUntil(
     () =>
@@ -225,33 +193,6 @@ export async function run(): Promise<void> {
   const menuValue: unknown = target.menu;
   assert(isIndicatorMenu(menuValue), "Unexpected menu");
   await capturePopup(menuValue);
-
-  const found: unknown = Main.extensionManager.lookup(UUID);
-  assert(typeof found === "object" && found !== null, "Extension unavailable");
-  const extension: unknown = "stateObj" in found ? found.stateObj : found;
-  assert(
-    typeof extension === "object" && extension !== null && "openPreferences" in extension,
-    "Extension preferences unavailable",
-  );
-  const { openPreferences } = extension;
-  assert(typeof openPreferences === "function", "Preferences opener unavailable");
-  checkpoint(`Preferences session before launch ${captureSessionEnvironment()}`);
-  checkpoint("Preferences launch requested");
-  await Promise.resolve(openPreferences.call(extension));
-  checkpoint("Preferences launch completed");
-  const window = await settlePreferencesWindow(await findPreferences());
-  const rect = window.get_frame_rect();
-  assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
-  checkpoint(`Preferences capture starting frame=${JSON.stringify(rect)}`);
-  await captureRegion(
-    "preferences.png",
-    rect.x - 24,
-    rect.y - 24,
-    rect.width + 48,
-    rect.height + 48,
-    { height: rect.height, width: rect.width, x: rect.x, y: rect.y },
-  );
-  checkpoint("Preferences PNG capture completed");
   checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
 }
 

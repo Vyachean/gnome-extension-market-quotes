@@ -149,7 +149,7 @@ precision continues to use the extension's preserved legacy metadata.
 
 Use Node.js 24+, GJS, gettext, GLib schema tools and Python 3. Run `npm ci --ignore-scripts` and `npm run check`. Build archives with `npm run build && npm run package`. GNOME Shell 51 integration tests run in CI.
 
-To generate the three rendered demonstration screenshots, run the **Demonstration screenshots** workflow manually from GitHub Actions, or run `gh workflow run screenshots.yml`. It runs the packaged extension in the same offline GNOME Shell 51 container as integration CI and uploads panel, popup and preferences captures plus logs. The workflow captures the scenario twice and checks decoded PNG pixels match before it reports the images as suitable for visual review; generated artifacts are not published automatically.
+To generate the rendered panel and popup demonstration screenshots, run the **Demonstration screenshots** workflow manually from GitHub Actions, or run `gh workflow run screenshots.yml`. It runs the packaged extension in the same offline GNOME Shell 51 container as integration CI and uploads panel and popup captures plus logs. The workflow captures the scenario twice and checks decoded PNG pixels match before it reports the images as suitable for visual review; generated artifacts are not published automatically.
 
 On most systems you can use `journalctl /usr/bin/gnome-shell -f` to get log output from this (and other) extensions.
 
