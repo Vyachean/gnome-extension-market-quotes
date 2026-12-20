@@ -1,5 +1,7 @@
 # Development rules
 
+Managers: see [task-setter workflow](docs/task-setter-workflow.md).
+
 ## Quality and architecture
 
 - Target GNOME Shell 51; compatibility must be verified in a real GNOME runtime before a release.
@@ -21,6 +23,10 @@
 - Fix known failures attributable to the change before declaring it ready. Do not suppress checks, weaken rules or remove tests to obtain a pass. If a required check cannot run locally, identify the missing prerequisite and rely on the corresponding CI gate; do not claim it passed.
 - Report the checks actually run, their results, remaining acceptance gaps and any checks deferred to CI. An incomplete or failing change is not ready for acceptance; report a genuine blocker explicitly rather than claiming completion.
 - Local preflight complements, not replaces, required CI and release/runtime verification. Keep the full merge gate unchanged.
+
+## Targeted development commands
+
+- See [development and runtime checks](docs/development.md) for targeted Node, GJS and isolated GNOME 51 commands, diagnostics, prerequisites and upstream API references.
 
 ## External data and reliability
 

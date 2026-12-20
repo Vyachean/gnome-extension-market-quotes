@@ -61,8 +61,10 @@ jobs:
           if [[ "$http_status" == 404 ]]; then :
           elif [[ "$http_status" == 200 && "$request_status" == 0 ]]; then echo "Release already exists" >&2; exit 1
           else echo "Unable to determine release state (HTTP ${http_status:-unknown}, gh exit $request_status)" >&2; exit 1; fi
-          echo "version=$next" >> "$GITHUB_OUTPUT"
-          echo "branch=release/version-$next" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$next"
+            echo "branch=release/version-$next"
+          } >> "$GITHUB_OUTPUT"
       - name: Reuse or create the matching review PR
         env:
           GH_TOKEN: ${{ github.token }}

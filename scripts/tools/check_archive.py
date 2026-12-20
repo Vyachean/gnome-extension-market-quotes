@@ -46,12 +46,15 @@ with ZipFile(path) as archive:
     if archive.getinfo("metadata.json").file_size > 64 * 1024:
         raise SystemExit("Metadata exceeds size limit")
     metadata = json.loads(archive.read("metadata.json"))
+    package = json.loads((SOURCE.parent / "package.json").read_text(encoding="utf-8"))
     if not isinstance(metadata, dict) or metadata.get("uuid") != UUID or metadata.get("settings-schema") != SCHEMA or metadata.get("gettext-domain") != DOMAIN or metadata.get("shell-version") != ["51"]:
         raise SystemExit("Unexpected extension identity or compatibility")
     for field in ("name", "description"):
         value = metadata.get(field)
         if not isinstance(value, str) or not value.strip():
             raise SystemExit(f"Missing metadata field: {field}")
+    if metadata.get("version-name") != package.get("version"):
+        raise SystemExit("Packaged version-name does not match package.json version")
     schema = ET.fromstring(archive.read(f"schemas/{SCHEMA}.gschema.xml"))
     identities = [(node.get("id"), node.get("path")) for node in schema.findall("schema")]
     if identities != [(SCHEMA, "/org/gnome/shell/extensions/market-quotes/")]:
