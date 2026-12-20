@@ -3,7 +3,15 @@ import type Meta from "gi://Meta";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
-import { checkpoint, closePopup, sleep, waitUntil } from "./capture-boundary.js";
+import {
+  checkpoint,
+  closePopup,
+  findWindowActor,
+  sleep,
+  waitUntil,
+  windowActors,
+  windowTitles,
+} from "./capture-boundary.js";
 
 const EXPECTED_INDICATORS = [
   { api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" },
@@ -27,6 +35,47 @@ export function preferencesWindowDiagnostics(actors: Meta.WindowActor[]): string
       };
     }),
   );
+}
+
+export function settlePreferencesWindow(window: Meta.Window): Promise<Meta.Window> {
+  async function settleAttempt(
+    previous: string,
+    stableFrames: number,
+    attempt: number,
+  ): Promise<Meta.Window> {
+    await sleep(100);
+    for (const source of Main.messageTray.getSources()) {
+      for (let index = source.notifications.length - 1; index >= 0; index -= 1) {
+        source.notifications[index]?.destroy();
+      }
+    }
+    Main.overview.hide();
+    const actor = findWindowActor(windowActors(), window);
+    const rect = window.get_frame_rect();
+    const frame = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+    const settled =
+      Boolean(actor?.mapped) &&
+      Boolean(actor?.visible) &&
+      rect.width > 0 &&
+      rect.height > 0 &&
+      !Main.overview.visible &&
+      !Main.messageTray.visible;
+    const nextStableFrames = settled && frame === previous ? stableFrames + 1 : 0;
+    const titles = windowTitles(windowActors());
+    console.info(
+      `Preferences settle ${attempt}/150 titles=${JSON.stringify(titles)} mapped=${actor?.mapped ?? false} visible=${actor?.visible ?? false} frame=${frame} stable=${nextStableFrames}`,
+    );
+    if (nextStableFrames >= 3) {
+      return window;
+    }
+    if (attempt === 150) {
+      throw new Error(
+        "Preferences window did not remain mapped with a stable frame for three frames",
+      );
+    }
+    return settleAttempt(frame, nextStableFrames, attempt + 1);
+  }
+  return settleAttempt("", 0, 1);
 }
 
 export function captureSessionEnvironment(): string {

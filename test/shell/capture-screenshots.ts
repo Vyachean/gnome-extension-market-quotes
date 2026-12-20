@@ -16,13 +16,13 @@ import {
   sleep,
   waitUntil,
   windowActors,
-  windowTitles,
 } from "./capture-boundary.js";
 import {
   assertDemoIndicatorValues,
   captureSessionEnvironment,
   preferencesWindowDiagnostics,
   replaceDemoIndicators,
+  settlePreferencesWindow,
 } from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
 
@@ -184,41 +184,6 @@ async function findPreferencesAttempt(attempt: number): Promise<Meta.Window | un
   return findPreferencesAttempt(attempt + 1);
 }
 
-async function settlePreferencesAttempt(
-  window: Meta.Window,
-  attempt: number,
-  previous: string,
-  stableFrames: number,
-): Promise<Meta.Window> {
-  await sleep(100);
-  clearNotifications();
-  Main.overview.hide();
-  const actor = findWindowActor(windowActors(), window);
-  const rect = window.get_frame_rect();
-  const frame = `${rect.x},${rect.y},${rect.width},${rect.height}`;
-  const settled =
-    Boolean(actor?.mapped) &&
-    Boolean(actor?.visible) &&
-    rect.width > 0 &&
-    rect.height > 0 &&
-    !Main.overview.visible &&
-    !Main.messageTray.visible;
-  const stable = settled && frame === previous ? stableFrames + 1 : 0;
-  const titles = windowTitles(windowActors());
-  console.info(
-    `Preferences settle ${attempt}/150 titles=${JSON.stringify(titles)} mapped=${actor?.mapped ?? false} visible=${actor?.visible ?? false} frame=${frame} stable=${stable}`,
-  );
-  if (stable >= 3) {
-    return window;
-  }
-  if (attempt === 150) {
-    throw new Error(
-      "Preferences window did not remain mapped with a stable frame for three frames",
-    );
-  }
-  return settlePreferencesAttempt(window, attempt + 1, frame, stable);
-}
-
 async function findPreferences(): Promise<Meta.Window> {
   const window = await findPreferencesAttempt(1);
   assert(
@@ -274,7 +239,7 @@ export async function run(): Promise<void> {
   checkpoint("Preferences launch requested");
   await Promise.resolve(openPreferences.call(extension));
   checkpoint("Preferences launch completed");
-  const window = await settlePreferencesAttempt(await findPreferences(), 1, "", 0);
+  const window = await settlePreferencesWindow(await findPreferences());
   const rect = window.get_frame_rect();
   assert(rect.width >= 500 && rect.height >= 400, "Preferences window too small");
   checkpoint(`Preferences capture starting frame=${JSON.stringify(rect)}`);
