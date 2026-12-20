@@ -16,13 +16,11 @@ import {
   waitUntil,
 } from "./capture-boundary.js";
 import { contextualCrop } from "./contextual-crop.js";
-
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
   JSON.stringify({ api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" }),
 ];
-
 function settingsForDemo(): void {
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   settings.set_boolean("first-run", false);
@@ -35,7 +33,6 @@ function settingsForDemo(): void {
     "Shell settings differ from serialized demo fixture",
   );
 }
-
 function fixture(base: string, quote: string, value: number, date: Date): void {
   const found: unknown = Main.extensionManager.lookup(UUID);
   assert(typeof found === "object" && found !== null, "Extension unavailable");
@@ -79,7 +76,6 @@ interface IndicatorMenu {
   isOpen: boolean;
   actor: St.Widget;
 }
-
 function isIndicatorMenu(value: unknown): value is IndicatorMenu {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -106,12 +102,10 @@ function capturePanelClock(): void {
   clockDisplay.set_text("12:00");
   assert(clockDisplay.text === "12:00", "Panel clock did not accept fixed capture time");
 }
-
 async function capturePanel(button: Clutter.Actor, crypto: Clutter.Actor): Promise<void> {
   capturePanelClock();
   await captureActorGroup("panel.png", [button, crypto], 64, 44);
 }
-
 function clearNotifications(): void {
   for (const source of Main.messageTray.getSources()) {
     for (let index = source.notifications.length - 1; index >= 0; index -= 1) {
@@ -119,12 +113,10 @@ function clearNotifications(): void {
     }
   }
 }
-
 function dismissOverlays(): void {
   Main.overview.hide();
   clearNotifications();
 }
-
 async function capturePopup(menu: IndicatorMenu): Promise<void> {
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
@@ -162,46 +154,60 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   await closePopup(menu);
   checkpoint("Quote popup hidden and layout settled");
 }
-
-function preparePreferencesEnvironment(): void {
+async function preparePreferencesEnvironment(): Promise<void> {
   const extension = Main.extensionManager.lookup(UUID);
   assert(extension.hasPrefs, "Extension preferences unavailable");
   const schemaDir = extension.dir.get_child("schemas").get_path();
   assert(schemaDir !== null, "Installed extension schema directory unavailable");
-  assert(GLib.setenv("GSETTINGS_SCHEMA_DIR", schemaDir, true), "Could not set schema directory");
-  assert(GLib.setenv("GDK_BACKEND", "wayland", true), "Could not set preferences backend");
-  assert(
-    GLib.setenv("WAYLAND_DISPLAY", "gnome-shell-test-display", true),
-    "Could not set preferences display",
-  );
   // The test tool gives Shell a private XDG directory and keyfile settings backend.
   // D-Bus activated services otherwise inherit the outer session's environment.
-  const variables = [
-    "GSETTINGS_SCHEMA_DIR",
+  const environment: Record<string, string> = {
+    GDK_BACKEND: "wayland",
+    GSETTINGS_SCHEMA_DIR: schemaDir,
+    WAYLAND_DISPLAY: GLib.getenv("WAYLAND_DISPLAY") ?? "gnome-shell-test-display",
+  };
+  for (const name of [
     "GSETTINGS_BACKEND",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_CACHE_HOME",
-    "GDK_BACKEND",
-    "WAYLAND_DISPLAY",
-  ];
-  const [started, stdout, stderr, status] = GLib.spawn_sync(
-    null,
-    ["dbus-update-activation-environment", ...variables],
-    null,
-    GLib.SpawnFlags.SEARCH_PATH,
-    null,
-  );
-  console.info(
-    `Activation environment stdout: ${new TextDecoder().decode(stdout ?? new Uint8Array())}`,
-  );
-  console.info(
-    `Activation environment stderr: ${new TextDecoder().decode(stderr ?? new Uint8Array())}`,
-  );
-  assert(started, "Could not start dbus-update-activation-environment");
-  assert(GLib.spawn_check_wait_status(status), "Could not update D-Bus activation environment");
+    "XDG_RUNTIME_DIR",
+  ]) {
+    const value = GLib.getenv(name);
+    assert(value !== null && value !== "", `Missing Shell environment variable ${name}`);
+    environment[name] = value;
+  }
+  const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
+  const dbus = "org.freedesktop.DBus";
+  const path = "/org/freedesktop/DBus";
+  const flags = Gio.DBusCallFlags.NONE;
+  const callBus = (method: string, params: GLib.Variant): GLib.Variant =>
+    bus.call_sync(dbus, path, dbus, method, params, null, flags, 5000, null);
+  const reply = callBus("UpdateActivationEnvironment", new GLib.Variant("(a{ss})", [environment]));
+  assert(reply.get_type_string() === "()", "Unexpected activation environment update reply");
+  const service = "org.gnome.Shell.Extensions";
+  const hasOwner = (): boolean => {
+    const result = callBus("NameHasOwner", new GLib.Variant("(s)", [service]));
+    assert(result.get_type_string() === "(b)", "Unexpected service owner reply");
+    const value: unknown = result.deep_unpack();
+    assert(Array.isArray(value) && typeof value[0] === "boolean", "Invalid service owner reply");
+    return value[0];
+  };
+  if (!hasOwner()) {
+    return;
+  }
+  const pidReply = callBus("GetConnectionUnixProcessID", new GLib.Variant("(s)", [service]));
+  assert(pidReply.get_type_string() === "(u)", "Unexpected service process reply");
+  const value: unknown = pidReply.deep_unpack();
+  assert(Array.isArray(value) && typeof value[0] === "number", "Invalid service process reply");
+  const args = ["kill", "-TERM", String(value[0])];
+  const search = GLib.SpawnFlags.SEARCH_PATH;
+  const [started, , stderr, status] = GLib.spawn_sync(null, args, null, search, null);
+  console.info(`Preferences service stop stderr: ${new TextDecoder().decode(stderr ?? undefined)}`);
+  assert(started, "Could not start preferences service stop command");
+  assert(GLib.spawn_check_wait_status(status), "Could not stop preferences service");
+  await waitUntil(() => !hasOwner(), "preferences service shutdown");
 }
-
 function windows(): Meta.WindowActor[] {
   const shell: unknown = Reflect.get(globalThis, "global");
   assert(
@@ -216,15 +222,13 @@ function windows(): Meta.WindowActor[] {
     (actor: unknown): actor is Meta.WindowActor => actor instanceof Meta.WindowActor,
   );
 }
-
 function preferences(): Meta.WindowActor | undefined {
   return windows().find(
     (actor) => actor.get_meta_window()?.get_title() === "Market Quotes" && actor.mapped,
   );
 }
-
 async function capturePreferences(): Promise<void> {
-  preparePreferencesEnvironment();
+  await preparePreferencesEnvironment();
   assert(Main.extensionManager.openExtensionPrefs(UUID, "", {}), "Could not open preferences");
   try {
     await waitUntil(() => preferences() !== undefined, "preferences window mapping");
@@ -257,7 +261,6 @@ async function capturePreferences(): Promise<void> {
     [visibleTarget],
   );
 }
-
 export async function run(): Promise<void> {
   checkpoint("Starting Market Quotes screenshot capture");
   settingsForDemo();
@@ -281,7 +284,6 @@ export async function run(): Promise<void> {
     "Crypto fixture value is not visible in the panel",
   );
   await capturePanel(button, crypto);
-
   const target: unknown = button;
   assert(
     typeof target === "object" && target !== null && "menu" in target,
@@ -293,7 +295,6 @@ export async function run(): Promise<void> {
   await capturePreferences();
   checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
 }
-
 export function finish(): void {
   checkpoint("Market Quotes screenshot capture finished");
 }
