@@ -46,6 +46,13 @@ function hasRateUpdater(value: unknown): value is RateUpdatableExtension {
   );
 }
 
+function extensionStateObject(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("stateObj" in value)) {
+    return undefined;
+  }
+  return value.stateObj;
+}
+
 function assertWidths(
   menu: { actor: St.Widget },
   base: St.Entry,
@@ -63,13 +70,15 @@ function assertWidths(
 }
 
 async function waitForRateUpdater(extension: unknown): Promise<RateUpdatableExtension> {
-  for (let attempt = 0; attempt < 100 && !hasRateUpdater(extension); attempt += 1) {
+  let stateObject = extensionStateObject(extension);
+  for (let attempt = 0; attempt < 100 && !hasRateUpdater(stateObject); attempt += 1) {
     // Let a pending GSettings change finish rebuilding the collection before inspecting it.
     // oxlint-disable-next-line eslint/no-await-in-loop -- wait for real Shell initialization
     await wait(20);
+    stateObject = extensionStateObject(extension);
   }
-  assert(hasRateUpdater(extension), "Indicator rate update unavailable for layout regression");
-  return extension;
+  assert(hasRateUpdater(stateObject), "Indicator rate update unavailable for layout regression");
+  return stateObject;
 }
 
 function assertCenteredWhenUnclamped(button: St.Widget, menu: { actor: St.Widget }): void {
