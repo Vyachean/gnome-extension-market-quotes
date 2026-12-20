@@ -2,7 +2,7 @@
 
 The manager-architect sets tasks and owns semantic acceptance. ProPR GPT/Codex
 executors implement them; GitHub Actions supplies exact-head verification. Vyachean
-owns release decisions. Follow [AGENTS.md](../AGENTS.md) for repository development
+granted the manager standing authority on 2026-12-20 to release verified updates. Follow [AGENTS.md](../AGENTS.md) for repository development
 rules and the merge gate; this document describes the manager's process.
 
 ## Start with the outcome
@@ -81,9 +81,16 @@ their owner.
 Squash-merge only after semantic acceptance and all required checks are green on
 the exact final head, with the branch up to date with `master`. Immediately before
 merging, recheck the live head SHA and checks, and merge with the reviewed `sha`.
-Do not use auto-merge or merge release/version PRs or owner-authored PRs. A merge
-is not completion while any acceptance criterion remains unverified. The manager
-does not make releases, tags, version bumps, or settings changes.
+The manager may review and merge owner-authored PRs through the same gate. Refresh
+stale branches using GitHub's update-branch API; ProPR worktrees cannot merge the
+base. Do not use auto-merge or bypass checks. A merge is not completion while any
+acceptance criterion remains unverified.
+
+Under the owner's standing authority, the manager may drive stable releases of
+verified updates: delegate a version-only PR as described in [RELEASE.md](../RELEASE.md),
+review it, add `release:publish`, and squash-merge it after required checks pass.
+Verify the published release asset and its GitHub API SHA-256 digest. Never make
+tags by hand, move or recreate tags, replace published assets, or change settings.
 
 ## Report
 
