@@ -30,10 +30,12 @@ export function isAmountEditingValue(value: string, decimalSeparator: string): b
   if (normalized === ".") {
     return true;
   }
-  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?$/iu.test(normalized)) {
+  // An incomplete exponent is allowed after a digit, as in `1e` or `1e+`.
+  // A trailing decimal point cannot introduce an exponent, as in `1.e`.
+  if (!/^(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]*)?)$/iu.test(normalized)) {
     return false;
   }
-  return /e[+-]?$/iu.test(normalized) || parseAmount(value, decimalSeparator) !== undefined;
+  return /[0-9]e[+-]?$/iu.test(normalized) || parseAmount(value, decimalSeparator) !== undefined;
 }
 
 export function selectAllOnControlA(
