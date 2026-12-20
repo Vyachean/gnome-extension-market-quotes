@@ -1,4 +1,8 @@
-import { createContextualError, ERROR_MESSAGES, type CircuitBreaker } from "./api-service-utils.js";
+import {
+  createContextualError,
+  isCategorizedError,
+  type CircuitBreaker,
+} from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { QuoteHistory } from "./quote-history.js";
 import type { Target } from "./poll-types.js";
@@ -76,7 +80,7 @@ export function transportDeadlines(
 }
 
 export function preserveRateLimit(state: FailureState): boolean {
-  return state.blockedError?.message === ERROR_MESSAGES.RATE_LIMITED;
+  return isCategorizedError(state.blockedError) && state.blockedError.category === "RATE_LIMITED";
 }
 
 export function resumeTransport(state: FailureState, now: number): FailureState {

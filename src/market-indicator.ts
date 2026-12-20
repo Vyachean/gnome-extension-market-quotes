@@ -7,8 +7,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import type { PriceData, Subscriber } from "./api-service.js";
 import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
-import { HTTPError } from "./http.js";
-import { direction, MAX_ERROR_LENGTH, symbols } from "./indicator-display.js";
+import { direction, formatStatusError, MAX_ERROR_LENGTH, symbols } from "./indicator-display.js";
 import { getProvider } from "./providers/index.js";
 import type { IndicatorOptions } from "./settings.js";
 import {
@@ -283,12 +282,7 @@ export class MarketIndicator implements Subscriber {
       text += `\n${this.extension.gettext("Quote is outdated")}`;
     }
     if (error !== undefined) {
-      let message = this.extension.gettext("Unknown error");
-      if (error instanceof HTTPError) {
-        message = error.format("\n\n");
-      } else if (error instanceof Error) {
-        ({ message } = error);
-      }
+      const message = formatStatusError(error, (value) => this.extension.gettext(value));
       text += `\n\n${message.slice(0, MAX_ERROR_LENGTH)}`;
     }
     this.popupStatus.label.clutter_text.set_text(text);

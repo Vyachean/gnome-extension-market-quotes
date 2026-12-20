@@ -291,3 +291,21 @@ msgstr "значение по умолчанию, умноженное на "
 
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
+
+msgid "Details"
+msgstr "Подробности"
+
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr "Не удалось подключиться к бирже. Проверьте подключение к интернету."
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
+
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
+
+msgid "An unexpected error occurred while fetching price data."
+msgstr "При получении данных о цене произошла непредвиденная ошибка."

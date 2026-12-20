@@ -1,3 +1,6 @@
+import { CircuitBreaker, ERROR_MESSAGES } from "../../src/api-service-utils.js";
+import { updateFailureState } from "../../src/poll-failures.js";
+import { preserveRateLimit } from "../../src/poll-transport.js";
 import { HTTPError } from "../../src/http-error.js";
 import { PollLoop } from "../../src/poll-loop.js";
 import type { Subscriber } from "../../src/poll-types.js";
@@ -34,7 +37,29 @@ function wait(ms: number): Promise<void> {
   });
 }
 
+function checkRateLimitCategory(): void {
+  const initial = {
+    blockedError: undefined,
+    blockedUntil: 0,
+    failures: 0,
+    rateLimitUntil: 0,
+    serverBlockedUntil: 0,
+  };
+  const result = updateFailureState(
+    new HTTPError("Too many requests", 429),
+    initial,
+    new CircuitBreaker(),
+    100,
+    1000,
+  );
+  assert(preserveRateLimit(result.state), "Rate limit category must preserve blocking");
+  const messageOnly = new Error(ERROR_MESSAGES.RATE_LIMITED);
+  const uncategorized = Object.assign(result.state, { blockedError: messageOnly });
+  assert(!preserveRateLimit(uncategorized), "Message text must not determine blocking");
+}
+
 export async function checkRateLimitFallbackAcrossReconnect(): Promise<void> {
+  checkRateLimitCategory();
   const priorRandom = Math.random;
   Math.random = () => 0;
   let now = 0;

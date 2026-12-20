@@ -41,3 +41,7 @@ gschemas.compiled
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Process core dumps
+core
+core.*

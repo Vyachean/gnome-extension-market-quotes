@@ -1,4 +1,4 @@
-import { ERROR_MESSAGES, type CircuitBreaker } from "./api-service-utils.js";
+import { createCategorizedError, type CircuitBreaker } from "./api-service-utils.js";
 import { HTTPError, isErrTooManyRequests, isPairRequestError } from "./http-error.js";
 import { retryDelay } from "./retry-policy.js";
 import * as PollConstants from "./poll-constants.js";
@@ -59,7 +59,7 @@ export function updateFailureState(
   }
   const blocked =
     rateLimited || open
-      ? new Error(rateLimited ? ERROR_MESSAGES.RATE_LIMITED : ERROR_MESSAGES.PROVIDER_DISABLED)
+      ? createCategorizedError(rateLimited ? "RATE_LIMITED" : "PROVIDER_DISABLED")
       : undefined;
   return {
     blocked,

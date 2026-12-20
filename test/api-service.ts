@@ -97,7 +97,8 @@ await describe("Error Context Wrapping", async () => {
     const originalError = new Error("fetch failed");
     const wrapped = createContextualError(originalError, {});
 
-    assert.ok(wrapped.message.includes(ERROR_MESSAGES.NETWORK_ERROR));
+    assert.strictEqual(wrapped.message, ERROR_MESSAGES.NETWORK_ERROR);
+    assert.strictEqual(wrapped.category, "NETWORK_ERROR");
     assert.strictEqual(wrapped.originalError, originalError);
   });
 
@@ -105,23 +106,32 @@ await describe("Error Context Wrapping", async () => {
     const originalError = new HTTPError("Too many requests", 429);
     const wrapped = createContextualError(originalError, {});
 
-    assert.ok(wrapped.message.includes(ERROR_MESSAGES.RATE_LIMITED));
+    assert.strictEqual(wrapped.message, ERROR_MESSAGES.RATE_LIMITED);
+    assert.strictEqual(wrapped.category, "RATE_LIMITED");
   });
 
   await it("wraps JSON parse errors", () => {
     const originalError = new Error("JSON parse error");
     const wrapped = createContextualError(originalError, {});
 
-    assert.ok(wrapped.message.includes(ERROR_MESSAGES.INVALID_RESPONSE));
+    assert.strictEqual(wrapped.message, ERROR_MESSAGES.INVALID_RESPONSE);
+    assert.strictEqual(wrapped.category, "INVALID_RESPONSE");
   });
 
   await it("wraps unknown errors", () => {
     const originalError = new Error("something unexpected");
     const wrapped = createContextualError(originalError, {});
 
-    assert.ok(wrapped.message.includes(ERROR_MESSAGES.UNKNOWN_ERROR));
+    assert.strictEqual(wrapped.message, ERROR_MESSAGES.UNKNOWN_ERROR);
+    assert.strictEqual(wrapped.category, "UNKNOWN_ERROR");
+    assert.strictEqual(wrapped.diagnostic, "something unexpected");
+    const longError = new Error("x".repeat(300));
+    const bounded = createContextualError(longError);
+    assert.strictEqual(bounded.diagnostic?.length, 200);
   });
+});
 
+await describe("context information", async () => {
   await it("adds provider context", () => {
     const originalError = new HTTPError("Too many requests", 429);
     const provider = { apiName: "Binance" };
