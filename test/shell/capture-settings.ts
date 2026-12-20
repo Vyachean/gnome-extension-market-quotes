@@ -4,10 +4,47 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import { checkpoint, closePopup, sleep, waitUntil } from "./capture-boundary.js";
 
+const EXPECTED_INDICATORS = [
+  { api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" },
+  { api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" },
+];
+
+export function assertDemoIndicatorValues(rawValues: readonly string[], source: string): void {
+  assert(rawValues.length === EXPECTED_INDICATORS.length, `${source}: expected two indicator rows`);
+  for (const [index, raw] of rawValues.entries()) {
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      throw new Error(`${source}: indicator row ${index + 1} is not valid JSON`);
+    }
+    assert(
+      typeof value === "object" && value !== null && !Array.isArray(value),
+      `${source}: indicator row ${index + 1} must be a JSON object`,
+    );
+    assert(
+      Reflect.get(value, "api") === "coinbase" &&
+        typeof Reflect.get(value, "base") === "string" &&
+        typeof Reflect.get(value, "quote") === "string" &&
+        Reflect.get(value, "format") === "{b}/{q} {v}",
+      `${source}: indicator row ${index + 1} does not match the production settings schema`,
+    );
+  }
+  assert(
+    rawValues[0] === JSON.stringify(EXPECTED_INDICATORS[0]) &&
+      rawValues[1] === JSON.stringify(EXPECTED_INDICATORS[1]),
+    `${source}: stored values differ from the serialized demo fixture`,
+  );
+}
+
 export function assertSharedDemoSettings(): void {
   const [success, stdout, stderr] = GLib.spawn_sync(
     null,
-    ["gsettings", "get", "org.gnome.shell.extensions.market-quotes", "indicators"],
+    [
+      "gjs",
+      "-c",
+      "import Gio from 'gi://Gio'; const settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.market-quotes' }); print(JSON.stringify(settings.get_strv('indicators')));",
+    ],
     null,
     GLib.SpawnFlags.SEARCH_PATH,
     null,
@@ -19,16 +56,21 @@ export function assertSharedDemoSettings(): void {
     }`,
   );
   assert(stdout !== null, "Preferences process returned no settings output");
-  const settingsOutput = new TextDecoder().decode(stdout);
+  const settingsOutput = new TextDecoder().decode(stdout).trim();
+  let stored: unknown;
+  try {
+    stored = JSON.parse(settingsOutput);
+  } catch {
+    throw new Error("Separate preferences process returned invalid settings JSON");
+  }
+  assert(Array.isArray(stored), "Separate preferences process returned non-array indicators");
+  assert(stored.length === 2, "Separate preferences process did not read exactly two indicators");
   assert(
-    settingsOutput.includes("USD") && settingsOutput.includes("GEL"),
-    "Shared settings are missing USD/GEL",
+    stored.every((raw): raw is string => typeof raw === "string"),
+    "Stored rows must be strings",
   );
-  assert(
-    settingsOutput.includes("BTC") && settingsOutput.includes("USD"),
-    "Shared settings are missing BTC/USD",
-  );
-  checkpoint("Separate preferences process can read both configured indicators");
+  assertDemoIndicatorValues(stored, "Separate preferences process");
+  checkpoint("Separate preferences process parsed both exact configured indicator rows");
 }
 
 interface PopupMenu {

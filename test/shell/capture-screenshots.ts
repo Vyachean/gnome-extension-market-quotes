@@ -18,10 +18,19 @@ import {
   windowActors,
   windowTitles,
 } from "./capture-boundary.js";
-import { assertSharedDemoSettings, replaceDemoIndicators } from "./capture-settings.js";
+import {
+  assertDemoIndicatorValues,
+  assertSharedDemoSettings,
+  replaceDemoIndicators,
+} from "./capture-settings.js";
 import { contextualCrop } from "./contextual-crop.js";
 
 const UUID = "market-quotes@vyachean.github.io";
+const DEMO_INDICATORS = [
+  JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
+  JSON.stringify({ api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" }),
+];
+
 function fixture(base: string, quote: string, value: number, date: Date): void {
   const found: unknown = Main.extensionManager.lookup(UUID);
   assert(typeof found === "object" && found !== null, "Extension unavailable");
@@ -84,16 +93,9 @@ function isIndicatorMenu(value: unknown): value is IndicatorMenu {
 function settingsForDemo(): void {
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   settings.set_boolean("first-run", false);
-  const indicators = [
-    JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
-    JSON.stringify({ api: "coinbase", base: "BTC", format: "{b}/{q} {v}", quote: "USD" }),
-  ];
-  settings.set_strv("indicators", indicators);
+  settings.set_strv("indicators", DEMO_INDICATORS);
   Gio.Settings.sync();
-  assert(
-    JSON.stringify(settings.get_strv("indicators")) === JSON.stringify(indicators),
-    "Demo indicators were not persisted",
-  );
+  assertDemoIndicatorValues(settings.get_strv("indicators"), "Shell settings readback");
 }
 
 function capturePanelClock(): void {

@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep screenshot settings isolated from any dconf state left by earlier runs,
+# while allowing Shell and the separately launched preferences process to share
+# the same session database.
+capture_dconf_dir="$(mktemp -d)"
+trap 'rm -rf "$capture_dconf_dir"' EXIT
+printf 'user-db:%s/user\n' "$capture_dconf_dir" > "$capture_dconf_dir/profile"
+export DCONF_PROFILE="$capture_dconf_dir/profile"
+
 set_and_verify() {
   local schema="$1" key="$2" value="$3"
   gsettings set "$schema" "$key" "$value"
