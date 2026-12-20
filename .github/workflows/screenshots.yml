@@ -76,11 +76,13 @@ jobs:
           from PIL import Image, ImageChops
 
           contextual_padding = {
-              # Padding passed to captureActorGroup/captureRegion, accounting for
-              # the panel crop being clamped at the top of the monitor.
-              'panel.png': (128, 44),
+              # The panel's existing 44 px lower-context requirement is half
+              # of this vertical padding; its top edge is at the monitor edge.
+              'panel.png': (128, 88),
               'popup.png': (40, 30),
           }
+          monitor_width = 1280
+          monitor_height = 720
 
           def validate_capture(directory, name, image):
               metadata = json.loads((directory / name.replace('.png', '.json')).read_text())
@@ -91,13 +93,25 @@ jobs:
               assert crop['right'] >= target['x'] + target['width'], (name, crop, target)
               assert crop['bottom'] >= target['y'] + target['height'], (name, crop, target)
               horizontal_padding, vertical_padding = contextual_padding[name]
-              assert image.width >= target['width'] + horizontal_padding, (
-                  name, image.size, target, horizontal_padding,
+              required_left = min(horizontal_padding // 2, target['x'])
+              required_right = min(
+                  horizontal_padding // 2,
+                  monitor_width - (target['x'] + target['width']),
               )
-              # The panel target touches the top edge, so only its 44 px
-              # lower padding is expected; other images use total context.
-              assert image.height >= target['height'] + vertical_padding, (
-                  name, image.size, target, vertical_padding,
+              required_top = min(vertical_padding // 2, target['y'])
+              required_bottom = min(
+                  vertical_padding // 2,
+                  monitor_height - (target['y'] + target['height']),
+              )
+              actual_left = target['x'] - crop['left']
+              actual_right = crop['right'] - (target['x'] + target['width'])
+              actual_top = target['y'] - crop['top']
+              actual_bottom = crop['bottom'] - (target['y'] + target['height'])
+              assert actual_left >= required_left, (name, 'left', actual_left, required_left)
+              assert actual_right >= required_right, (name, 'right', actual_right, required_right)
+              assert actual_top >= required_top, (name, 'top', actual_top, required_top)
+              assert actual_bottom >= required_bottom, (
+                  name, 'bottom', actual_bottom, required_bottom,
               )
               assert image.getbbox() is not None, f'{name} is blank'
               return metadata
