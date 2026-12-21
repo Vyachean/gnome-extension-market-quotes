@@ -2,6 +2,9 @@ export type CalculatorSide = "base" | "quote";
 
 export const MAX_AMOUNT_LENGTH = 64;
 const OUTPUT_SIGNIFICANT_DIGITS = 12;
+export const AMOUNT_MANTISSA = String.raw`(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)`;
+export const AMOUNT_EXPONENT_DIGITS = String.raw`(?:[0-9]|[1-9][0-9]{1,2})`;
+const AMOUNT_PATTERN = new RegExp(`^${AMOUNT_MANTISSA}(?:e[+-]?${AMOUNT_EXPONENT_DIGITS})?$`, "iu");
 
 export function parseAmount(text: string, decimalSeparator: string): number | undefined {
   if (text.length === 0 || text.length > MAX_AMOUNT_LENGTH || decimalSeparator.length !== 1) {
@@ -13,11 +16,7 @@ export function parseAmount(text: string, decimalSeparator: string): number | un
   if (decimalSeparator !== "." && text.includes(".")) {
     return undefined;
   }
-  if (
-    !/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?(?:[0-9]|[1-9][0-9]{1,2}|3(?:0[0-8]|1[0-9]|2[0-4])))?$/iu.test(
-      normalized,
-    )
-  ) {
+  if (!AMOUNT_PATTERN.test(normalized)) {
     return undefined;
   }
   const value = Number(normalized);

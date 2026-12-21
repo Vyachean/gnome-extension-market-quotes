@@ -1,4 +1,5 @@
 import Gio from "gi://Gio";
+import Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -37,7 +38,6 @@ function hasPriceUpdate(value: unknown): value is Pick<MarketIndicator, "onUpdat
     typeof value.onUpdatePriceData === "function"
   );
 }
-
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -46,7 +46,6 @@ function wait(milliseconds: number): Promise<void> {
     });
   });
 }
-
 async function until(predicate: () => boolean, description: string): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (predicate()) {
@@ -57,7 +56,6 @@ async function until(predicate: () => boolean, description: string): Promise<voi
   }
   throw new Error(`Timed out: ${description}`);
 }
-
 function state(): unknown {
   const extension: unknown = Main.extensionManager.lookup(UUID);
   if (typeof extension !== "object" || extension === null || !("state" in extension)) {
@@ -65,15 +63,12 @@ function state(): unknown {
   }
   return extension.state;
 }
-
 function indicators(): string[] {
   return Object.keys(Main.panel.statusArea).filter((key) => key.startsWith(PREFIX));
 }
-
 async function count(expected: number): Promise<void> {
   await until(() => indicators().length === expected, `expected ${expected} indicators`);
 }
-
 async function toggle(enabled: boolean): Promise<void> {
   const accepted = enabled
     ? Main.extensionManager.enableExtension(UUID)
@@ -81,11 +76,9 @@ async function toggle(enabled: boolean): Promise<void> {
   assert(accepted, "Extension manager rejected state change");
   await until(() => state() === (enabled ? states.active : states.inactive), "extension state");
 }
-
 function config(base: string, quote: string): string {
   return JSON.stringify({ api: "coinbase", base, format: "{b}/{q} {v}", quote });
 }
-
 function hasLabel(index: number, prefix: string): boolean {
   const button: unknown = Main.panel.statusArea[`${PREFIX}${index}`];
   if (!(button instanceof St.Widget)) {
@@ -99,7 +92,26 @@ function hasLabel(index: number, prefix: string): boolean {
     .get_children()
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
-
+async function checkCalculatorInput(base: St.Entry, quote: St.Entry): Promise<void> {
+  base.text = "1.25";
+  const previousQuote = quote.text;
+  base.clutter_text.insert_text("abc", -1);
+  assert(
+    base.text === "1.25" && quote.clutter_text.get_text() === previousQuote,
+    "Invalid insertion changed calculator values",
+  );
+  base.clutter_text.insert_text("0", -1);
+  assert(base.clutter_text.get_text() === "1.250", "Valid insertion was rejected");
+  base.clutter_text.grab_key_focus();
+  const keyboard = Clutter.get_default_backend()
+    .get_default_seat()
+    .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+  keyboard.notify_keyval(0, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+  keyboard.notify_keyval(0, Clutter.KEY_a, Clutter.KeyState.PRESSED);
+  keyboard.notify_keyval(0, Clutter.KEY_a, Clutter.KeyState.RELEASED);
+  keyboard.notify_keyval(0, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+  await until(() => base.clutter_text.get_selection() === base.text, "calculator select all");
+}
 async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
@@ -156,9 +168,9 @@ async function checkRefreshMenu(): Promise<void> {
   assert(menu.isOpen, "Typing in calculator closed the popup");
   quote.text = "2.5";
   assert(quote.text === "2.5", "Quote entry rejected typed text");
+  await checkCalculatorInput(base, quote);
   menu.close();
 }
-
 async function checkSettings(
   settings: Gio.Settings,
   valid: readonly [string, string],
@@ -192,7 +204,6 @@ async function checkSettings(
   settings.set_strv("indicators", [...valid]);
   await count(2);
 }
-
 async function checkCycle(settings: Gio.Settings, valid: readonly [string, string]): Promise<void> {
   await toggle(false);
   await count(0);
@@ -205,7 +216,6 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   settings.set_strv("indicators", [...valid]);
   await count(2);
 }
-
 async function checkCapacity(
   settings: Gio.Settings,
   valid: readonly [string, string],
@@ -230,7 +240,6 @@ async function checkCapacity(
     })}`,
   );
 }
-
 async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
   await toggle(false);
   await count(0);
