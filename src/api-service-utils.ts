@@ -13,7 +13,26 @@ export const ERROR_MESSAGES = {
   UNKNOWN_ERROR: "An unexpected error occurred while fetching price data.",
 } as const;
 
-export type ContextualError = Error & { originalError: Error };
+export type ErrorCategory = keyof typeof ERROR_MESSAGES;
+export type CategorizedError = Error & { category: ErrorCategory; diagnostic?: string };
+export type ContextualError = Error & {
+  originalError: Error;
+  category?: ErrorCategory;
+  diagnostic?: string;
+};
+
+export function createCategorizedError(category: ErrorCategory): CategorizedError {
+  return Object.assign(new Error(ERROR_MESSAGES[category]), { category });
+}
+
+export function isCategorizedError(error: unknown): error is CategorizedError {
+  return (
+    error instanceof Error &&
+    "category" in error &&
+    typeof error.category === "string" &&
+    Object.hasOwn(ERROR_MESSAGES, error.category)
+  );
+}
 
 export function toError(input: unknown): Error {
   if (input instanceof Error) {
@@ -61,22 +80,29 @@ export function createContextualError(
   },
 ): ContextualError {
   const originalError = toError(input);
-  const error = new Error(ERROR_MESSAGES.UNKNOWN_ERROR);
+  const error: ContextualError = Object.assign(new Error(ERROR_MESSAGES.UNKNOWN_ERROR), {
+    originalError,
+  });
 
   // Determine error type and message
   // Only structured HTTP failures can indicate rate limiting.
   const isRateLimit = isErrTooManyRequests(originalError);
 
   if (isRateLimit) {
-    error.message = ERROR_MESSAGES.RATE_LIMITED;
+    error.category = "RATE_LIMITED";
   } else if (originalError instanceof HTTPError) {
     error.message = originalError.format();
   } else if (originalError.message.includes("fetch") || originalError.message.includes("Network")) {
-    error.message = ERROR_MESSAGES.NETWORK_ERROR;
+    error.category = "NETWORK_ERROR";
   } else if (originalError.message.includes("JSON") || originalError.message.includes("parse")) {
-    error.message = ERROR_MESSAGES.INVALID_RESPONSE;
+    error.category = "INVALID_RESPONSE";
   } else {
-    error.message = `${ERROR_MESSAGES.UNKNOWN_ERROR} ${originalError.message.slice(0, MAX_DIAGNOSTIC_LENGTH)}`;
+    error.category = "UNKNOWN_ERROR";
+    error.diagnostic = originalError.message.slice(0, MAX_DIAGNOSTIC_LENGTH);
+  }
+
+  if (error.category !== undefined) {
+    error.message = ERROR_MESSAGES[error.category];
   }
 
   // Add context information
@@ -96,7 +122,7 @@ export function createContextualError(
   }
 
   // Preserve original error for debugging
-  return Object.assign(error, { originalError });
+  return error;
 }
 
 export class CircuitBreaker {

@@ -291,3 +291,21 @@ msgstr "valor com formato padrão, multiplicado por "
 
 msgid "raw value without additional formatting"
 msgstr "valor original sem formatação adicional"
+
+msgid "Details"
+msgstr "Detalhes"
+
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr "A corretora retornou dados inválidos. Isso pode ser temporário."
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr "Não foi possível conectar à corretora. Verifique sua conexão com a internet."
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr "O provedor está temporariamente desativado devido a falhas repetidas."
+
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr "O limite de solicitações da corretora foi excedido. Os dados serão atualizados automaticamente."
+
+msgid "An unexpected error occurred while fetching price data."
+msgstr "Ocorreu um erro inesperado ao obter os preços."

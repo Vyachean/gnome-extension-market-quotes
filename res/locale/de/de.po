@@ -291,3 +291,21 @@ msgstr "Wert mit Standardeinstellungen, multipliziert mit "
 
 msgid "raw value without additional formatting"
 msgstr "Unformatierter Ausgangswert"
+
+msgid "Details"
+msgstr "Details"
+
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr "Die Börse hat ungültige Daten zurückgegeben. Dies kann vorübergehend sein."
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr "Verbindung zur Börse nicht möglich. Überprüfen Sie Ihre Internetverbindung."
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr "Der Anbieter wurde wegen wiederholter Fehler vorübergehend deaktiviert."
+
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr "Das Anfragelimit der Börse wurde überschritten. Die Daten werden automatisch aktualisiert."
+
+msgid "An unexpected error occurred while fetching price data."
+msgstr "Beim Abrufen der Kursdaten ist ein unerwarteter Fehler aufgetreten."

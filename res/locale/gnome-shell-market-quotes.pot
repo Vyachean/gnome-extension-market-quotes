@@ -283,3 +283,21 @@ msgstr ""
 
 msgid "raw value without additional formatting"
 msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr ""
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr ""
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr ""
+
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr ""
+
+msgid "An unexpected error occurred while fetching price data."
+msgstr ""
