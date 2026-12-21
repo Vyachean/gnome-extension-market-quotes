@@ -126,8 +126,11 @@ jobs:
           TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" dist/market-quotes.shell-extension.zip \
+          release_url="$(gh release create "$TAG" dist/market-quotes.shell-extension.zip \
             --verify-tag --draft --generate-notes --title "$TAG"
+          )"
+          test -n "$release_url"
+          printf 'release_url=%s\n' "$release_url" >> "$GITHUB_ENV"
       - name: Verify GitHub asset digest
         env:
           GH_REPO: ${{ github.repository }}
@@ -136,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           expected="sha256:$(sha256sum dist/market-quotes.shell-extension.zip | cut -d' ' -f1)"
-          release="$(python3 scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$TAG" market-quotes.shell-extension.zip)"
+          release="$(python3 scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$TAG" market-quotes.shell-extension.zip "$release_url")"
           release_id="$(jq -er '.id | select(type == "number" and . > 0)' <<<"$release")"
           actual="$(jq -er '.digest | select(type == "string")' <<<"$release")"
           test "$actual" = "$expected" || { echo 'GitHub release asset digest does not match the validated ZIP' >&2; exit 1; }
