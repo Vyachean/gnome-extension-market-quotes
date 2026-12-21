@@ -97,12 +97,15 @@ def release_state(repo: str, tag: str) -> str:
     return "draft" if matches[0]["draft"] else "published"
 
 
-def release_asset(repo: str, tag: str, asset_name: str) -> tuple[int, str]:
-    """Find one exact release (including drafts) and its named asset digest."""
+def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None) -> tuple[int, str]:
+    """Find one exact draft release and its named asset digest."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Invalid repository or release tag")
     if not isinstance(asset_name, str) or not asset_name or len(asset_name) > 255:
         raise ValueError("Invalid release asset name")
+    if release_url is not None and (not isinstance(release_url, str) or
+            re.fullmatch(rf"https://github\.com/{re.escape(repo)}/releases/tag/[^/?#]+", release_url) is None):
+        raise ValueError("Invalid release URL")
     raw = subprocess.check_output(["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"], text=True)
     pages = json.loads(raw)
     if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
@@ -112,7 +115,7 @@ def release_asset(repo: str, tag: str, asset_name: str) -> tuple[int, str]:
         for row in page:
             if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0 or not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool or not isinstance(row.get("assets"), list):
                 raise ValueError("Malformed release record")
-            if row["tag_name"] == tag:
+            if row["tag_name"] == tag or (release_url is not None and row.get("html_url") == release_url):
                 matches.append(row)
     if len(matches) != 1:
         raise ValueError("Expected exactly one release for tag")
@@ -146,7 +149,7 @@ def cli() -> None:
         command, *args = sys.argv[1:]
         if command == "lookup-release" and len(args) == 2:
             print(release_state(*args))
-        elif command == "lookup-release-asset" and len(args) == 3:
+        elif command == "lookup-release-asset" and len(args) in {3, 4}:
             release_id, digest = release_asset(*args)
             print(json.dumps({"id": release_id, "digest": digest}))
         elif command == "approved-publication" and len(args) == 1:

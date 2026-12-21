@@ -58,6 +58,26 @@ class ReleaseAutomationTests(unittest.TestCase):
                     release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
                                   "market-quotes.shell-extension.zip")
 
+    def test_release_asset_lookup_finds_untagged_draft_by_created_url(self):
+        digest = "sha256:" + "c" * 64
+        release_url = "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/untagged-abc123"
+        draft = {"id": 456, "tag_name": "untagged-abc123", "html_url": release_url, "draft": True,
+                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[draft]])):
+            self.assertEqual(release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5",
+                                           "market-quotes.shell-extension.zip", release_url), (456, digest))
+
+        invalid_rows = [
+            [draft, {**draft, "id": 457}],
+            [{**draft, "draft": False}],
+            [{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": "bad"}]}],
+        ]
+        for rows in invalid_rows:
+            with patch("release_automation.subprocess.check_output", return_value=json.dumps([rows])):
+                with self.assertRaises(ValueError):
+                    release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5",
+                                  "market-quotes.shell-extension.zip", release_url)
+
     def test_version_only_check_accepts_version_fields_and_rejects_other_changes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
