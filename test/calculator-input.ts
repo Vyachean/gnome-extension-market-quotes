@@ -28,6 +28,7 @@ await test("select all recognizes the physical A key across layouts", () => {
   const control = 4;
   assert.equal(isSelectAllChord(control, 0x61, 0), true);
   assert.equal(isSelectAllChord(control, 1734, 38), true);
+  assert.equal(isSelectAllChord(control, 0x71, 38), false);
   assert.equal(isSelectAllChord(control, 0, 38), true);
   assert.equal(isSelectAllChord(control + 2, 0x41, 0), true);
   assert.equal(isSelectAllChord(0, 0x61, 38), false);
