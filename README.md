@@ -26,10 +26,16 @@ GNOME applies delivered updates at a later Shell startup. Extstream does not ena
 
 ### Manual installation
 
-Download the ZIP and checksum from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases/latest), then run:
+Download `market-quotes.shell-extension.zip` from [GitHub Releases](https://github.com/Vyachean/gnome-extension-market-quotes/releases/latest). From the download directory, run:
 
 ```sh
-sha256sum -c market-quotes.shell-extension.zip.sha256 && gnome-extensions install market-quotes.shell-extension.zip
+sha256sum market-quotes.shell-extension.zip
+```
+
+Compare the output with the SHA-256 digest shown next to the ZIP in the release's **Assets** section. If they differ, do not install the ZIP. If they match, run:
+
+```sh
+gnome-extensions install market-quotes.shell-extension.zip
 ```
 
 Log out and back in, then enable Market Quotes in the Extensions app. The checksum detects corruption, not publisher authenticity.
