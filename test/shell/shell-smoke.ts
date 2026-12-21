@@ -9,6 +9,7 @@ import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.
 import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import type { MarketIndicator } from "../../src/market-indicator.js";
+import { checkPopupAlignments } from "./popup-alignment.js";
 
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -148,6 +149,7 @@ async function checkRefreshMenu(): Promise<void> {
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
   menu.open();
   await wait(200);
+  await checkPopupAlignments(wait);
   const initialWidth = menu.actor.get_width();
   base.text = "123456789012345678901234567890";
   await wait(200);

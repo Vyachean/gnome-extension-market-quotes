@@ -45,7 +45,11 @@ export class MarketIndicator implements Subscriber {
     this.extension = extension;
     this.options = options;
     this.providerLabel = getProvider(options.api).getLabel(options);
-    this.button = new PanelMenu.Button(1, extension.gettext("Market Quotes Indicator"), false);
+    this.button = new PanelMenu.Button(
+      CENTER_ALIGNMENT,
+      extension.gettext("Market Quotes Indicator"),
+      false,
+    );
 
     try {
       const layout = new St.BoxLayout();
@@ -65,7 +69,6 @@ export class MarketIndicator implements Subscriber {
       if (!(menu instanceof PopupMenu.PopupMenu)) {
         throw new TypeError("Panel indicator menu is unavailable");
       }
-      menu.setSourceAlignment(CENTER_ALIGNMENT);
       this.popupStatus = new PopupMenu.PopupMenuItem("", {
         activate: false,
         can_focus: false,
