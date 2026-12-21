@@ -1,4 +1,5 @@
 import Gio from "gi://Gio";
+import type Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -37,7 +38,6 @@ function hasPriceUpdate(value: unknown): value is Pick<MarketIndicator, "onUpdat
     typeof value.onUpdatePriceData === "function"
   );
 }
-
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -57,7 +57,6 @@ async function until(predicate: () => boolean, description: string): Promise<voi
   }
   throw new Error(`Timed out: ${description}`);
 }
-
 function state(): unknown {
   const extension: unknown = Main.extensionManager.lookup(UUID);
   if (typeof extension !== "object" || extension === null || !("state" in extension)) {
@@ -65,7 +64,6 @@ function state(): unknown {
   }
   return extension.state;
 }
-
 function indicators(): string[] {
   return Object.keys(Main.panel.statusArea).filter((key) => key.startsWith(PREFIX));
 }
@@ -81,11 +79,9 @@ async function toggle(enabled: boolean): Promise<void> {
   assert(accepted, "Extension manager rejected state change");
   await until(() => state() === (enabled ? states.active : states.inactive), "extension state");
 }
-
 function config(base: string, quote: string): string {
   return JSON.stringify({ api: "coinbase", base, format: "{b}/{q} {v}", quote });
 }
-
 function hasLabel(index: number, prefix: string): boolean {
   const button: unknown = Main.panel.statusArea[`${PREFIX}${index}`];
   if (!(button instanceof St.Widget)) {
@@ -99,7 +95,25 @@ function hasLabel(index: number, prefix: string): boolean {
     .get_children()
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
-
+function checkPopupAlignment(button: St.Widget, popup: Clutter.Actor): void {
+  const monitor = Main.layoutManager.findMonitorForActor(button);
+  assert(monitor !== undefined, "Indicator monitor unavailable");
+  const [indicatorX] = button.get_transformed_position();
+  const [indicatorWidth] = button.get_transformed_size();
+  const [popupX] = popup.get_transformed_position();
+  const [popupWidth] = popup.get_transformed_size();
+  const indicatorCenter = indicatorX + indicatorWidth / 2;
+  const popupCenter = popupX + popupWidth / 2;
+  const monitorRight = monitor.x + monitor.width;
+  const popupRight = popupX + popupWidth;
+  const clamped = Math.abs(popupX - monitor.x) <= 1 || Math.abs(popupRight - monitorRight) <= 1;
+  const bounds = `indicator=[${indicatorX}, ${indicatorX + indicatorWidth}], popup=[${popupX}, ${popupRight}], monitor=[${monitor.x}, ${monitorRight}], centers=${indicatorCenter}/${popupCenter}`;
+  if (clamped) {
+    assert(popupX >= monitor.x && popupRight <= monitorRight, `Popup outside monitor: ${bounds}`);
+  } else {
+    assert(Math.abs(popupCenter - indicatorCenter) <= 2, `Popup not centered: ${bounds}`);
+  }
+}
 async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
@@ -125,6 +139,7 @@ async function checkRefreshMenu(): Promise<void> {
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
   menu.open();
   await wait(200);
+  checkPopupAlignment(button, menu.actor);
   const initialWidth = menu.actor.get_width();
   base.text = "123456789012345678901234567890";
   await wait(200);
