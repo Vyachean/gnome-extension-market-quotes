@@ -1,5 +1,7 @@
 import Gio from "gi://Gio";
+import Clutter from "gi://Clutter";
 import St from "gi://St";
+import Shell from "gi://Shell";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
@@ -101,17 +103,38 @@ function hasLabel(index: number, prefix: string): boolean {
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
 
+async function checkCalculatorInput(base: St.Entry, quote: St.Entry): Promise<void> {
+  base.text = "1.25";
+  const previousQuote = quote.text;
+  base.clutter_text.insert_text("abc", -1);
+  assert(
+    base.text === "1.25" && quote.clutter_text.get_text() === previousQuote,
+    "Invalid insertion changed values",
+  );
+  base.clutter_text.insert_text("0", -1);
+  assert(base.clutter_text.get_text() === "1.250", "Valid insertion was rejected");
+  base.clutter_text.grab_key_focus();
+  const keyboard = Shell.Global.get()
+    .stage.context.get_backend()
+    .get_default_seat()
+    .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+  const { PRESSED, RELEASED } = Clutter.KeyState;
+  const { KEY_Control_L, KEY_a } = Clutter;
+  keyboard.notify_keyval(GLib.get_monotonic_time(), KEY_Control_L, PRESSED);
+  keyboard.notify_keyval(GLib.get_monotonic_time(), KEY_a, PRESSED);
+  keyboard.notify_keyval(GLib.get_monotonic_time(), KEY_a, RELEASED);
+  keyboard.notify_keyval(GLib.get_monotonic_time(), KEY_Control_L, RELEASED);
+  await until(() => base.clutter_text.get_selection() === base.text, "calculator select all");
+}
+
 async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
   const menu: unknown = button.menu;
   assert(menu instanceof PopupMenu.PopupMenu, "Indicator uses a non-native popup menu");
-  const labels = menu.box.get_children().flatMap((item) => {
-    if (item instanceof PopupMenu.PopupMenuItem) {
-      return [item.label.text];
-    }
-    return [];
-  });
+  const labels = menu.box
+    .get_children()
+    .flatMap((item) => (item instanceof PopupMenu.PopupMenuItem ? [item.label.text] : []));
   assert(labels.includes("Refresh"), "Native menu has no Refresh action");
   assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
   const entries = menu.box
@@ -158,15 +181,13 @@ async function checkRefreshMenu(): Promise<void> {
   assert(menu.isOpen, "Typing in calculator closed the popup");
   quote.text = "2.5";
   assert(quote.text === "2.5", "Quote entry rejected typed text");
+  await checkCalculatorInput(base, quote);
   menu.close();
 }
 
-async function checkSettings(
-  settings: Gio.Settings,
-  valid: readonly [string, string],
-): Promise<void> {
-  const [first, second] = valid;
-  settings.set_strv("indicators", [...valid]);
+async function checkConfig(settings: Gio.Settings, rows: readonly [string, string]): Promise<void> {
+  const [first, second] = rows;
+  settings.set_strv("indicators", [...rows]);
   await count(2);
   await checkRefreshMenu();
   await until(() => hasLabel(0, "BTC/GEL"), "initial BTC/GEL label");
@@ -174,24 +195,18 @@ async function checkSettings(
   settings.set_strv("indicators", [first, second, first]);
   await count(3);
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Indicator recreated on add");
-  settings.set_strv("indicators", [...valid]);
+  settings.set_strv("indicators", [...rows]);
   await count(2);
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Indicator recreated on remove");
   settings.set_strv("indicators", [second, first]);
   await until(() => hasLabel(0, "ETH/USD") && hasLabel(1, "BTC/GEL"), "reordered labels");
   assert(Main.panel.statusArea[`${PREFIX}0`] === initialButton, "Unnecessary indicator recreation");
   settings.set_strv("indicators", [first, "invalid JSON", second]);
-  await until(
-    () => hasLabel(0, "BTC/GEL") && hasLabel(1, "ETH/USD"),
-    "valid labels after invalid row",
-  );
-  assert(
-    settings.get_strv("indicators")[1] === "invalid JSON",
-    "Malformed settings silently overwritten",
-  );
+  await until(() => hasLabel(0, "BTC/GEL") && hasLabel(1, "ETH/USD"), "valid labels");
+  assert(settings.get_strv("indicators")[1] === "invalid JSON", "Malformed settings overwritten");
   settings.set_strv("indicators", []);
   await count(0);
-  settings.set_strv("indicators", [...valid]);
+  settings.set_strv("indicators", [...rows]);
   await count(2);
 }
 
@@ -208,11 +223,8 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   await count(2);
 }
 
-async function checkCapacity(
-  settings: Gio.Settings,
-  valid: readonly [string, string],
-): Promise<void> {
-  const [first, second] = valid;
+async function checkLimit(settings: Gio.Settings, rows: readonly [string, string]): Promise<void> {
+  const [first, second] = rows;
   const start = GLib.get_monotonic_time();
   const raw = [...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => first), second];
   settings.set_strv("indicators", raw);
@@ -220,8 +232,8 @@ async function checkCapacity(
   const populated = GLib.get_monotonic_time();
   assert(settings.get_strv("indicators").length === raw.length, "Overflow settings were deleted");
   assert(settings.get_strv("indicators").at(-1) === second, "Overflow settings were modified");
-  settings.set_strv("indicators", [...valid]);
-  await count(valid.length);
+  settings.set_strv("indicators", [...rows]);
+  await count(rows.length);
   const restored = GLib.get_monotonic_time();
   // Report elapsed time, not CPU time; keep these observations out of pass/fail thresholds.
   print(
@@ -268,8 +280,8 @@ export async function run(): Promise<void> {
   const valid: [string, string] = [config("BTC", "GEL"), config("ETH", "USD")];
   try {
     settings.set_boolean("first-run", false);
-    await checkSettings(settings, valid);
-    await checkCapacity(settings, valid);
+    await checkConfig(settings, valid);
+    await checkLimit(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles
       await checkCycle(settings, valid);

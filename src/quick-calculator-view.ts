@@ -3,6 +3,8 @@ import Clutter from "gi://Clutter";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
+import { isValidAmountDraft } from "./calculator-input.js";
+import { isSelectAllChord } from "./calculator-keys.js";
 import {
   calculate,
   formatAmount,
@@ -13,6 +15,48 @@ import {
 import type { IndicatorOptions } from "./settings.js";
 
 const DECIMAL_SAMPLE = 1.1;
+const END_OF_TEXT = -1;
+
+function connectEntry(
+  entry: St.Entry,
+  side: CalculatorSide,
+  decimalSeparator: string,
+  onEdit: (side: CalculatorSide) => void,
+): void {
+  const text = entry.clutter_text;
+  let accepted = {
+    bound: text.get_selection_bound(),
+    cursor: text.get_cursor_position(),
+    text: text.get_text(),
+  };
+  let restoring = false;
+  text.connect("text-changed", () => {
+    if (restoring) {
+      return;
+    }
+    const value = text.get_text();
+    if (!isValidAmountDraft(value, decimalSeparator)) {
+      restoring = true;
+      text.set_text(accepted.text);
+      text.set_selection(accepted.cursor, accepted.bound);
+      restoring = false;
+      return;
+    }
+    accepted = {
+      bound: text.get_selection_bound(),
+      cursor: text.get_cursor_position(),
+      text: value,
+    };
+    onEdit(side);
+  });
+  text.connect("key-press-event", (_actor, event) => {
+    if (isSelectAllChord(event.get_state(), event.get_key_symbol(), event.get_key_code())) {
+      text.set_selection(0, END_OF_TEXT);
+      return Clutter.EVENT_STOP;
+    }
+    return Clutter.EVENT_PROPAGATE;
+  });
+}
 
 export function createCalculatorMenuItems(
   menu: PopupMenu.PopupMenu,
@@ -64,12 +108,8 @@ export function createCalculatorMenuItems(
   hint.label.set_style("max-width: 18em;");
   hint.label.clutter_text.set_line_wrap(true);
   menu.addMenuItem(hint);
-  baseEntry.clutter_text.connect("text-changed", () => {
-    onEdit("base");
-  });
-  quoteEntry.clutter_text.connect("text-changed", () => {
-    onEdit("quote");
-  });
+  connectEntry(baseEntry, "base", decimalSeparator, onEdit);
+  connectEntry(quoteEntry, "quote", decimalSeparator, onEdit);
   return { baseEntry, baseLabel, decimalSeparator, hint, quoteEntry, quoteLabel };
 }
 
