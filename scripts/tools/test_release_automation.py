@@ -328,6 +328,14 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("draft_release_id:", recovery)
         self.assertIn('gh api "repos/$GH_REPO/releases/$RELEASE_ID"', recovery)
         self.assertIn("verify-draft-release", recovery)
+        publish_job = recovery.split("\n  publish:\n", 1)[1]
+        self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", publish_job)
+        self.assertIn("ref: ${{ github.sha }}", publish_job)
+        self.assertIn("path: tooling", publish_job)
+        self.assertIn("persist-credentials: false", publish_job)
+        self.assertIn('python3 "$GITHUB_WORKSPACE/tooling/scripts/tools/release_automation.py"', publish_job)
+        self.assertIn("permissions:\n      contents: write", publish_job)
+        self.assertNotIn("inputs.source_sha", publish_job)
         self.assertNotIn("lookup-release-asset", recovery)
         self.assertIn("$GITHUB_STEP_SUMMARY", recovery)
 
