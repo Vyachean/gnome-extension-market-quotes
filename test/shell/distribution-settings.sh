@@ -89,7 +89,8 @@ launch_and_assert() {
   export MARKET_QUOTES_EXPECTED_METADATA="$(unzip -p "$archive" metadata.json | base64 -w0)"
   export MARKET_QUOTES_EXPECTED_EXTENSION="$(unzip -p "$archive" extension.js | base64 -w0)"
   timeout --kill-after=5s 45s gnome-shell --headless --virtual-monitor 1280x720 \
-    --wayland-display "market-quotes-$name" --automation-script "$fixture"
+    --wayland-display "market-quotes-$name" --automation-script "$fixture" \
+    > "$profile/evidence/$name.log" 2>&1
   grep -Fx "MARKET_QUOTES_DCONF_SHELL_OK $uuid $version_name $hash" "$profile/evidence/$name.log"
   cat "$profile/evidence/$name.log"
 }
@@ -114,7 +115,7 @@ cmp "$profile/evidence/original.before" <(dconf dump "$original")
 test "$(gsettings get "$schema" first-run)" = false
 prior_hash="$(archive_hash "$prior")"
 mapfile -t prior_metadata < <(archive_metadata "$prior")
-launch_and_assert original "$prior" "$prior_hash" "${prior_metadata[0]}" "${prior_metadata[1]}" > "$profile/evidence/original.log" 2>&1
+launch_and_assert original "$prior" "$prior_hash" "${prior_metadata[0]}" "${prior_metadata[1]}"
 dconf dump "$original" > "$profile/evidence/original.after"
 dconf dump "$fork" > "$profile/evidence/fork.after-original"
 cmp "$profile/evidence/original.before" "$profile/evidence/original.after"
@@ -123,14 +124,14 @@ cmp "$profile/evidence/backup.ini" "$profile/evidence/fork.after-original"
 install_archive "$candidate" yes
 candidate_hash="$(archive_hash "$candidate")"
 mapfile -t candidate_metadata < <(archive_metadata "$candidate")
-launch_and_assert candidate "$candidate" "$candidate_hash" "${candidate_metadata[0]}" "${candidate_metadata[1]}" > "$profile/evidence/candidate.log" 2>&1
+launch_and_assert candidate "$candidate" "$candidate_hash" "${candidate_metadata[0]}" "${candidate_metadata[1]}"
 dconf dump "$original" > "$profile/evidence/original.after-candidate"
 dconf dump "$fork" > "$profile/evidence/fork.after-candidate"
 cmp "$profile/evidence/original.before" "$profile/evidence/original.after-candidate"
 cmp "$profile/evidence/backup.ini" "$profile/evidence/fork.after-candidate"
 
 install_archive "$prior" yes
-launch_and_assert rollback "$prior" "$prior_hash" "${prior_metadata[0]}" "${prior_metadata[1]}" > "$profile/evidence/rollback.log" 2>&1
+launch_and_assert rollback "$prior" "$prior_hash" "${prior_metadata[0]}" "${prior_metadata[1]}"
 dconf dump "$original" > "$profile/evidence/original.after-rollback"
 dconf dump "$fork" > "$profile/evidence/fork.after-rollback"
 cmp "$profile/evidence/original.before" "$profile/evidence/original.after-rollback"

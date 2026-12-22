@@ -102,12 +102,14 @@ function assertSettingsAndIndicator(): void {
 
 export async function run(): Promise<void> {
   const deadline = GLib.get_monotonic_time() + 10_000_000;
+  let lastAssertion = "no assertion was attempted";
   while (GLib.get_monotonic_time() < deadline) {
     try {
       assertInstalledExtension();
       assertSettingsAndIndicator();
       return;
     } catch (error) {
+      lastAssertion = String(error).slice(0, 512);
       await new Promise<void>((resolve) => {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
           resolve();
@@ -116,5 +118,5 @@ export async function run(): Promise<void> {
       });
     }
   }
-  fail("extension or indicator did not become ready within 10 seconds");
+  fail(`extension or indicator did not become ready within 10 seconds; last assertion: ${lastAssertion}`);
 }
