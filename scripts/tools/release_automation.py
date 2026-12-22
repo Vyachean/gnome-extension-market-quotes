@@ -2,13 +2,21 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
+from zipfile import ZipFile
 
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+
+
+class ReleaseNotReady(ValueError):
+    """A just-created release or its GitHub-calculated digest is not visible yet."""
 
 
 def version_tuple(version: str) -> tuple[int, int, int]:
@@ -97,7 +105,7 @@ def release_state(repo: str, tag: str) -> str:
     return "draft" if matches[0]["draft"] else "published"
 
 
-def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None) -> tuple[int, str]:
+def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None) -> tuple[int, int, str]:
     """Find one exact draft release and its named asset digest."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Invalid repository or release tag")
@@ -115,16 +123,62 @@ def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None 
         for row in page:
             if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0 or not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool or not isinstance(row.get("assets"), list):
                 raise ValueError("Malformed release record")
-            if row["tag_name"] == tag or (release_url is not None and row.get("html_url") == release_url):
+            if row["tag_name"] == tag:
+                if release_url is not None and row.get("html_url") != release_url:
+                    raise ValueError("Release URL does not match the exact tag release")
                 matches.append(row)
-    if len(matches) != 1:
+            elif release_url is not None and row.get("html_url") == release_url:
+                if isinstance(row.get("tag_name"), str) and row["tag_name"].startswith("untagged-"):
+                    continue
+                raise ValueError("Release URL resolves to a different tag")
+    if len(matches) > 1:
         raise ValueError("Expected exactly one release for tag")
+    if not matches:
+        if release_url is not None:
+            transient = [row for page in pages for row in page
+                         if isinstance(row, dict) and row.get("html_url") == release_url
+                         and isinstance(row.get("tag_name"), str) and row["tag_name"].startswith("untagged-")]
+            if transient:
+                raise ReleaseNotReady("Release tag is not visible yet")
+        raise ReleaseNotReady("Release is not visible yet")
     if matches[0]["draft"] is not True:
         raise ValueError("Expected a draft release")
+    if any(not isinstance(asset, dict) for asset in matches[0]["assets"]):
+        raise ValueError("Malformed release asset record")
+    if release_url is not None and matches[0].get("html_url") != release_url:
+        raise ValueError("Release URL does not match the exact tag release")
     assets = [asset for asset in matches[0]["assets"] if isinstance(asset, dict) and asset.get("name") == asset_name]
-    if len(assets) != 1 or not isinstance(assets[0].get("digest"), str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0]["digest"]):
+    if not assets:
+        if matches[0]["assets"]:
+            raise ValueError("Unexpected release assets without the required named asset")
+        raise ReleaseNotReady("Release asset is not visible yet")
+    if len(assets) != 1 or len(matches[0]["assets"]) != 1 or type(assets[0].get("id")) is not int or assets[0]["id"] <= 0:
+        raise ValueError("Expected exactly one named release asset")
+    if assets[0].get("digest") is None:
+        raise ReleaseNotReady("Release asset digest is not available yet")
+    if not isinstance(assets[0].get("digest"), str) or not DIGEST.fullmatch(assets[0]["digest"]):
         raise ValueError("Expected exactly one release asset with a valid SHA-256 digest")
-    return matches[0]["id"], assets[0]["digest"]
+    return matches[0]["id"], assets[0]["id"], assets[0]["digest"]
+
+
+def retry_release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None,
+                        attempts: int = 8, interval: float = 2.0,
+                        sleep=None, expected_digest: str | None = None) -> tuple[int, int, str]:
+    """Retry only GitHub's transient post-create visibility states."""
+    if type(attempts) is not int or not 1 <= attempts <= 30 or type(interval) not in (int, float) or interval < 0:
+        raise ValueError("Invalid release lookup retry bounds")
+    pause = time.sleep if sleep is None else sleep
+    for attempt in range(attempts):
+        try:
+            result = release_asset(repo, tag, asset_name, release_url)
+            if expected_digest is not None and result[2] != expected_digest:
+                raise ValueError("Release asset digest does not match the validated ZIP")
+            return result
+        except ReleaseNotReady:
+            if attempt + 1 == attempts:
+                raise ValueError("Timed out waiting for release and asset digest")
+            pause(interval)
+    raise AssertionError("unreachable")
 
 
 def approved_publication(rows: list[dict], sha: str) -> bool:
@@ -144,20 +198,100 @@ def approved_publication(rows: list[dict], sha: str) -> bool:
     return len(matches) == 1
 
 
+def recovery_run(run: dict, jobs_response: dict, sha: str, run_id: str, repo: str) -> None:
+    """Validate the real REST run and job shapes before recovery proceeds."""
+    if SHA.fullmatch(sha) is None or not run_id.isdigit():
+        raise ValueError("Invalid recovery SHA or run ID")
+    if (run.get("id") != int(run_id) or run.get("repository", {}).get("full_name") != repo or
+            run.get("event") != "push" or run.get("head_branch") != "master" or
+            run.get("head_sha") != sha or run.get("conclusion") != "failure" or
+            run.get("path", "").split("@")[0] != ".github/workflows/release.yml"):
+        raise ValueError("Original Prepare release run identity or conclusion mismatch")
+    rows = jobs_response.get("jobs")
+    if not isinstance(rows, list):
+        raise ValueError("Missing original run jobs")
+    expected = {"validate": "success", "checks / source": "success",
+                "checks / Required quality checks": "success",
+                "checks / GNOME Shell 51 integration": "success", "release": "failure"}
+    by_name = {}
+    for job in rows:
+        name = job.get("name")
+        if name in expected:
+            by_name.setdefault(name, []).append(job)
+    if any(len(by_name.get(name, [])) != 1 for name in expected):
+        raise ValueError("Original run is missing or duplicates an expected job")
+    for name, conclusion in expected.items():
+        job = by_name[name][0]
+        if job.get("conclusion") != conclusion or job.get("head_sha", sha) != sha:
+            raise ValueError("Original job conclusion or head SHA mismatch")
+    release = by_name["release"][0]
+    steps = {}
+    for step in release.get("steps", []):
+        steps.setdefault(step.get("name"), []).append(step.get("conclusion"))
+    required = {"Create immutable tag": "success", "Create draft release and upload ZIP": "success",
+                "Verify GitHub asset digest": "failure"}
+    if any(steps.get(name) != [result] for name, result in required.items()):
+        raise ValueError("Original release did not fail at the expected asset verification step")
+
+
+def recovery_artifact(artifact: dict, artifact_id: str, run_id: str, sha: str, repo: str, outer_path: Path,
+                      inner_path: Path, tag: str) -> None:
+    """Validate artifact identity, downloaded digest, exact members and package metadata."""
+    workflow_run = artifact.get("workflow_run", {})
+    repo_id = 1238896248
+    if (type(artifact.get("id")) is not int or str(artifact["id"]) != artifact_id or
+            artifact.get("name") != "extension-build" or artifact.get("expired") is not False or
+            not isinstance(artifact.get("digest"), str) or DIGEST.fullmatch(artifact["digest"]) is None or
+            type(workflow_run.get("id")) is not int or str(workflow_run["id"]) != run_id or
+            workflow_run.get("repository_id") != repo_id or workflow_run.get("head_repository_id") != repo_id or
+            workflow_run.get("head_branch") != "master" or workflow_run.get("head_sha") != sha):
+        raise ValueError("Artifact is not the exact original extension-build artifact")
+    digest = "sha256:" + hashlib.sha256(outer_path.read_bytes()).hexdigest()
+    if digest != artifact["digest"]:
+        raise ValueError("Downloaded outer artifact digest mismatch")
+    names = {"market-quotes.shell-extension.zip", "market-quotes.shell-extension.zip.sha256"}
+    with ZipFile(outer_path) as archive:
+        entries = archive.infolist()
+        if len(entries) != 2 or set(archive.namelist()) != names or any(e.file_size > 20_000_000 for e in entries) or sum(e.file_size for e in entries) > 20_000_000:
+            raise ValueError("Unexpected outer artifact members")
+        for name in names:
+            target = inner_path.parent / name
+            target.write_bytes(archive.read(name))
+    checksum = inner_path.with_name(inner_path.name + ".sha256").read_text().strip().split()
+    if len(checksum) != 2 or checksum[1] != inner_path.name or checksum[0] != hashlib.sha256(inner_path.read_bytes()).hexdigest():
+        raise ValueError("Inner release ZIP checksum mismatch")
+    with ZipFile(inner_path) as archive:
+        if "metadata.json" not in archive.namelist():
+            raise ValueError("Release ZIP metadata is missing")
+        metadata = json.loads(archive.read("metadata.json"))
+    if metadata.get("version-name") != tag[1:] or metadata.get("uuid") != "market-quotes@vyachean.github.io" or metadata.get("settings-schema") != "org.gnome.shell.extensions.market-quotes":
+        raise ValueError("Artifact metadata identity mismatch")
+
+
 def cli() -> None:
     try:
         command, *args = sys.argv[1:]
         if command == "lookup-release" and len(args) == 2:
             print(release_state(*args))
         elif command == "lookup-release-asset" and len(args) in {3, 4}:
-            release_id, digest = release_asset(*args)
-            print(json.dumps({"id": release_id, "digest": digest}))
+            release_id, asset_id, digest = release_asset(*args)
+            print(json.dumps({"id": release_id, "asset_id": asset_id, "digest": digest}))
+        elif command == "retry-release-asset" and len(args) in {3, 4, 5}:
+            release_id, asset_id, digest = retry_release_asset(*args[:4], expected_digest=args[4] if len(args) == 5 else None)
+            print(json.dumps({"id": release_id, "asset_id": asset_id, "digest": digest}))
         elif command == "approved-publication" and len(args) == 1:
             pages = json.load(sys.stdin)
             if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
                 raise ValueError("Malformed associated PR response")
             rows = [row for page in pages for row in page]
             print("true" if approved_publication(rows, args[0]) else "false")
+        elif command == "recovery-run" and len(args) == 5:
+            run = json.load(open(args[0], encoding="utf-8"))
+            jobs = json.load(open(args[1], encoding="utf-8"))
+            recovery_run(run, jobs, args[2], args[3], args[4])
+        elif command == "recovery-artifact" and len(args) == 8:
+            recovery_artifact(json.load(open(args[0], encoding="utf-8")), args[1], args[2], args[3], args[4],
+                              Path(args[5]), Path(args[6]), args[7])
         elif command == "verify-version-only" and len(args) == 2:
             verify_version_only(args[0], args[1])
         else:
