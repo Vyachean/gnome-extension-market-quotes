@@ -42,3 +42,4 @@ if [[ "${CAPTURE_SCREENSHOTS:-0}" == 1 ]]; then
   fi
   exit "$capture_status"
 fi
+timeout --kill-after=10s 150s dbus-run-session -- env GSETTINGS_BACKEND=dconf bash /opt/bitcoin-test/distribution-settings.sh
