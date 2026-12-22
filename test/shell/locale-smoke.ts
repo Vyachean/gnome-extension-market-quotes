@@ -5,6 +5,7 @@ import GLib from "gi://GLib";
 import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
+import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
 const DOMAIN = "gnome-shell-market-quotes";
@@ -50,6 +51,21 @@ function settle(): Promise<void> {
       return GLib.SOURCE_REMOVE;
     });
   });
+}
+async function waitFor(condition: () => boolean, message: string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await new Promise<void>((resolve) => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+      });
+    });
+  }
+  assert(condition(), message);
 }
 async function settleAllocation(widgets: Gtk.Widget[], relativeTo: Gtk.Widget): Promise<void> {
   let previous = "";
@@ -117,6 +133,7 @@ try {
     { name: "Discard", widget: discard },
   ]);
   const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget, content));
+  const collapsedContentWidth = content.get_width();
   editor.expanded = true;
   await settleAllocation([window, formatEntry, apply, discard], content);
   await settleAllocation([window, formatEntry, apply, discard], content);
@@ -149,7 +166,7 @@ try {
     `Expanded preferences window exceeded 480px: ${expandedWidth}px`,
   );
   assert(
-    collapsedBounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
+    collapsedBounds.every((bound) => bound.left >= 0 && bound.right <= collapsedContentWidth),
     "Draft control exceeds collapsed content horizontal bounds",
   );
   assert(
@@ -216,27 +233,28 @@ try {
   assert(!apply.sensitive, "Invalid format enabled Apply");
   formatEntry.text = "{q} {v}";
   assert(apply.activate(), "Native GTK Apply activation failed");
-  await settle();
-  assert(settings.get_strv("indicators")[0] !== initial, "Valid format Apply did not save");
-  assert(settings.get_strv("indicators")[0]?.includes("{q} {v}") === true, "Applied format lost");
+  await waitFor(() => {
+    const [raw] = settings.get_strv("indicators");
+    return raw !== undefined && parseIndicator(raw).format === "{q} {v}" && !apply.sensitive;
+  }, "Valid format Apply did not save");
   assert(settings.get_strv("indicators").length === 1, "Apply changed indicator count");
+  const [appliedRaw] = settings.get_strv("indicators");
   assert(
-    settings.get_strv("indicators")[0]?.includes('"format":"{q} {v}"') === true,
+    appliedRaw !== undefined && parseIndicator(appliedRaw).format === "{q} {v}",
     "Persisted format did not parse to the applied value",
   );
   formatEntry.text = "{bs} {v}";
   assert(apply.sensitive, "Second valid draft did not enable Apply");
   assert(discard.activate(), "Native GTK Discard activation failed");
-  await settle();
-  assert(
-    settings.get_strv("indicators")[0]?.includes('"format":"{q} {v}"') === true,
-    "Discard changed persisted settings",
-  );
-  const reloadedFormat = [...descendants(page)].find(
-    (widget): widget is Adw.EntryRow =>
-      widget instanceof Adw.EntryRow && widget.title === translate("Format"),
-  );
-  assert(reloadedFormat?.text === "{q} {v}", "Discard did not reload the applied format");
+  let reloadedFormat: Adw.EntryRow | undefined;
+  await waitFor(() => {
+    reloadedFormat = [...descendants(page)].find(
+      (widget): widget is Adw.EntryRow =>
+        widget instanceof Adw.EntryRow && widget.title === translate("Format"),
+    );
+    return reloadedFormat?.text === "{q} {v}" && !apply.sensitive;
+  }, "Discard did not reload the applied format");
+  assert(settings.get_strv("indicators")[0] === appliedRaw, "Discard changed persisted settings");
   settings.set_strv("indicators", [initial]);
   print(
     `LOCALE_ASSERTIONS ${expected} valid-edit=ok invalid-feedback=localized apply-disabled=ok explicit-apply=ok restored=ok`,
