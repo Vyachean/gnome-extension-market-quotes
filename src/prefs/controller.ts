@@ -48,6 +48,7 @@ export class PreferencesController {
     const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
     this.status = new Adw.ActionRow({
       title: translate("Changes are saved only when you apply them."),
+      use_markup: false,
     });
     this.saveButton = new Gtk.Button({
       label: translate("Apply"),
@@ -63,7 +64,7 @@ export class PreferencesController {
     reload.connect("clicked", () => {
       this.reload();
     });
-    const statusActions = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    const statusActions = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6 });
     statusActions.append(reload);
     statusActions.append(this.saveButton);
     this.status.add_suffix(statusActions);

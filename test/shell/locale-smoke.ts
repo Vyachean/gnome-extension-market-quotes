@@ -6,7 +6,12 @@ import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
 import { assert } from "./assert.js";
-
+import {
+  compareHidden,
+  horizontalBounds,
+  logDraftGeometry,
+  logLayoutDiagnostic,
+} from "./layout-diagnostic.js";
 const DOMAIN = "gnome-shell-market-quotes";
 const [directory, expected] = ARGV;
 assert(
@@ -43,7 +48,6 @@ const window = new Adw.PreferencesWindow();
 window.add(page);
 const controller = new PreferencesController(settings, translate, page);
 window.connect("close-request", () => controller.close(window));
-
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
@@ -52,7 +56,6 @@ function settle(): Promise<void> {
     });
   });
 }
-
 async function settleAllocation(widgets: Gtk.Widget[], relativeTo: Gtk.Widget): Promise<void> {
   let previous = "";
   let stable = 0;
@@ -73,43 +76,12 @@ async function settleAllocation(widgets: Gtk.Widget[], relativeTo: Gtk.Widget): 
   };
   assert(await sample(0), "Preferences allocations did not settle");
 }
-
-function horizontalBounds(
-  widget: Gtk.Widget,
-  relativeTo: Gtk.Widget,
-): { left: number; right: number } {
-  const [ok, bounds] = widget.compute_bounds(relativeTo);
-  assert(ok, "Essential control has no bounds relative to preferences window");
-  return { left: bounds.get_x(), right: bounds.get_x() + bounds.get_width() };
-}
-
-function logDraftGeometry(
-  phase: string,
-  locale: string,
-  content: Gtk.Widget,
-  widgets: { name: string; widget: Gtk.Widget }[],
-): void {
-  const describe = (widget: Gtk.Widget | null): string => {
-    if (widget === null) {
-      return "unavailable";
-    }
-    const [ok, bounds] = widget.compute_bounds(content);
-    return ok
-      ? `${bounds.get_x()}-${bounds.get_x() + bounds.get_width()} (width=${bounds.get_width()}, allocated=${widget.get_width()})`
-      : `unmapped (allocated=${widget.get_width()})`;
-  };
-  print(
-    `LOCALE_GEOMETRY ${phase} ${locale} window=${window.get_width()}x${window.get_height()} content=${describe(content)} ${widgets.map(({ name, widget }) => `${name}=${describe(widget)}`).join(" ")}`,
-  );
-}
-
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
     yield* descendants(child);
   }
 }
-
 try {
   window.set_default_size(480, 700);
   window.present();
@@ -144,7 +116,8 @@ try {
   );
   assert(actionRow !== undefined, "Draft action row missing");
   await settleAllocation([window, actionRow, apply, discard], content);
-  logDraftGeometry("collapsed", expected, content, [
+  logLayoutDiagnostic("collapsed", expected, page, window, widgets);
+  logDraftGeometry("collapsed", expected, content, window, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
@@ -156,13 +129,35 @@ try {
   );
   editor.expanded = true;
   await settleAllocation([window, formatEntry, apply, discard], content);
+  logLayoutDiagnostic("expanded", expected, page, window, [...descendants(page)]);
+  await compareHidden(
+    apply,
+    [discard],
+    "expanded-actions-hidden",
+    expected,
+    page,
+    window,
+    [...descendants(page)],
+    () => settleAllocation([window, actionRow], content),
+  );
+  await compareHidden(
+    editor,
+    [],
+    "expanded-editor-hidden",
+    expected,
+    page,
+    window,
+    [...descendants(page)],
+    () => settleAllocation([window, actionRow, apply, discard], content),
+  );
+  await settleAllocation([window, formatEntry, apply, discard], content);
   const allocatedWidth = formatEntry.get_width();
   assert(
     allocatedWidth > 0 && apply.get_width() > 0 && discard.get_width() > 0,
     "Expanded controls are not allocated",
   );
   const expandedWidth = window.get_width();
-  logDraftGeometry("expanded", expected, content, [
+  logDraftGeometry("expanded", expected, content, window, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
@@ -183,7 +178,6 @@ try {
     bounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
     "Essential control exceeds expanded content horizontal bounds",
   );
-
   const focusLabels: string[] = [];
   const isFormatFocus = (focus: Gtk.Widget): boolean =>
     focus === formatEntry || focus.is_ancestor(formatEntry);
@@ -210,7 +204,6 @@ try {
   }
   print(`LOCALE_FOCUS_CLEAN ${expected} ${focusLabels.join(",")}`);
   assert(sawFormat, "GTK tab traversal skipped format editor in clean state");
-
   formatEntry.text = "{q} {v}";
   assert(apply.sensitive, "Valid format did not enable Apply");
   assert(settings.get_strv("indicators")[0] === initial, "Format edit saved before Apply");
