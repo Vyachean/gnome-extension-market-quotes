@@ -6,7 +6,7 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from pathlib import Path
 
-from release_automation import approved_publication, next_version, release_asset, update_versions, verify_version_only, version_tuple
+from release_automation import approved_publication, next_version, release_asset, retry_release_asset, update_versions, verify_version_only, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
@@ -58,10 +58,10 @@ class ReleaseAutomationTests(unittest.TestCase):
                     release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
                                   "market-quotes.shell-extension.zip")
 
-    def test_release_asset_lookup_finds_untagged_draft_by_created_url(self):
+    def test_release_asset_lookup_requires_created_url_to_match_exact_tag_release(self):
         digest = "sha256:" + "c" * 64
         release_url = "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/untagged-abc123"
-        draft = {"id": 456, "tag_name": "untagged-abc123", "html_url": release_url, "draft": True,
+        draft = {"id": 456, "tag_name": "v1.1.5", "html_url": release_url, "draft": True,
                  "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[draft]])):
             self.assertEqual(release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5",
@@ -77,6 +77,33 @@ class ReleaseAutomationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5",
                                   "market-quotes.shell-extension.zip", release_url)
+        wrong = {**draft, "html_url": "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/other"}
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[wrong]])):
+            with self.assertRaisesRegex(ValueError, "URL"):
+                release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5", "market-quotes.shell-extension.zip", release_url)
+
+    def test_release_asset_retry_handles_only_delayed_visibility_and_digest(self):
+        digest = "sha256:" + "d" * 64
+        draft = {"id": 555, "tag_name": "v1.1.7", "draft": True,
+                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
+        delayed = [json.dumps([[]]), json.dumps([[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": None}]}]]), json.dumps([[draft]])]
+        with patch("release_automation.subprocess.check_output", side_effect=delayed), patch("release_automation.time.sleep") as sleep:
+            self.assertEqual(retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7",
+                                                   "market-quotes.shell-extension.zip"), (555, digest))
+            self.assertEqual(sleep.call_count, 2)
+        for rows in ([[draft, draft]], [[{**draft, "draft": False}]]):
+            with patch("release_automation.subprocess.check_output", return_value=json.dumps(rows)), patch("release_automation.time.sleep") as sleep:
+                with self.assertRaises(ValueError):
+                    retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip")
+                sleep.assert_not_called()
+        wrong_digest = "sha256:" + "e" * 64
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": wrong_digest}]}]])), patch("release_automation.time.sleep") as sleep:
+            self.assertEqual(retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip"), (555, wrong_digest))
+            sleep.assert_not_called()
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[]])), patch("release_automation.time.sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, "Timed out"):
+                retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", attempts=3)
+            self.assertEqual(sleep.call_count, 2)
 
     def test_version_only_check_accepts_version_fields_and_rejects_other_changes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -113,10 +140,17 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("needs: [validate, checks]", workflow)
         self.assertIn("GNOME Shell 51 integration", ci)
         self.assertIn("market-quotes.shell-extension.zip", workflow)
-        self.assertIn("lookup-release-asset", workflow)
+        self.assertIn("retry-release-asset", workflow)
         self.assertIn('gh api "repos/$GH_REPO/releases/$release_id" --method PATCH -F draft=false', workflow)
-        self.assertNotIn("workflow_dispatch", workflow)
-        self.assertNotIn("retry_sha", workflow)
+        recovery = Path(".github/workflows/recover-release.yml").read_text()
+        self.assertIn("retry-release-asset", workflow)
+        self.assertIn("workflow_dispatch", recovery)
+        self.assertIn("github.ref == 'refs/heads/master'", recovery)
+        self.assertIn("Create immutable tag", recovery)
+        self.assertIn("Verify GitHub asset digest", recovery)
+        self.assertIn('approved-publication "$SHA"', recovery)
+        self.assertIn("ARTIFACT_ID", recovery)
+        self.assertIn("contents: write", recovery)
 
     def test_packager_writes_package_version_into_zip_metadata(self):
         with tempfile.TemporaryDirectory() as directory:

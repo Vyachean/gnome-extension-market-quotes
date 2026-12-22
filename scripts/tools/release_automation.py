@@ -5,10 +5,16 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+
+
+class ReleaseNotReady(ValueError):
+    """A just-created release or its GitHub-calculated digest is not visible yet."""
 
 
 def version_tuple(version: str) -> tuple[int, int, int]:
@@ -88,6 +94,8 @@ def release_state(repo: str, tag: str) -> str:
         for row in page:
             if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0 or not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool:
                 raise ValueError("Malformed release record")
+            if release_url is not None and row.get("html_url") == release_url and row["tag_name"] != tag:
+                raise ValueError("Release URL resolves to a different tag")
             if row["tag_name"] == tag:
                 matches.append(row)
     if len(matches) > 1:
@@ -115,16 +123,41 @@ def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None 
         for row in page:
             if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0 or not isinstance(row.get("tag_name"), str) or type(row.get("draft")) is not bool or not isinstance(row.get("assets"), list):
                 raise ValueError("Malformed release record")
-            if row["tag_name"] == tag or (release_url is not None and row.get("html_url") == release_url):
+            if row["tag_name"] == tag:
                 matches.append(row)
-    if len(matches) != 1:
+    if len(matches) > 1:
         raise ValueError("Expected exactly one release for tag")
+    if not matches:
+        raise ReleaseNotReady("Release is not visible yet")
     if matches[0]["draft"] is not True:
         raise ValueError("Expected a draft release")
+    if release_url is not None and matches[0].get("html_url") != release_url:
+        raise ValueError("Release URL does not match the exact tag release")
     assets = [asset for asset in matches[0]["assets"] if isinstance(asset, dict) and asset.get("name") == asset_name]
-    if len(assets) != 1 or not isinstance(assets[0].get("digest"), str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0]["digest"]):
+    if len(assets) != 1:
+        raise ValueError("Expected exactly one named release asset")
+    if assets[0].get("digest") is None:
+        raise ReleaseNotReady("Release asset digest is not available yet")
+    if not isinstance(assets[0].get("digest"), str) or not DIGEST.fullmatch(assets[0]["digest"]):
         raise ValueError("Expected exactly one release asset with a valid SHA-256 digest")
     return matches[0]["id"], assets[0]["digest"]
+
+
+def retry_release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None,
+                        attempts: int = 8, interval: float = 2.0,
+                        sleep=None) -> tuple[int, str]:
+    """Retry only GitHub's transient post-create visibility states."""
+    if type(attempts) is not int or not 1 <= attempts <= 30 or type(interval) not in (int, float) or interval < 0:
+        raise ValueError("Invalid release lookup retry bounds")
+    pause = time.sleep if sleep is None else sleep
+    for attempt in range(attempts):
+        try:
+            return release_asset(repo, tag, asset_name, release_url)
+        except ReleaseNotReady:
+            if attempt + 1 == attempts:
+                raise ValueError("Timed out waiting for release and asset digest")
+            pause(interval)
+    raise AssertionError("unreachable")
 
 
 def approved_publication(rows: list[dict], sha: str) -> bool:
@@ -151,6 +184,9 @@ def cli() -> None:
             print(release_state(*args))
         elif command == "lookup-release-asset" and len(args) in {3, 4}:
             release_id, digest = release_asset(*args)
+            print(json.dumps({"id": release_id, "digest": digest}))
+        elif command == "retry-release-asset" and len(args) in {3, 4}:
+            release_id, digest = retry_release_asset(*args)
             print(json.dumps({"id": release_id, "digest": digest}))
         elif command == "approved-publication" and len(args) == 1:
             pages = json.load(sys.stdin)
