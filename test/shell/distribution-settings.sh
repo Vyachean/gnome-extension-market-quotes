@@ -33,7 +33,15 @@ PY
 echo MARKET_QUOTES_RELEASE_PACKAGE_SMOKE_OK
 
 profile="$(mktemp -d)"
-trap 'status=$?; if (( status != 0 )); then for log in "$profile"/evidence/*.log; do [[ -f "$log" ]] || continue; printf '\n--- %s ---\n' "$log" >&2; tail -n 80 "$log" >&2; done; fi; rm -rf "$profile"' EXIT
+cleanup() {
+  local status=$?
+  if (( status != 0 )); then
+    report_failure "$status"
+  fi
+  rm -rf -- "$profile"
+  return "$status"
+}
+trap cleanup EXIT
 export XDG_DATA_HOME="$profile/data"
 export XDG_CONFIG_HOME="$profile/config"
 export XDG_CACHE_HOME="$profile/cache"
