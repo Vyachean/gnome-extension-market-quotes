@@ -25,7 +25,7 @@ export function collectTargets(
   for (const subscriber of subscribers) {
     const { options } = subscriber;
     try {
-      if (getProvider(options.api) !== provider) {
+      if (getProvider(options.api).apiName !== provider.apiName) {
         continue;
       }
       const url = provider.getUrl(options);

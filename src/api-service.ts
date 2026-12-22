@@ -1,7 +1,11 @@
 import * as Config from "resource:///org/gnome/shell/misc/config.js";
 import Gio from "gi://Gio";
-import GObject from "gi://GObject";
 import * as HTTP from "./http.js";
+import {
+  ConnectivityLifecycle,
+  connectNetworkMonitor,
+  subscribePrepareForSleep,
+} from "./connectivity-lifecycle.js";
 import { getProvider, Providers } from "./providers/index.js";
 import { toError } from "./api-service-utils.js";
 import { PollLoop } from "./poll-loop.js";
@@ -14,68 +18,23 @@ const pollLoops = [...new Set(Object.values(Providers))]
   .filter((provider) => !provider.retired)
   .map((provider) => new PollLoop(provider));
 const networkMonitor = Gio.NetworkMonitor.get_default();
-let networkSignal = 0;
-let sleepSubscription = 0;
-let sleepConnection: Gio.DBusConnection | undefined;
-let networkAvailable: boolean | undefined;
-
-function watchNetwork(): void {
-  if (networkSignal !== 0) {
-    return;
-  }
-  networkSignal = GObject.signal_connect(
-    networkMonitor,
-    "network-changed",
-    (_monitor: Gio.NetworkMonitor, available: boolean) => {
-      // Ignore duplicate route churn. Resume invalidation is handled
-      // Independently by logind below.
-      if (networkAvailable === available) {
-        return;
-      }
-      networkAvailable = available;
-      if (available) {
-        HTTP.refreshTransport();
-      }
-      for (const loop of pollLoops) {
-        loop.setNetworkAvailable(available);
-      }
-    },
-  );
-  const available = networkMonitor.network_available;
-  networkAvailable = available;
-  for (const loop of pollLoops) {
-    loop.setNetworkAvailable(available);
-  }
-  if (sleepSubscription === 0) {
+const connectivity = new ConnectivityLifecycle({
+  connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
+  loops: pollLoops,
+  refreshTransport: HTTP.refreshTransport,
+  subscribeResume: (resumed) => {
     try {
       const connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, null);
-      const subscription = connection.signal_subscribe(
-        "org.freedesktop.login1",
-        "org.freedesktop.login1.Manager",
-        "PrepareForSleep",
-        "/org/freedesktop/login1",
-        null,
-        Gio.DBusSignalFlags.NONE,
-        (_connection, _sender, _path, _interface, _signal, parameters) => {
-          const sleeping = parameters.get_child_value(0).get_boolean();
-          if (!sleeping) {
-            HTTP.refreshTransport();
-            for (const loop of pollLoops) {
-              loop.invalidateTransport();
-            }
-          }
-        },
-      );
-      sleepConnection = connection;
-      sleepSubscription = subscription;
+      return subscribePrepareForSleep(connection, resumed);
     } catch {
       // Logind is an optional resume hint; normal monitor-driven polling remains active.
+      return null;
     }
-  }
-}
+  },
+});
 
 export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): void {
-  watchNetwork();
+  connectivity.start(networkMonitor.network_available);
   const userAgent = HTTP.getDefaultUserAgent(metadata, Config.PACKAGE_VERSION);
   const valid: Subscriber[] = [];
   for (const subscriber of subscribers) {
@@ -112,20 +71,7 @@ export function requestRefresh(subscriber: Subscriber): void {
 }
 
 export function destroy(): void {
-  if (networkSignal !== 0) {
-    GObject.signal_handler_disconnect(networkMonitor, networkSignal);
-    networkSignal = 0;
-  }
-  if (sleepSubscription !== 0) {
-    try {
-      sleepConnection?.signal_unsubscribe(sleepSubscription);
-    } catch {
-      // Cleanup of the independent poll loops must not depend on D-Bus availability.
-    }
-    sleepSubscription = 0;
-    sleepConnection = undefined;
-  }
-  networkAvailable = undefined;
+  connectivity.stop();
   for (const loop of pollLoops) {
     loop.destroy();
   }
