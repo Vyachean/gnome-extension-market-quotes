@@ -47,6 +47,28 @@ class ReleaseAutomationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 recovery_run(run, {"jobs": altered}, sha, "51050746753", "Vyachean/gnome-extension-market-quotes")
 
+    def test_recovery_run_cli_validates_rest_fixtures(self):
+        sha = "a" * 40
+        run = {"id": 51050746753, "repository": {"full_name": "Vyachean/gnome-extension-market-quotes"},
+               "event": "push", "head_branch": "master", "head_sha": sha, "conclusion": "failure",
+               "path": ".github/workflows/release.yml@refs/heads/master"}
+        names = [("validate", "success"), ("checks / source", "success"),
+                 ("checks / Required quality checks", "success"),
+                 ("checks / GNOME Shell 51 integration", "success"), ("release", "failure")]
+        jobs = {"jobs": [{"name": n, "conclusion": c, "head_sha": sha,
+                          "steps": [{"name": "Create immutable tag", "conclusion": "success"},
+                                    {"name": "Create draft release and upload ZIP", "conclusion": "success"},
+                                    {"name": "Verify GitHub asset digest", "conclusion": "failure"}]} for n, c in names]}
+        with tempfile.TemporaryDirectory() as directory:
+            run_path, jobs_path = Path(directory) / "run.json", Path(directory) / "jobs.json"
+            run_path.write_text(json.dumps(run)); jobs_path.write_text(json.dumps(jobs))
+            command = ["python3", "scripts/tools/release_automation.py", "recovery-run", str(run_path), str(jobs_path),
+                       sha, "51050746753", "Vyachean/gnome-extension-market-quotes"]
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            run["head_sha"] = "b" * 40
+            run_path.write_text(json.dumps(run))
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
     def test_recovery_artifact_binds_identity_outer_digest_and_inner_checksum(self):
         import hashlib
         from zipfile import ZipFile
@@ -62,16 +84,59 @@ class ReleaseAutomationTests(unittest.TestCase):
                 archive.writestr(inner.name + ".sha256", checksum + "  " + inner.name + "\n")
             sha = "a" * 40
             repo = "Vyachean/gnome-extension-market-quotes"
-            artifact = {"name": "extension-build", "expired": False,
-                        "workflow_run": {"id": 51050746753, "head_sha": sha, "head_repository": {"full_name": repo}}}
+            artifact = {"id": 17542598532, "name": "extension-build", "expired": False,
+                        "digest": "sha256:" + hashlib.sha256(outer.read_bytes()).hexdigest(),
+                        "workflow_run": {"id": 51050746753, "repository_id": 1238896248,
+                                         "head_repository_id": 1238896248, "head_branch": "master", "head_sha": sha}}
             extracted = root / "market-quotes.shell-extension.zip"
             outer_digest = "sha256:" + hashlib.sha256(outer.read_bytes()).hexdigest()
-            recovery_artifact(artifact, "51050746753", sha, repo, outer, extracted, "v1.1.7", outer_digest)
-            for changed in ({**artifact, "expired": True}, {**artifact, "workflow_run": {"id": 3}}):
+            recovery_artifact(artifact, "17542598532", "51050746753", sha, repo, outer, extracted, "v1.1.7")
+            for changed in ({**artifact, "expired": True}, {**artifact, "id": 22},
+                            {**artifact, "workflow_run": {**artifact["workflow_run"], "head_repository_id": 1}},
+                            {**artifact, "workflow_run": {**artifact["workflow_run"], "head_branch": "other"}}):
                 with self.assertRaises(ValueError):
-                    recovery_artifact(changed, "51050746753", sha, repo, outer, extracted, "v1.1.7", outer_digest)
+                    recovery_artifact(changed, "17542598532", "51050746753", sha, repo, outer, extracted, "v1.1.7")
             with self.assertRaisesRegex(ValueError, "outer"):
-                recovery_artifact(artifact, "51050746753", sha, repo, outer, extracted, "v1.1.7", "sha256:" + "0" * 64)
+                recovery_artifact({**artifact, "digest": "sha256:" + "0" * 64}, "17542598532", "51050746753", sha, repo, outer, extracted, "v1.1.7")
+
+    def test_recovery_artifact_cli_uses_api_digest_and_rejects_duplicate_zip_members(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inner = root / "market-quotes.shell-extension.zip"
+            with ZipFile(inner, "w") as archive:
+                archive.writestr("metadata.json", json.dumps({"version-name": "1.1.7", "uuid": "market-quotes@vyachean.github.io", "settings-schema": "org.gnome.shell.extensions.market-quotes"}))
+            checksum = hashlib.sha256(inner.read_bytes()).hexdigest()
+            outer = root / "outer.zip"
+            with ZipFile(outer, "w") as archive:
+                archive.write(inner, inner.name)
+                archive.writestr(inner.name + ".sha256", checksum + "  " + inner.name + "\n")
+            sha = "a" * 40
+            artifact = {"id": 71, "name": "extension-build", "expired": False,
+                        "digest": "sha256:" + hashlib.sha256(outer.read_bytes()).hexdigest(),
+                        "workflow_run": {"id": 72, "repository_id": 1238896248, "head_repository_id": 1238896248,
+                                         "head_branch": "master", "head_sha": sha}}
+            record = root / "record.json"
+            record.write_text(json.dumps(artifact))
+            extracted = root / inner.name
+            command = ["python3", "scripts/tools/release_automation.py", "recovery-artifact", str(record), "71", "72", sha,
+                       "Vyachean/gnome-extension-market-quotes", str(outer), str(extracted), "v1.1.7"]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            duplicate = root / "duplicate.zip"
+            with ZipFile(duplicate, "w") as archive:
+                archive.write(inner, inner.name)
+                archive.write(inner, inner.name)
+                archive.writestr(inner.name + ".sha256", checksum + "  " + inner.name + "\n")
+            artifact["digest"] = "sha256:" + hashlib.sha256(duplicate.read_bytes()).hexdigest()
+            record.write_text(json.dumps(artifact))
+            self.assertNotEqual(subprocess.run([*command[:1], *command[1:5], "", *command[6:]], capture_output=True).returncode, 0)
+            bad = [*command]
+            bad[5] = str(duplicate)
+            self.assertNotEqual(subprocess.run(bad, capture_output=True).returncode, 0)
+            bad_tag = [*command]
+            bad_tag[-1] = "v1.1.8"
+            self.assertNotEqual(subprocess.run(bad_tag, capture_output=True).returncode, 0)
 
     def test_version_bumps_and_rejects_invalid_versions(self):
         self.assertEqual(next_version("1.2.3", "patch"), "1.2.4")

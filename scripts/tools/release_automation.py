@@ -128,17 +128,29 @@ def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None 
                     raise ValueError("Release URL does not match the exact tag release")
                 matches.append(row)
             elif release_url is not None and row.get("html_url") == release_url:
+                if isinstance(row.get("tag_name"), str) and row["tag_name"].startswith("untagged-"):
+                    continue
                 raise ValueError("Release URL resolves to a different tag")
     if len(matches) > 1:
         raise ValueError("Expected exactly one release for tag")
     if not matches:
+        if release_url is not None:
+            transient = [row for page in pages for row in page
+                         if isinstance(row, dict) and row.get("html_url") == release_url
+                         and isinstance(row.get("tag_name"), str) and row["tag_name"].startswith("untagged-")]
+            if transient:
+                raise ReleaseNotReady("Release tag is not visible yet")
         raise ReleaseNotReady("Release is not visible yet")
     if matches[0]["draft"] is not True:
         raise ValueError("Expected a draft release")
+    if any(not isinstance(asset, dict) for asset in matches[0]["assets"]):
+        raise ValueError("Malformed release asset record")
     if release_url is not None and matches[0].get("html_url") != release_url:
         raise ValueError("Release URL does not match the exact tag release")
     assets = [asset for asset in matches[0]["assets"] if isinstance(asset, dict) and asset.get("name") == asset_name]
-    if len(assets) != 1:
+    if not assets:
+        raise ReleaseNotReady("Release asset is not visible yet")
+    if len(assets) != 1 or len(matches[0]["assets"]) != 1:
         raise ValueError("Expected exactly one named release asset")
     if assets[0].get("digest") is None:
         raise ReleaseNotReady("Release asset digest is not available yet")
@@ -220,20 +232,25 @@ def recovery_run(run: dict, jobs_response: dict, sha: str, run_id: str, repo: st
         raise ValueError("Original release did not fail at the expected asset verification step")
 
 
-def recovery_artifact(artifact: dict, run_id: str, sha: str, repo: str, outer_path: Path,
-                      inner_path: Path, tag: str, expected_outer_digest: str) -> None:
+def recovery_artifact(artifact: dict, artifact_id: str, run_id: str, sha: str, repo: str, outer_path: Path,
+                      inner_path: Path, tag: str) -> None:
     """Validate artifact identity, downloaded digest, exact members and package metadata."""
     workflow_run = artifact.get("workflow_run", {})
-    if (artifact.get("name") != "extension-build" or artifact.get("expired") is not False or
-            str(workflow_run.get("id")) != run_id or workflow_run.get("head_sha") != sha or
-            workflow_run.get("head_repository", {}).get("full_name") != repo):
+    repo_id = 1238896248
+    if (type(artifact.get("id")) is not int or str(artifact["id"]) != artifact_id or
+            artifact.get("name") != "extension-build" or artifact.get("expired") is not False or
+            not isinstance(artifact.get("digest"), str) or DIGEST.fullmatch(artifact["digest"]) is None or
+            type(workflow_run.get("id")) is not int or str(workflow_run["id"]) != run_id or
+            workflow_run.get("repository_id") != repo_id or workflow_run.get("head_repository_id") != repo_id or
+            workflow_run.get("head_branch") != "master" or workflow_run.get("head_sha") != sha):
         raise ValueError("Artifact is not the exact original extension-build artifact")
     digest = "sha256:" + hashlib.sha256(outer_path.read_bytes()).hexdigest()
-    if digest != expected_outer_digest:
+    if digest != artifact["digest"]:
         raise ValueError("Downloaded outer artifact digest mismatch")
     names = {"market-quotes.shell-extension.zip", "market-quotes.shell-extension.zip.sha256"}
     with ZipFile(outer_path) as archive:
-        if set(archive.namelist()) != names:
+        entries = archive.infolist()
+        if len(entries) != 2 or set(archive.namelist()) != names or any(e.file_size > 20_000_000 for e in entries) or sum(e.file_size for e in entries) > 20_000_000:
             raise ValueError("Unexpected outer artifact members")
         for name in names:
             target = inner_path.parent / name
@@ -270,9 +287,9 @@ def cli() -> None:
             run = json.load(open(args[0], encoding="utf-8"))
             jobs = json.load(open(args[1], encoding="utf-8"))
             recovery_run(run, jobs, args[2], args[3], args[4])
-        elif command == "recovery-artifact" and len(args) == 7:
-            recovery_artifact(json.load(open(args[0], encoding="utf-8")), args[1], args[2], args[3],
-                              Path(args[4]), Path(args[5]), args[6], "sha256:541a619a40691f5521c28a091b63359f1653a46e578bb20563c2c6dded978947")
+        elif command == "recovery-artifact" and len(args) == 8:
+            recovery_artifact(json.load(open(args[0], encoding="utf-8")), args[1], args[2], args[3], args[4],
+                              Path(args[5]), Path(args[6]), args[7])
         elif command == "verify-version-only" and len(args) == 2:
             verify_version_only(args[0], args[1])
         else:

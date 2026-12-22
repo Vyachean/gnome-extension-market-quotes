@@ -37,7 +37,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           ref: ${{ inputs.source_sha }}
+          path: source
           fetch-depth: 0
           persist-credentials: false
       - name: Verify original run, approval, immutable tag and artifact
@@ -59,25 +65,25 @@ jobs:
           if not re.fullmatch(r'[0-9a-f]{40}', sha): raise SystemExit('Invalid source SHA')
           if str(r.get('id'))!=sys.argv[3] or r.get('repository',{}).get('full_name')!=sys.argv[4] or r.get('event')!='push' or r.get('head_branch')!='master' or r.get('head_sha')!=sha or r.get('conclusion')!='failure' or r.get('path','').split('@')[0]!='.github/workflows/release.yml': raise SystemExit('Original Prepare release run identity or conclusion mismatch')
           PY
-          test "$(git rev-parse HEAD)" = "$SHA"
-          git fetch origin "refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])'):refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          test "$(git -C source rev-parse HEAD)" = "$SHA"
+          git -C source fetch origin "refs/tags/v$(python3 -c 'import json; print(json.load(open("source/package.json"))["version"])'):refs/tags/v$(python3 -c 'import json; print(json.load(open("source/package.json"))["version"])')"
           jobs="$(gh api --paginate --slurp "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
           jobs_flat="$(python3 -c 'import json,sys; print(json.dumps({"jobs":[j for p in json.load(sys.stdin) for j in p.get("jobs",[])]}))' <<<"$jobs")"
           printf '%s\n' "$jobs_flat" > /tmp/original-jobs.json
-          python3 scripts/tools/release_automation.py recovery-run /tmp/original-run.json /tmp/original-jobs.json "$SHA" "$RUN_ID" "$GH_REPO"
+          python3 tooling/scripts/tools/release_automation.py recovery-run /tmp/original-run.json /tmp/original-jobs.json "$SHA" "$RUN_ID" "$GH_REPO"
           prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SHA/pulls?per_page=100")"
-          test "$(python3 scripts/tools/release_automation.py approved-publication "$SHA" <<<"$prs")" = true
-          version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          test "$(python3 tooling/scripts/tools/release_automation.py approved-publication "$SHA" <<<"$prs")" = true
+          version="$(python3 -c 'import json; print(json.load(open("source/package.json"))["version"])')"
           tag="v$version"
-          test "$(git rev-parse "refs/tags/$tag")" = "$SHA"
+          test "$(git -C source rev-parse "refs/tags/$tag")" = "$SHA"
           artifact="$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID")"
           printf '%s\n' "$artifact" > /tmp/original-artifact.json
-          mkdir artifact
-          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact/build.zip
-          python3 scripts/tools/release_automation.py recovery-artifact /tmp/original-artifact.json "$RUN_ID" "$SHA" "$GH_REPO" artifact/build.zip artifact/market-quotes.shell-extension.zip "$tag"
-          python3 scripts/tools/check_archive.py artifact/market-quotes.shell-extension.zip
-          expected="sha256:$(sha256sum artifact/market-quotes.shell-extension.zip | cut -d' ' -f1)"
-          release="$(python3 scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$tag" market-quotes.shell-extension.zip)"
+          mkdir -p "$RUNNER_TEMP/recovery-artifact"
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/recovery-artifact/build.zip"
+          python3 "$GITHUB_WORKSPACE/tooling/scripts/tools/release_automation.py" recovery-artifact /tmp/original-artifact.json "$ARTIFACT_ID" "$RUN_ID" "$SHA" "$GH_REPO" "$RUNNER_TEMP/recovery-artifact/build.zip" "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip" "$tag"
+          python3 "$GITHUB_WORKSPACE/source/scripts/tools/check_archive.py" "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip"
+          expected="sha256:$(sha256sum "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip" | cut -d' ' -f1)"
+          release="$(python3 tooling/scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$tag" market-quotes.shell-extension.zip)"
           test "$(jq -r .digest <<<"$release")" = "$expected"
           echo "release_id=$(jq -r .id <<<"$release")" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
