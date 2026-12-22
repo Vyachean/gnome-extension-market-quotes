@@ -51,49 +51,31 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ && "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+          printf '%s\n' "$run" > /tmp/original-run.json
+          python3 - "$run" "$SHA" "$RUN_ID" "$GH_REPO" <<'PY'
+          import json, re, sys
+          r=json.loads(sys.argv[1]); sha=sys.argv[2]
+          if not re.fullmatch(r'[0-9a-f]{40}', sha): raise SystemExit('Invalid source SHA')
+          if str(r.get('id'))!=sys.argv[3] or r.get('repository',{}).get('full_name')!=sys.argv[4] or r.get('event')!='push' or r.get('head_branch')!='master' or r.get('head_sha')!=sha or r.get('conclusion')!='failure' or r.get('path','').split('@')[0]!='.github/workflows/release.yml': raise SystemExit('Original Prepare release run identity or conclusion mismatch')
+          PY
           test "$(git rev-parse HEAD)" = "$SHA"
           git fetch origin "refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])'):refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
-          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
-          python3 - "$run" "$SHA" <<'PY'
-          import json,sys
-          r=json.loads(sys.argv[1]); sha=sys.argv[2]
-          if r.get('event')!='push' or r.get('head_branch')!='master' or r.get('head_sha')!=sha or r.get('conclusion')!='failure' or r.get('path','').split('@')[0]!='.github/workflows/release.yml': raise SystemExit('Original Prepare release run identity or conclusion mismatch')
-          PY
           jobs="$(gh api --paginate --slurp "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
-          python3 - "$jobs" <<'PY'
-          import json,sys
-          pages=json.loads(sys.argv[1]); rows=[j for p in pages for j in p.get('jobs',[])]
-          found={j.get('name'):j.get('conclusion') for j in rows}
-          release=[j for j in rows if j.get('name')=='release']
-          if found.get('validate')!='success' or found.get('checks')!='success' or len(release)!=1 or release[0].get('conclusion')!='failure': raise SystemExit('Original run did not pass validate and exact-run CI before release failed')
-          steps={s.get('name'):s.get('conclusion') for s in release[0].get('steps',[])}
-          if steps.get('Create immutable tag')!='success' or steps.get('Create draft release and upload ZIP')!='success' or steps.get('Verify GitHub asset digest')!='failure': raise SystemExit('Original release did not fail after tag and draft creation during asset verification')
-          PY
+          jobs_flat="$(python3 -c 'import json,sys; print(json.dumps({"jobs":[j for p in json.load(sys.stdin) for j in p.get("jobs",[])]}))' <<<"$jobs")"
+          printf '%s\n' "$jobs_flat" > /tmp/original-jobs.json
+          python3 scripts/tools/release_automation.py recovery-run /tmp/original-run.json /tmp/original-jobs.json "$SHA" "$RUN_ID" "$GH_REPO"
           prs="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$SHA/pulls?per_page=100")"
           test "$(python3 scripts/tools/release_automation.py approved-publication "$SHA" <<<"$prs")" = true
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           tag="v$version"
           test "$(git rev-parse "refs/tags/$tag")" = "$SHA"
           artifact="$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID")"
-          python3 - "$artifact" "$RUN_ID" <<'PY'
-          import json,sys
-          a=json.loads(sys.argv[1])
-          if a.get('name')!='extension-build' or a.get('expired') is not False or str(a.get('workflow_run',{}).get('id'))!=sys.argv[2]: raise SystemExit('Artifact is not the original extension-build artifact')
-          PY
+          printf '%s\n' "$artifact" > /tmp/original-artifact.json
           mkdir artifact
           gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact/build.zip
-          unzip -q artifact/build.zip -d artifact/original
-          test -f artifact/original/market-quotes.shell-extension.zip
-          test -f artifact/original/market-quotes.shell-extension.zip.sha256
-          mv artifact/original/market-quotes.shell-extension.zip artifact/
-          mv artifact/original/market-quotes.shell-extension.zip.sha256 artifact/
-          (cd artifact && sha256sum -c market-quotes.shell-extension.zip.sha256)
+          python3 scripts/tools/release_automation.py recovery-artifact /tmp/original-artifact.json "$RUN_ID" "$SHA" "$GH_REPO" artifact/build.zip artifact/market-quotes.shell-extension.zip "$tag"
           python3 scripts/tools/check_archive.py artifact/market-quotes.shell-extension.zip
-          python3 - "$tag" <<'PY'
-          import json,sys,zipfile
-          with zipfile.ZipFile('artifact/market-quotes.shell-extension.zip') as z: m=json.loads(z.read('metadata.json'))
-          if m.get('version-name')!=sys.argv[1][1:] or m.get('uuid')!='market-quotes@vyachean.github.io' or m.get('settings-schema')!='org.gnome.shell.extensions.market-quotes': raise SystemExit('Artifact metadata identity mismatch')
-          PY
           expected="sha256:$(sha256sum artifact/market-quotes.shell-extension.zip | cut -d' ' -f1)"
           release="$(python3 scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$tag" market-quotes.shell-extension.zip)"
           test "$(jq -r .digest <<<"$release")" = "$expected"
@@ -120,13 +102,14 @@ jobs:
         run: |
           set -euo pipefail
           ref="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG")"
+          test "$(jq -r .object.type <<<"$ref")" = commit
           test "$(jq -r .object.sha <<<"$ref")" = "$SHA"
           release="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
           python3 - "$release" "$TAG" "$RELEASE_ID" "$EXPECTED" <<'PY'
           import json,sys
           r=json.loads(sys.argv[1])
           if str(r.get('id'))!=sys.argv[3] or r.get('tag_name')!=sys.argv[2] or r.get('draft') is not True or r.get('prerelease') is not False: raise SystemExit('Draft identity changed before publication')
-          a=[x for x in r.get('assets',[]) if x.get('name')=='market-quotes.shell-extension.zip']
-          if len(a)!=1 or a[0].get('digest')!=sys.argv[4]: raise SystemExit('Draft asset digest changed before publication')
+          a=r.get('assets',[])
+          if len(a)!=1 or a[0].get('name')!='market-quotes.shell-extension.zip' or a[0].get('digest')!=sys.argv[4]: raise SystemExit('Draft asset identity or digest changed before publication')
           PY
           gh api "repos/$GH_REPO/releases/$RELEASE_ID" --method PATCH -F draft=false

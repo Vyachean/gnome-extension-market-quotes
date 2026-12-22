@@ -6,10 +6,73 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from pathlib import Path
 
-from release_automation import approved_publication, next_version, release_asset, retry_release_asset, update_versions, verify_version_only, version_tuple
+from release_automation import approved_publication, next_version, release_asset, release_state, recovery_artifact, recovery_run, retry_release_asset, update_versions, verify_version_only, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
+    def test_release_state_existing_unrelated_absent_exact_and_duplicate(self):
+        unrelated = {"id": 1, "tag_name": "v1.1.6", "draft": False}
+        target = {"id": 2, "tag_name": "v1.1.7", "draft": True}
+        for records, expected in (([unrelated], "absent"), ([unrelated, target], "draft"),
+                                  ([{**target, "draft": False}], "published")):
+            with patch("release_automation.subprocess.check_output", return_value=json.dumps([records])):
+                self.assertEqual(release_state("Vyachean/gnome-extension-market-quotes", "v1.1.7"), expected)
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[target, target]])):
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                release_state("Vyachean/gnome-extension-market-quotes", "v1.1.7")
+
+    def test_recovery_run_checks_api_shaped_exact_jobs_and_steps(self):
+        sha = "a" * 40
+        run = {"id": 51050746753, "repository": {"full_name": "Vyachean/gnome-extension-market-quotes"},
+               "event": "push", "head_branch": "master", "head_sha": sha, "conclusion": "failure",
+               "path": ".github/workflows/release.yml@refs/heads/master"}
+        names = {"validate": "success", "checks / source": "success",
+                 "checks / Required quality checks": "success", "checks / GNOME Shell 51 integration": "success", "release": "failure"}
+        jobs = [{"name": n, "conclusion": c, "head_sha": sha,
+                 "steps": [{"name": "Create immutable tag", "conclusion": "success"},
+                           {"name": "Create draft release and upload ZIP", "conclusion": "success"},
+                           {"name": "Verify GitHub asset digest", "conclusion": "failure"}]} for n, c in names.items()]
+        response = {"jobs": jobs}
+        recovery_run(run, response, sha, "51050746753", "Vyachean/gnome-extension-market-quotes")
+        for changed in (
+            {**run, "head_sha": "b" * 40},
+            {**run, "id": 12},
+            {**run, "head_branch": "other"},
+            {**run, "path": ".github/workflows/other.yml"},
+        ):
+            with self.assertRaises(ValueError):
+                recovery_run(changed, response, sha, "51050746753", "Vyachean/gnome-extension-market-quotes")
+        for altered in (jobs[:-1], jobs + [jobs[-1]], [{**jobs[0], "conclusion": "failure"}, *jobs[1:]],
+                        [{**jobs[0], "head_sha": "b" * 40}, *jobs[1:]]):
+            with self.assertRaises(ValueError):
+                recovery_run(run, {"jobs": altered}, sha, "51050746753", "Vyachean/gnome-extension-market-quotes")
+
+    def test_recovery_artifact_binds_identity_outer_digest_and_inner_checksum(self):
+        import hashlib
+        from zipfile import ZipFile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inner = root / "market-quotes.shell-extension.zip"
+            with ZipFile(inner, "w") as archive:
+                archive.writestr("metadata.json", json.dumps({"version-name": "1.1.7", "uuid": "market-quotes@vyachean.github.io", "settings-schema": "org.gnome.shell.extensions.market-quotes"}))
+            checksum = hashlib.sha256(inner.read_bytes()).hexdigest()
+            outer = root / "outer.zip"
+            with ZipFile(outer, "w") as archive:
+                archive.write(inner, inner.name)
+                archive.writestr(inner.name + ".sha256", checksum + "  " + inner.name + "\n")
+            sha = "a" * 40
+            repo = "Vyachean/gnome-extension-market-quotes"
+            artifact = {"name": "extension-build", "expired": False,
+                        "workflow_run": {"id": 51050746753, "head_sha": sha, "head_repository": {"full_name": repo}}}
+            extracted = root / "market-quotes.shell-extension.zip"
+            outer_digest = "sha256:" + hashlib.sha256(outer.read_bytes()).hexdigest()
+            recovery_artifact(artifact, "51050746753", sha, repo, outer, extracted, "v1.1.7", outer_digest)
+            for changed in ({**artifact, "expired": True}, {**artifact, "workflow_run": {"id": 3}}):
+                with self.assertRaises(ValueError):
+                    recovery_artifact(changed, "51050746753", sha, repo, outer, extracted, "v1.1.7", outer_digest)
+            with self.assertRaisesRegex(ValueError, "outer"):
+                recovery_artifact(artifact, "51050746753", sha, repo, outer, extracted, "v1.1.7", "sha256:" + "0" * 64)
+
     def test_version_bumps_and_rejects_invalid_versions(self):
         self.assertEqual(next_version("1.2.3", "patch"), "1.2.4")
         self.assertEqual(next_version("1.2.3", "minor"), "1.3.0")
@@ -81,6 +144,10 @@ class ReleaseAutomationTests(unittest.TestCase):
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[wrong]])):
             with self.assertRaisesRegex(ValueError, "URL"):
                 release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5", "market-quotes.shell-extension.zip", release_url)
+        wrong_tag = {**draft, "tag_name": "v9.9.9", "html_url": "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/untagged-5bc925a84c7c5bb22917"}
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[wrong_tag]])):
+            with self.assertRaisesRegex(ValueError, "different tag"):
+                release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", wrong_tag["html_url"])
 
     def test_release_asset_retry_handles_only_delayed_visibility_and_digest(self):
         digest = "sha256:" + "d" * 64
@@ -98,7 +165,8 @@ class ReleaseAutomationTests(unittest.TestCase):
                 sleep.assert_not_called()
         wrong_digest = "sha256:" + "e" * 64
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": wrong_digest}]}]])), patch("release_automation.time.sleep") as sleep:
-            self.assertEqual(retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip"), (555, wrong_digest))
+            with self.assertRaisesRegex(ValueError, "digest"):
+                retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", expected_digest=digest)
             sleep.assert_not_called()
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[]])), patch("release_automation.time.sleep") as sleep:
             with self.assertRaisesRegex(ValueError, "Timed out"):
@@ -146,8 +214,8 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("retry-release-asset", workflow)
         self.assertIn("workflow_dispatch", recovery)
         self.assertIn("github.ref == 'refs/heads/master'", recovery)
-        self.assertIn("Create immutable tag", recovery)
-        self.assertIn("Verify GitHub asset digest", recovery)
+        self.assertIn("recovery-run", recovery)
+        self.assertIn("Verify GitHub asset digest", Path("scripts/tools/release_automation.py").read_text())
         self.assertIn('approved-publication "$SHA"', recovery)
         self.assertIn("ARTIFACT_ID", recovery)
         self.assertIn("contents: write", recovery)
