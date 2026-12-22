@@ -1,8 +1,11 @@
 import * as Config from "resource:///org/gnome/shell/misc/config.js";
 import Gio from "gi://Gio";
-import GObject from "gi://GObject";
 import * as HTTP from "./http.js";
-import { ConnectivityLifecycle } from "./connectivity-lifecycle.js";
+import {
+  ConnectivityLifecycle,
+  connectNetworkMonitor,
+  subscribePrepareForSleep,
+} from "./connectivity-lifecycle.js";
 import { getProvider, Providers } from "./providers/index.js";
 import { toError } from "./api-service-utils.js";
 import { PollLoop } from "./poll-loop.js";
@@ -16,43 +19,13 @@ const pollLoops = [...new Set(Object.values(Providers))]
   .map((provider) => new PollLoop(provider));
 const networkMonitor = Gio.NetworkMonitor.get_default();
 const connectivity = new ConnectivityLifecycle({
-  connectNetwork: (changed) => {
-    const signal = GObject.signal_connect(
-      networkMonitor,
-      "network-changed",
-      (_monitor, available: boolean) => {
-        changed(available);
-      },
-    );
-    return () => {
-      GObject.signal_handler_disconnect(networkMonitor, signal);
-    };
-  },
+  connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
   loops: pollLoops,
   refreshTransport: HTTP.refreshTransport,
   subscribeResume: (resumed) => {
     try {
       const connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, null);
-      const subscription = connection.signal_subscribe(
-        "org.freedesktop.login1",
-        "org.freedesktop.login1.Manager",
-        "PrepareForSleep",
-        "/org/freedesktop/login1",
-        null,
-        Gio.DBusSignalFlags.NONE,
-        (_connection, _sender, _path, _interface, _signal, parameters) => {
-          if (!parameters.get_child_value(0).get_boolean()) {
-            resumed();
-          }
-        },
-      );
-      return () => {
-        try {
-          connection.signal_unsubscribe(subscription);
-        } catch {
-          // Cleanup of poll loops does not depend on the system bus.
-        }
-      };
+      return subscribePrepareForSleep(connection, resumed);
     } catch {
       // Logind is an optional resume hint; normal monitor-driven polling remains active.
       return null;

@@ -1,3 +1,49 @@
+import Gio from "gi://Gio";
+import GObject from "gi://GObject";
+import type GLib from "gi://GLib";
+
+export function connectNetworkMonitor(
+  monitor: ReturnType<typeof Gio.NetworkMonitor.get_default>,
+  changed: (available: boolean) => void,
+): () => void {
+  const signal = GObject.signal_connect(
+    monitor,
+    "network-changed",
+    (_monitor, available: boolean) => {
+      changed(available);
+    },
+  );
+  return () => {
+    GObject.signal_handler_disconnect(monitor, signal);
+  };
+}
+
+export function handlePrepareForSleep(parameters: GLib.Variant, resumed: () => void): void {
+  if (!parameters.get_child_value(0).get_boolean()) {
+    resumed();
+  }
+}
+
+export function subscribePrepareForSleep(
+  connection: Gio.DBusConnection,
+  resumed: () => void,
+): () => void {
+  const subscription = connection.signal_subscribe(
+    "org.freedesktop.login1",
+    "org.freedesktop.login1.Manager",
+    "PrepareForSleep",
+    "/org/freedesktop/login1",
+    null,
+    Gio.DBusSignalFlags.NONE,
+    (_connection, _sender, _path, _interface, _signal, parameters) => {
+      handlePrepareForSleep(parameters, resumed);
+    },
+  );
+  return () => {
+    connection.signal_unsubscribe(subscription);
+  };
+}
+
 export interface ConnectivityLoop {
   readonly setNetworkAvailable: (available: boolean) => void;
   readonly invalidateTransport: () => void;
@@ -16,6 +62,7 @@ export class ConnectivityLifecycle {
   private disconnectNetwork: (() => void) | null = null;
   private unsubscribeResume: (() => void) | null = null;
   private networkAvailable: boolean | undefined;
+  private generation = 0;
 
   public constructor(options: ConnectivityLifecycleOptions) {
     this.options = options;
@@ -26,7 +73,12 @@ export class ConnectivityLifecycle {
       return;
     }
     this.networkAvailable = initialAvailability;
+    this.generation += 1;
+    const { generation } = this;
     this.disconnectNetwork = this.options.connectNetwork((available) => {
+      if (generation !== this.generation) {
+        return;
+      }
       if (this.networkAvailable === available) {
         return;
       }
@@ -34,7 +86,8 @@ export class ConnectivityLifecycle {
       if (available) {
         this.options.refreshTransport();
       }
-      for (const loop of this.options.loops) {
+      const { loops } = this.options;
+      for (const loop of loops) {
         loop.setNetworkAvailable(available);
       }
     });
@@ -42,6 +95,9 @@ export class ConnectivityLifecycle {
       loop.setNetworkAvailable(initialAvailability);
     }
     this.unsubscribeResume = this.options.subscribeResume(() => {
+      if (generation !== this.generation) {
+        return;
+      }
       this.options.refreshTransport();
       for (const loop of this.options.loops) {
         loop.invalidateTransport();
@@ -50,6 +106,7 @@ export class ConnectivityLifecycle {
   }
 
   public stop(): void {
+    this.generation += 1;
     this.disconnectNetwork?.();
     this.disconnectNetwork = null;
     this.unsubscribeResume?.();
