@@ -6,10 +6,34 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from pathlib import Path
 
-from release_automation import approved_publication, next_version, release_asset, release_state, recovery_artifact, recovery_run, retry_release_asset, update_versions, verify_version_only, version_tuple
+from release_automation import approved_publication, next_version, release_asset, release_state, recovery_artifact, recovery_run, retry_release_asset, update_versions, verify_draft_release, verify_version_only, version_tuple
 
 
 class ReleaseAutomationTests(unittest.TestCase):
+    def test_verify_draft_release_accepts_direct_rest_shape_and_rejects_mismatches(self):
+        digest = "sha256:" + "5" * 64
+        release = {"id": 492758661, "tag_name": "v1.1.7", "draft": True, "prerelease": False,
+                   "assets": [{"id": 921365112, "name": "market-quotes.shell-extension.zip",
+                               "digest": digest, "size": 123456}]}
+        self.assertEqual(verify_draft_release(release, "492758661", "v1.1.7", digest), (921365112, digest))
+        for invalid_id in ("0", "-1", "01", "492758661x", ""):
+            with self.subTest(id=invalid_id), self.assertRaisesRegex(ValueError, "positive numeric"):
+                verify_draft_release(release, invalid_id, "v1.1.7", digest)
+        bad_responses = (
+            {**release, "id": 492758660}, {**release, "tag_name": "v1.1.8"},
+            {**release, "draft": False}, {**release, "prerelease": True},
+            {**release, "assets": []},
+            {**release, "assets": [{**release["assets"][0], "id": 0}]},
+            {**release, "assets": [{**release["assets"][0], "name": "other.zip"}]},
+            {**release, "assets": [{**release["assets"][0], "digest": "sha256:" + "0" * 64}]},
+            {**release, "assets": [release["assets"][0], release["assets"][0]]},
+        )
+        for bad in bad_responses:
+            with self.subTest(response=bad), self.assertRaises(ValueError):
+                verify_draft_release(bad, "492758661", "v1.1.7", digest)
+        with self.assertRaisesRegex(ValueError, "asset ID"):
+            verify_draft_release(release, "492758661", "v1.1.7", digest, 921365111)
+
     def test_release_state_existing_unrelated_absent_exact_and_duplicate(self):
         unrelated = {"id": 1, "tag_name": "v1.1.6", "draft": False}
         target = {"id": 2, "tag_name": "v1.1.7", "draft": True}
@@ -301,6 +325,11 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn('approved-publication "$SHA"', recovery)
         self.assertIn("ARTIFACT_ID", recovery)
         self.assertIn("contents: write", recovery)
+        self.assertIn("draft_release_id:", recovery)
+        self.assertIn('gh api "repos/$GH_REPO/releases/$RELEASE_ID"', recovery)
+        self.assertIn("verify-draft-release", recovery)
+        self.assertNotIn("lookup-release-asset", recovery)
+        self.assertIn("$GITHUB_STEP_SUMMARY", recovery)
 
     def test_packager_writes_package_version_into_zip_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
