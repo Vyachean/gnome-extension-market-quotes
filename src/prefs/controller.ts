@@ -18,7 +18,12 @@ import {
   serializeDrafts,
   type IndicatorDraft,
 } from "./drafts.js";
-import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
+import {
+  disposeIndicatorEditor,
+  indicatorEditor,
+  type Translate,
+  wrapActions,
+} from "./indicator-editor.js";
 type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
 const boundedLength = (raws: readonly string[]): number =>
   raws.reduce((n, raw) => n + (raw.length <= MAX_SETTINGS_LENGTH ? raw.length : 0), 0);
@@ -56,18 +61,13 @@ export class PreferencesController {
       valign: Gtk.Align.CENTER,
     });
     this.saveButton.add_css_class("suggested-action");
-    this.saveButton.connect("clicked", () => {
-      this.save();
-    });
+    this.saveButton.connect("clicked", this.save.bind(this));
     const reload = new Gtk.Button({
       label: translate("Discard and reload"),
       valign: Gtk.Align.CENTER,
     });
-    reload.connect("clicked", () => {
-      this.reload();
-    });
-    this.status.add_suffix(reload);
-    this.status.add_suffix(this.saveButton);
+    reload.connect("clicked", this.reload.bind(this));
+    this.status.add_suffix(wrapActions(reload, this.saveButton));
     actions.add(this.status);
     page.add(actions);
     this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
