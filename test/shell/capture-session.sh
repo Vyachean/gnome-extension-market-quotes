@@ -4,13 +4,10 @@ set -euo pipefail
 # Keep screenshot settings isolated from any dconf state left by earlier runs,
 # while allowing Shell and the separately launched preferences process to share
 # the same session database.
-capture_dconf_dir="$(mktemp -d "${TMPDIR:-/tmp}/market-quotes-capture.XXXXXX")"
-chmod 0700 "$capture_dconf_dir"
+capture_dconf_dir="$(mktemp -d)"
 trap 'rm -rf "$capture_dconf_dir"' EXIT
-export XDG_RUNTIME_DIR="$capture_dconf_dir"
-export XDG_CONFIG_HOME="$capture_dconf_dir/config"
+export XDG_RUNTIME_DIR="$capture_dconf_dir/runtime"
 install -d -m 0700 "$XDG_RUNTIME_DIR/dconf"
-install -d -m 0700 "$XDG_CONFIG_HOME/dconf"
 printf 'user-db:user\n' > "$capture_dconf_dir/profile"
 export DCONF_PROFILE="$capture_dconf_dir/profile"
 

@@ -5,6 +5,10 @@ import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.
 
 const uuid = "market-quotes@vyachean.github.io";
 const expectedHash = GLib.getenv("MARKET_QUOTES_EXPECTED_HASH");
+const expectedVersionName = GLib.getenv("MARKET_QUOTES_EXPECTED_VERSION_NAME");
+const expectedVersion = GLib.getenv("MARKET_QUOTES_EXPECTED_VERSION");
+const expectedMetadata = GLib.getenv("MARKET_QUOTES_EXPECTED_METADATA");
+const expectedExtension = GLib.getenv("MARKET_QUOTES_EXPECTED_EXTENSION");
 function fail(message: string): never {
   throw new Error(`Distribution settings assertion: ${message}`);
 }
@@ -46,9 +50,11 @@ function assertInstalledExtension(): void {
     typeof extension.metadata !== "object" ||
     extension.metadata === null ||
     !("uuid" in extension.metadata) ||
-    !("version" in extension.metadata) ||
     extension.metadata.uuid !== uuid ||
-    extension.metadata.version !== 116
+    !("version-name" in extension.metadata) ||
+    extension.metadata["version-name"] !== expectedVersionName ||
+    (expectedVersion !== "" &&
+      (!("version" in extension.metadata) || String(extension.metadata.version) !== expectedVersion))
   ) {
     fail("unexpected extension metadata");
   }
@@ -67,6 +73,15 @@ function assertInstalledExtension(): void {
   if (!ok || GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, contents) !== expectedHash) {
     fail("active extension source does not match installed archive");
   }
+  const [metadataOk, metadataContents] = Gio.File.new_for_path(
+    GLib.build_filenamev([extension.path, "metadata.json"]),
+  ).load_contents(null);
+  if (!metadataOk || expectedMetadata === null || GLib.base64_encode(metadataContents) !== expectedMetadata) {
+    fail("installed metadata does not match archive metadata exactly");
+  }
+  if (expectedExtension === null || GLib.base64_encode(contents) !== expectedExtension) {
+    fail("installed extension.js does not match archive exactly");
+  }
 }
 
 function assertSettingsAndIndicator(): void {
@@ -82,16 +97,24 @@ function assertSettingsAndIndicator(): void {
   if (indicator === undefined || indicator === null) {
     fail("indicator 0 is missing");
   }
-  print(`MARKET_QUOTES_DCONF_SHELL_OK ${uuid} 116 ${expectedHash}`);
+  print(`MARKET_QUOTES_DCONF_SHELL_OK ${uuid} ${expectedVersionName} ${expectedHash}`);
 }
 
 export async function run(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
-      resolve();
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-  assertInstalledExtension();
-  assertSettingsAndIndicator();
+  const deadline = GLib.get_monotonic_time() + 10_000_000;
+  while (GLib.get_monotonic_time() < deadline) {
+    try {
+      assertInstalledExtension();
+      assertSettingsAndIndicator();
+      return;
+    } catch (error) {
+      await new Promise<void>((resolve) => {
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+          resolve();
+          return GLib.SOURCE_REMOVE;
+        });
+      });
+    }
+  }
+  fail("extension or indicator did not become ready within 10 seconds");
 }

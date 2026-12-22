@@ -13,9 +13,12 @@ curl --fail --silent --show-error --location --proto '=https' --proto-redir '=ht
   https://github.com/Vyachean/gnome-extension-market-quotes/releases/download/v1.1.6/market-quotes.shell-extension.zip \
   -o "$release/market-quotes-v1.1.6.zip"
 printf '%s  %s\n' 9315e35dca00466bec810320f6d433dfd3d4b8e7674b04e3adc77bf4b1114366 "$release/market-quotes-v1.1.6.zip" | sha256sum -c -
-cp test/shell/Dockerfile test/shell/entrypoint.sh test/shell/run.sh "$context/"
+chmod 0755 "$release"
+chmod 0644 "$release/market-quotes-v1.1.6.zip"
+cp test/shell/Dockerfile test/shell/entrypoint.sh test/shell/run.sh test/shell/capture-session.sh test/shell/distribution-settings.sh "$context/"
 mkdir "$context/compiled"
 cp build/test/shell/*.js "$context/compiled/"
+chmod 0755 "$context" "$context/compiled"
 docker build -t market-quotes-shell-test:local "$context"
 mkdir -p test-results
 set -o pipefail
@@ -24,5 +27,4 @@ grep -Fx 'MARKET_QUOTES_PREFS_SMOKE_OK' test-results/shell.log
 test "$(grep -Fxc 'MARKET_QUOTES_LOCALE_SMOKE_OK' test-results/shell.log)" -eq 4
 grep -Fx 'MARKET_QUOTES_SHELL_SMOKE_OK' test-results/shell.log
 grep -Fx 'MARKET_QUOTES_RELEASE_PACKAGE_SMOKE_OK' test-results/shell.log
-grep -Fx 'MARKET_QUOTES_SETTINGS_TRANSFER_SMOKE_OK' test-results/shell.log
-grep -Fx 'MARKET_QUOTES_RESTART_SETTINGS_SMOKE_OK' test-results/shell.log
+grep -Fx 'MARKET_QUOTES_DCONF_DISTRIBUTION_SMOKE_OK' test-results/shell.log
