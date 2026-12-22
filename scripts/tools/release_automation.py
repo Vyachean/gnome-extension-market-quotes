@@ -105,7 +105,7 @@ def release_state(repo: str, tag: str) -> str:
     return "draft" if matches[0]["draft"] else "published"
 
 
-def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None) -> tuple[int, str]:
+def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None) -> tuple[int, int, str]:
     """Find one exact draft release and its named asset digest."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Invalid repository or release tag")
@@ -149,19 +149,21 @@ def release_asset(repo: str, tag: str, asset_name: str, release_url: str | None 
         raise ValueError("Release URL does not match the exact tag release")
     assets = [asset for asset in matches[0]["assets"] if isinstance(asset, dict) and asset.get("name") == asset_name]
     if not assets:
+        if matches[0]["assets"]:
+            raise ValueError("Unexpected release assets without the required named asset")
         raise ReleaseNotReady("Release asset is not visible yet")
-    if len(assets) != 1 or len(matches[0]["assets"]) != 1:
+    if len(assets) != 1 or len(matches[0]["assets"]) != 1 or type(assets[0].get("id")) is not int or assets[0]["id"] <= 0:
         raise ValueError("Expected exactly one named release asset")
     if assets[0].get("digest") is None:
         raise ReleaseNotReady("Release asset digest is not available yet")
     if not isinstance(assets[0].get("digest"), str) or not DIGEST.fullmatch(assets[0]["digest"]):
         raise ValueError("Expected exactly one release asset with a valid SHA-256 digest")
-    return matches[0]["id"], assets[0]["digest"]
+    return matches[0]["id"], assets[0]["id"], assets[0]["digest"]
 
 
 def retry_release_asset(repo: str, tag: str, asset_name: str, release_url: str | None = None,
                         attempts: int = 8, interval: float = 2.0,
-                        sleep=None, expected_digest: str | None = None) -> tuple[int, str]:
+                        sleep=None, expected_digest: str | None = None) -> tuple[int, int, str]:
     """Retry only GitHub's transient post-create visibility states."""
     if type(attempts) is not int or not 1 <= attempts <= 30 or type(interval) not in (int, float) or interval < 0:
         raise ValueError("Invalid release lookup retry bounds")
@@ -169,7 +171,7 @@ def retry_release_asset(repo: str, tag: str, asset_name: str, release_url: str |
     for attempt in range(attempts):
         try:
             result = release_asset(repo, tag, asset_name, release_url)
-            if expected_digest is not None and result[1] != expected_digest:
+            if expected_digest is not None and result[2] != expected_digest:
                 raise ValueError("Release asset digest does not match the validated ZIP")
             return result
         except ReleaseNotReady:
@@ -272,11 +274,11 @@ def cli() -> None:
         if command == "lookup-release" and len(args) == 2:
             print(release_state(*args))
         elif command == "lookup-release-asset" and len(args) in {3, 4}:
-            release_id, digest = release_asset(*args)
-            print(json.dumps({"id": release_id, "digest": digest}))
+            release_id, asset_id, digest = release_asset(*args)
+            print(json.dumps({"id": release_id, "asset_id": asset_id, "digest": digest}))
         elif command == "retry-release-asset" and len(args) in {3, 4, 5}:
-            release_id, digest = retry_release_asset(*args[:4], expected_digest=args[4] if len(args) == 5 else None)
-            print(json.dumps({"id": release_id, "digest": digest}))
+            release_id, asset_id, digest = retry_release_asset(*args[:4], expected_digest=args[4] if len(args) == 5 else None)
+            print(json.dumps({"id": release_id, "asset_id": asset_id, "digest": digest}))
         elif command == "approved-publication" and len(args) == 1:
             pages = json.load(sys.stdin)
             if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):

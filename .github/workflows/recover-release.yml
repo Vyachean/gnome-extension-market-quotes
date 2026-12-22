@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       release_id: ${{ steps.verify.outputs.release_id }}
+      asset_id: ${{ steps.verify.outputs.asset_id }}
       tag: ${{ steps.verify.outputs.tag }}
       sha: ${{ steps.verify.outputs.sha }}
       digest: ${{ steps.verify.outputs.digest }}
@@ -85,10 +86,13 @@ jobs:
           expected="sha256:$(sha256sum "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip" | cut -d' ' -f1)"
           release="$(python3 tooling/scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$tag" market-quotes.shell-extension.zip)"
           test "$(jq -r .digest <<<"$release")" = "$expected"
-          echo "release_id=$(jq -r .id <<<"$release")" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "digest=$expected" >> "$GITHUB_OUTPUT"
+          {
+            echo "release_id=$(jq -r .id <<<"$release")"
+            echo "asset_id=$(jq -r .asset_id <<<"$release")"
+            echo "tag=$tag"
+            echo "sha=$SHA"
+            echo "digest=$expected"
+          } >> "$GITHUB_OUTPUT"
 
   publish:
     needs: verify
@@ -102,6 +106,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_ID: ${{ needs.verify.outputs.release_id }}
+          ASSET_ID: ${{ needs.verify.outputs.asset_id }}
           TAG: ${{ needs.verify.outputs.tag }}
           SHA: ${{ needs.verify.outputs.sha }}
           EXPECTED: ${{ needs.verify.outputs.digest }}
@@ -111,11 +116,11 @@ jobs:
           test "$(jq -r .object.type <<<"$ref")" = commit
           test "$(jq -r .object.sha <<<"$ref")" = "$SHA"
           release="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-          python3 - "$release" "$TAG" "$RELEASE_ID" "$EXPECTED" <<'PY'
+          python3 - "$release" "$TAG" "$RELEASE_ID" "$ASSET_ID" "$EXPECTED" <<'PY'
           import json,sys
           r=json.loads(sys.argv[1])
           if str(r.get('id'))!=sys.argv[3] or r.get('tag_name')!=sys.argv[2] or r.get('draft') is not True or r.get('prerelease') is not False: raise SystemExit('Draft identity changed before publication')
           a=r.get('assets',[])
-          if len(a)!=1 or a[0].get('name')!='market-quotes.shell-extension.zip' or a[0].get('digest')!=sys.argv[4]: raise SystemExit('Draft asset identity or digest changed before publication')
+          if len(a)!=1 or str(a[0].get('id'))!=sys.argv[4] or a[0].get('name')!='market-quotes.shell-extension.zip' or a[0].get('digest')!=sys.argv[5]: raise SystemExit('Draft asset identity or digest changed before publication')
           PY
           gh api "repos/$GH_REPO/releases/$RELEASE_ID" --method PATCH -F draft=false

@@ -132,11 +132,23 @@ class ReleaseAutomationTests(unittest.TestCase):
             record.write_text(json.dumps(artifact))
             self.assertNotEqual(subprocess.run([*command[:1], *command[1:5], "", *command[6:]], capture_output=True).returncode, 0)
             bad = [*command]
-            bad[5] = str(duplicate)
-            self.assertNotEqual(subprocess.run(bad, capture_output=True).returncode, 0)
+            bad[8] = str(duplicate)
+            duplicate_result = subprocess.run(bad, capture_output=True, text=True)
+            self.assertNotEqual(duplicate_result.returncode, 0)
+            self.assertIn("Unexpected outer artifact members", duplicate_result.stderr)
+            artifact["digest"] = "sha256:" + hashlib.sha256(outer.read_bytes()).hexdigest()
+            record.write_text(json.dumps(artifact))
             bad_tag = [*command]
             bad_tag[-1] = "v1.1.8"
-            self.assertNotEqual(subprocess.run(bad_tag, capture_output=True).returncode, 0)
+            bad_tag_result = subprocess.run(bad_tag, capture_output=True, text=True)
+            self.assertNotEqual(bad_tag_result.returncode, 0)
+            self.assertIn("Artifact metadata identity mismatch", bad_tag_result.stderr)
+            for index, value in ((4, "73"), (5, "74"), (6, "b" * 40)):
+                bad_identity = [*command]
+                bad_identity[index] = value
+                wrong_identity = subprocess.run(bad_identity, capture_output=True, text=True)
+                self.assertNotEqual(wrong_identity.returncode, 0)
+                self.assertIn("exact original extension-build artifact", wrong_identity.stderr)
 
     def test_version_bumps_and_rejects_invalid_versions(self):
         self.assertEqual(next_version("1.2.3", "patch"), "1.2.4")
@@ -172,12 +184,12 @@ class ReleaseAutomationTests(unittest.TestCase):
     def test_release_asset_lookup_finds_draft_by_exact_tag(self):
         digest = "sha256:" + "a" * 64
         draft = {"id": 123, "tag_name": "v1.1.2", "draft": True,
-                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
+                 "assets": [{"id": 100, "name": "market-quotes.shell-extension.zip", "digest": digest}]}
         pages = [[draft, {"id": 124, "tag_name": "v1.1.20", "draft": False,
-                          "assets": [{"name": "market-quotes.shell-extension.zip", "digest": "sha256:" + "b" * 64}]}]]
+                          "assets": [{"id": 101, "name": "market-quotes.shell-extension.zip", "digest": "sha256:" + "b" * 64}]}]]
         with patch("release_automation.subprocess.check_output", return_value=json.dumps(pages)) as call:
             self.assertEqual(release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
-                                           "market-quotes.shell-extension.zip"), (123, digest))
+                                           "market-quotes.shell-extension.zip"), (123, 100, digest))
         self.assertIn("--paginate", call.call_args.args[0])
         for rows in ([[{**draft, "assets": []}]], [[draft, draft]], [[{**draft, "draft": False}]],
                      [[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": "bad"}]}]]):
@@ -185,15 +197,18 @@ class ReleaseAutomationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2",
                                   "market-quotes.shell-extension.zip")
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[{**draft, "assets": [{"id": 88, "name": "unexpected.zip", "digest": digest}]}]])):
+            with self.assertRaisesRegex(ValueError, "Unexpected release assets"):
+                release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.2", "market-quotes.shell-extension.zip")
 
     def test_release_asset_lookup_requires_created_url_to_match_exact_tag_release(self):
         digest = "sha256:" + "c" * 64
         release_url = "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/untagged-abc123"
         draft = {"id": 456, "tag_name": "v1.1.5", "html_url": release_url, "draft": True,
-                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
+                 "assets": [{"id": 200, "name": "market-quotes.shell-extension.zip", "digest": digest}]}
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[draft]])):
             self.assertEqual(release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.5",
-                                           "market-quotes.shell-extension.zip", release_url), (456, digest))
+                                           "market-quotes.shell-extension.zip", release_url), (456, 200, digest))
 
         invalid_rows = [
             [draft, {**draft, "id": 457}],
@@ -217,21 +232,23 @@ class ReleaseAutomationTests(unittest.TestCase):
     def test_release_asset_retry_handles_only_delayed_visibility_and_digest(self):
         digest = "sha256:" + "d" * 64
         draft = {"id": 555, "tag_name": "v1.1.7", "draft": True,
-                 "assets": [{"name": "market-quotes.shell-extension.zip", "digest": digest}]}
-        delayed = [json.dumps([[]]), json.dumps([[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": None}]}]]), json.dumps([[draft]])]
+                 "assets": [{"id": 777, "name": "market-quotes.shell-extension.zip", "digest": digest}]}
+        release_url = "https://github.com/Vyachean/gnome-extension-market-quotes/releases/tag/untagged-create"
+        draft = {**draft, "html_url": release_url}
+        delayed = [json.dumps([[]]), json.dumps([[{**draft, "assets": [{"id": 777, "name": "market-quotes.shell-extension.zip", "digest": None}]}]]), json.dumps([[draft]])]
         with patch("release_automation.subprocess.check_output", side_effect=delayed), patch("release_automation.time.sleep") as sleep:
             self.assertEqual(retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7",
-                                                   "market-quotes.shell-extension.zip"), (555, digest))
+                                                   "market-quotes.shell-extension.zip", release_url), (555, 777, digest))
             self.assertEqual(sleep.call_count, 2)
         for rows in ([[draft, draft]], [[{**draft, "draft": False}]]):
             with patch("release_automation.subprocess.check_output", return_value=json.dumps(rows)), patch("release_automation.time.sleep") as sleep:
                 with self.assertRaises(ValueError):
-                    retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip")
+                    retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", release_url)
                 sleep.assert_not_called()
         wrong_digest = "sha256:" + "e" * 64
-        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[{**draft, "assets": [{"name": "market-quotes.shell-extension.zip", "digest": wrong_digest}]}]])), patch("release_automation.time.sleep") as sleep:
+        with patch("release_automation.subprocess.check_output", return_value=json.dumps([[{**draft, "assets": [{"id": 777, "name": "market-quotes.shell-extension.zip", "digest": wrong_digest}]}]])), patch("release_automation.time.sleep") as sleep:
             with self.assertRaisesRegex(ValueError, "digest"):
-                retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", expected_digest=digest)
+                retry_release_asset("Vyachean/gnome-extension-market-quotes", "v1.1.7", "market-quotes.shell-extension.zip", release_url, expected_digest=digest)
             sleep.assert_not_called()
         with patch("release_automation.subprocess.check_output", return_value=json.dumps([[]])), patch("release_automation.time.sleep") as sleep:
             with self.assertRaisesRegex(ValueError, "Timed out"):
