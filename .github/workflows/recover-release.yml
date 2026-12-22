@@ -15,6 +15,10 @@ on:
         description: Original extension-build artifact ID
         required: true
         type: string
+      draft_release_id:
+        description: Existing draft release ID from its authenticated API URL
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -30,8 +34,6 @@ jobs:
     if: github.repository_id == '1238896248' && github.repository_owner_id == '66068072' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
     outputs:
-      release_id: ${{ steps.verify.outputs.release_id }}
-      asset_id: ${{ steps.verify.outputs.asset_id }}
       tag: ${{ steps.verify.outputs.tag }}
       sha: ${{ steps.verify.outputs.sha }}
       digest: ${{ steps.verify.outputs.digest }}
@@ -55,9 +57,10 @@ jobs:
           SHA: ${{ inputs.source_sha }}
           RUN_ID: ${{ inputs.prepare_run_id }}
           ARTIFACT_ID: ${{ inputs.artifact_id }}
+          DRAFT_RELEASE_ID: ${{ inputs.draft_release_id }}
         run: |
           set -euo pipefail
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ && "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ && "$ARTIFACT_ID" =~ ^[0-9]+$ && "$DRAFT_RELEASE_ID" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid recovery identity; draft_release_id must be a positive numeric ID.' >&2; exit 1; }
           run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
           printf '%s\n' "$run" > /tmp/original-run.json
           python3 - "$run" "$SHA" "$RUN_ID" "$GH_REPO" <<'PY'
@@ -84,16 +87,18 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tooling/scripts/tools/release_automation.py" recovery-artifact /tmp/original-artifact.json "$ARTIFACT_ID" "$RUN_ID" "$SHA" "$GH_REPO" "$RUNNER_TEMP/recovery-artifact/build.zip" "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip" "$tag"
           python3 "$GITHUB_WORKSPACE/source/scripts/tools/check_archive.py" "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip"
           expected="sha256:$(sha256sum "$RUNNER_TEMP/recovery-artifact/market-quotes.shell-extension.zip" | cut -d' ' -f1)"
-          release="$(python3 tooling/scripts/tools/release_automation.py lookup-release-asset "$GH_REPO" "$tag" market-quotes.shell-extension.zip)"
-          test "$(jq -r .digest <<<"$release")" = "$expected"
           {
-            echo "release_id=$(jq -r .id <<<"$release")"
-            echo "asset_id=$(jq -r .asset_id <<<"$release")"
             echo "tag=$tag"
             echo "sha=$SHA"
             echo "digest=$expected"
           } >> "$GITHUB_OUTPUT"
-
+          {
+            echo "### Recovery artifact verified"
+            echo "- Source SHA: \`$SHA\`"
+            echo "- Tag: \`$tag\`"
+            echo "- Original archive SHA-256: \`$expected\`"
+            echo "- Draft release ID supplied for publication: \`${DRAFT_RELEASE_ID}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
   publish:
     needs: verify
     if: needs.verify.result == 'success'
@@ -101,26 +106,28 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: tooling
+          persist-credentials: false
       - name: Recheck exact draft identity and publish existing draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_ID: ${{ needs.verify.outputs.release_id }}
-          ASSET_ID: ${{ needs.verify.outputs.asset_id }}
+          RELEASE_ID: ${{ inputs.draft_release_id }}
           TAG: ${{ needs.verify.outputs.tag }}
           SHA: ${{ needs.verify.outputs.sha }}
           EXPECTED: ${{ needs.verify.outputs.digest }}
         run: |
           set -euo pipefail
+          [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]] || { echo 'Draft release ID must be a positive numeric ID; copy it from the authenticated /releases/{id} API URL.' >&2; exit 1; }
+          release="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")" || { echo "Could not fetch draft release ID $RELEASE_ID directly. Check that the ID exists and the workflow token can read it; recovery will not search or publish another release." >&2; exit 1; }
+          first="$(python3 "$GITHUB_WORKSPACE/tooling/scripts/tools/release_automation.py" verify-draft-release "$RELEASE_ID" "$TAG" "$EXPECTED" <<<"$release")"
+          asset_id="$(jq -er '.asset_id | select(type == "number" and . > 0)' <<<"$first")"
           ref="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG")"
           test "$(jq -r .object.type <<<"$ref")" = commit
           test "$(jq -r .object.sha <<<"$ref")" = "$SHA"
           release="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-          python3 - "$release" "$TAG" "$RELEASE_ID" "$ASSET_ID" "$EXPECTED" <<'PY'
-          import json,sys
-          r=json.loads(sys.argv[1])
-          if str(r.get('id'))!=sys.argv[3] or r.get('tag_name')!=sys.argv[2] or r.get('draft') is not True or r.get('prerelease') is not False: raise SystemExit('Draft identity changed before publication')
-          a=r.get('assets',[])
-          if len(a)!=1 or str(a[0].get('id'))!=sys.argv[4] or a[0].get('name')!='market-quotes.shell-extension.zip' or a[0].get('digest')!=sys.argv[5]: raise SystemExit('Draft asset identity or digest changed before publication')
-          PY
+          python3 "$GITHUB_WORKSPACE/tooling/scripts/tools/release_automation.py" verify-draft-release "$RELEASE_ID" "$TAG" "$EXPECTED" "$asset_id" <<<"$release"
           gh api "repos/$GH_REPO/releases/$RELEASE_ID" --method PATCH -F draft=false

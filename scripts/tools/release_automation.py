@@ -181,6 +181,31 @@ def retry_release_asset(repo: str, tag: str, asset_name: str, release_url: str |
     raise AssertionError("unreachable")
 
 
+def verify_draft_release(release: dict, release_id: str, tag: str, expected_digest: str,
+                         expected_asset_id: int | None = None) -> tuple[int, str]:
+    """Validate a direct REST GET response for the exact existing draft and ZIP."""
+    if not isinstance(release_id, str) or re.fullmatch(r"[1-9][0-9]*", release_id) is None:
+        raise ValueError("Draft release ID must be a positive numeric ID")
+    if not isinstance(tag, str) or re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) is None:
+        raise ValueError("Invalid expected draft tag")
+    if not isinstance(expected_digest, str) or DIGEST.fullmatch(expected_digest) is None:
+        raise ValueError("Invalid expected ZIP digest")
+    if (not isinstance(release, dict) or type(release.get("id")) is not int or release["id"] <= 0 or
+            str(release["id"]) != release_id or release.get("tag_name") != tag or
+            release.get("draft") is not True or release.get("prerelease") is not False):
+        raise ValueError("Draft ID, tag, draft state, or prerelease state does not match")
+    assets = release.get("assets")
+    if not isinstance(assets, list) or len(assets) != 1 or not isinstance(assets[0], dict):
+        raise ValueError("Draft must contain exactly one release asset")
+    asset = assets[0]
+    if (type(asset.get("id")) is not int or asset["id"] <= 0 or
+            (expected_asset_id is not None and asset["id"] != expected_asset_id) or
+            asset.get("name") != "market-quotes.shell-extension.zip" or
+            asset.get("digest") != expected_digest):
+        raise ValueError("Draft asset ID, name, or digest does not match the validated ZIP")
+    return asset["id"], asset["digest"]
+
+
 def approved_publication(rows: list[dict], sha: str) -> bool:
     """Match the REST associated-PR shape for one merged, labeled master PR."""
     if not isinstance(sha, str) or SHA.fullmatch(sha) is None:
@@ -292,6 +317,10 @@ def cli() -> None:
         elif command == "recovery-artifact" and len(args) == 8:
             recovery_artifact(json.load(open(args[0], encoding="utf-8")), args[1], args[2], args[3], args[4],
                               Path(args[5]), Path(args[6]), args[7])
+        elif command == "verify-draft-release" and len(args) in {3, 4}:
+            asset_id, digest = verify_draft_release(json.load(sys.stdin), args[0], args[1], args[2],
+                                                    int(args[3]) if len(args) == 4 else None)
+            print(json.dumps({"asset_id": asset_id, "digest": digest}))
         elif command == "verify-version-only" and len(args) == 2:
             verify_version_only(args[0], args[1])
         else:
