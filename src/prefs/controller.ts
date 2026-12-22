@@ -48,7 +48,6 @@ export class PreferencesController {
     const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
     this.status = new Adw.ActionRow({
       title: translate("Changes are saved only when you apply them."),
-      use_markup: false,
     });
     this.saveButton = new Gtk.Button({
       label: translate("Apply"),
@@ -56,9 +55,7 @@ export class PreferencesController {
       valign: Gtk.Align.CENTER,
     });
     this.saveButton.add_css_class("suggested-action");
-    this.saveButton.connect("clicked", () => {
-      this.save();
-    });
+    this.saveButton.connect("clicked", this.save.bind(this));
     const reload = new Gtk.Button({
       label: translate("Discard and reload"),
       valign: Gtk.Align.CENTER,
@@ -66,8 +63,10 @@ export class PreferencesController {
     reload.connect("clicked", () => {
       this.reload();
     });
-    this.status.add_suffix(reload);
-    this.status.add_suffix(this.saveButton);
+    const statusActions = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    statusActions.append(reload);
+    statusActions.append(this.saveButton);
+    this.status.add_suffix(statusActions);
     actions.add(this.status);
     page.add(actions);
     this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });

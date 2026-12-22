@@ -53,14 +53,14 @@ function settle(): Promise<void> {
   });
 }
 
-async function settleAllocation(widgets: Gtk.Widget[]): Promise<void> {
+async function settleAllocation(widgets: Gtk.Widget[], relativeTo: Gtk.Widget): Promise<void> {
   let previous = "";
   let stable = 0;
   const sample = async (attempt: number): Promise<boolean> => {
     await settle();
     const current = widgets
       .map((widget) => {
-        const [ok, bounds] = widget.compute_bounds(window);
+        const [ok, bounds] = widget.compute_bounds(relativeTo);
         return `${widget.get_width()}:${ok ? `${bounds.get_x()},${bounds.get_width()}` : "unmapped"}`;
       })
       .join("|");
@@ -74,8 +74,11 @@ async function settleAllocation(widgets: Gtk.Widget[]): Promise<void> {
   assert(await sample(0), "Preferences allocations did not settle");
 }
 
-function horizontalBounds(widget: Gtk.Widget): { left: number; right: number } {
-  const [ok, bounds] = widget.compute_bounds(window);
+function horizontalBounds(
+  widget: Gtk.Widget,
+  relativeTo: Gtk.Widget,
+): { left: number; right: number } {
+  const [ok, bounds] = widget.compute_bounds(relativeTo);
   assert(ok, "Essential control has no bounds relative to preferences window");
   return { left: bounds.get_x(), right: bounds.get_x() + bounds.get_width() };
 }
@@ -83,14 +86,14 @@ function horizontalBounds(widget: Gtk.Widget): { left: number; right: number } {
 function logDraftGeometry(
   phase: string,
   locale: string,
+  content: Gtk.Widget,
   widgets: { name: string; widget: Gtk.Widget }[],
 ): void {
-  const content = window.get_child();
   const describe = (widget: Gtk.Widget | null): string => {
     if (widget === null) {
       return "unavailable";
     }
-    const [ok, bounds] = widget.compute_bounds(window);
+    const [ok, bounds] = widget.compute_bounds(content);
     return ok
       ? `${bounds.get_x()}-${bounds.get_x() + bounds.get_width()} (width=${bounds.get_width()}, allocated=${widget.get_width()})`
       : `unmapped (allocated=${widget.get_width()})`;
@@ -117,6 +120,8 @@ try {
   print(`LOCALE_WINDOW ${expected} width=${width} height=${height}`);
   assert(width > 0 && width <= 480, `Preferences window exceeded the 480px target: ${width}px`);
   const widgets = [...descendants(page)];
+  const content = window.get_child();
+  assert(content !== null, "Preferences window content missing");
   const apply = widgets.find(
     (widget): widget is Gtk.Button =>
       widget instanceof Gtk.Button && widget.label === translate("Apply"),
@@ -138,45 +143,46 @@ try {
       widget.title === translate("Changes are saved only when you apply them."),
   );
   assert(actionRow !== undefined, "Draft action row missing");
-  await settleAllocation([window, actionRow, apply, discard]);
-  logDraftGeometry("collapsed", expected, [
+  await settleAllocation([window, actionRow, apply, discard], content);
+  logDraftGeometry("collapsed", expected, content, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
   ]);
-  const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget));
-  for (const bound of collapsedBounds) {
-    assert(
-      bound.left >= 0 && bound.right <= width,
-      "Draft control exceeds collapsed window horizontal bounds",
-    );
-  }
+  const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget, content));
+  assert(
+    collapsedBounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
+    "Draft control exceeds collapsed content horizontal bounds",
+  );
   editor.expanded = true;
-  await settleAllocation([window, formatEntry, apply, discard]);
+  await settleAllocation([window, formatEntry, apply, discard], content);
   const allocatedWidth = formatEntry.get_width();
-  assert(allocatedWidth > 0, "Format entry has no allocated width");
-  assert(apply.get_width() > 0 && discard.get_width() > 0, "Draft controls are not allocated");
+  assert(
+    allocatedWidth > 0 && apply.get_width() > 0 && discard.get_width() > 0,
+    "Expanded controls are not allocated",
+  );
   const expandedWidth = window.get_width();
-  logDraftGeometry("expanded", expected, [
+  logDraftGeometry("expanded", expected, content, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
     { name: "Format", widget: formatEntry },
+    ...widgets
+      .filter(
+        (widget): widget is Adw.ActionRow =>
+          widget instanceof Adw.ActionRow && widget.title === translate("Indicator order"),
+      )
+      .map((widget) => ({ name: "Indicator-order", widget })),
   ]);
-  const bounds = [formatEntry, apply, discard].map((widget) => horizontalBounds(widget));
-  print(
-    `LOCALE_ALLOCATION ${expected} collapsed=${width} collapsed-apply=${collapsedBounds[0]?.left}-${collapsedBounds[0]?.right} collapsed-discard=${collapsedBounds[1]?.left}-${collapsedBounds[1]?.right} expanded=${expandedWidth} format=${bounds[0]?.left}-${bounds[0]?.right} apply=${bounds[1]?.left}-${bounds[1]?.right} discard=${bounds[2]?.left}-${bounds[2]?.right}`,
-  );
+  const bounds = [formatEntry, apply, discard].map((widget) => horizontalBounds(widget, content));
   assert(
     expandedWidth > 0 && expandedWidth <= 480,
     `Expanded preferences window exceeded 480px: ${expandedWidth}px`,
   );
-  for (const [index, bound] of bounds.entries()) {
-    assert(
-      bound.left >= 0 && bound.right <= expandedWidth,
-      `Essential control ${index} exceeds expanded window horizontal bounds`,
-    );
-  }
+  assert(
+    bounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
+    "Essential control exceeds expanded content horizontal bounds",
+  );
 
   const focusLabels: string[] = [];
   const isFormatFocus = (focus: Gtk.Widget): boolean =>
@@ -210,19 +216,21 @@ try {
   assert(settings.get_strv("indicators")[0] === initial, "Format edit saved before Apply");
   let sawApply = false;
   let sawDiscard = false;
-  for (let step = 0; step < 160 && !(sawApply && sawDiscard); step += 1) {
-    if (!window.child_focus(Gtk.DirectionType.TAB_FORWARD)) {
-      break;
-    }
-    const focus = window.get_focus();
-    if (focus === apply) {
-      sawApply = true;
-      focusLabels.push(`Apply:${apply.label}`);
-    } else if (focus === discard) {
-      sawDiscard = true;
-      focusLabels.push(`Discard:${discard.label}`);
-    } else if (focus !== null) {
-      focusLabels.push(labelFocus(focus));
+  for (const direction of [Gtk.DirectionType.TAB_FORWARD, Gtk.DirectionType.TAB_BACKWARD]) {
+    for (let step = 0; step < 160 && !(sawApply && sawDiscard); step += 1) {
+      if (!window.child_focus(direction)) {
+        break;
+      }
+      const focus = window.get_focus();
+      if (focus === apply) {
+        sawApply = true;
+        focusLabels.push(`Apply:${apply.label}`);
+      } else if (focus === discard) {
+        sawDiscard = true;
+        focusLabels.push(`Discard:${discard.label}`);
+      } else if (focus !== null) {
+        focusLabels.push(labelFocus(focus));
+      }
     }
   }
   print(`LOCALE_FOCUS_EDITED ${expected} ${focusLabels.join(",")}`);
