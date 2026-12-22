@@ -40,6 +40,14 @@ gnome-extensions install market-quotes.shell-extension.zip
 
 Log out and back in, then enable Market Quotes in the Extensions app. The checksum detects corruption, not publisher authenticity.
 
+CI downloads and pins the public v1.1.6 ZIP by its published SHA-256, inspects its
+identity and license, and exercises the candidate package in a disposable GNOME 51
+session. The isolated acceptance run also transfers fixture settings through the
+documented dconf dump/load paths, checks that malformed legacy data and the original
+path survive, then starts Shell again and reads the fork settings. These checks do
+not replace optional observations on a physical GNOME desktop; the manual install
+command remains intended for a user's own session.
+
 ### Migrating from the original extension
 
 The fork has a separate settings path. There is no automatic migration or overwrite of existing settings. If you want to transfer the original configuration, disable the original extension, back up both settings paths and explicitly load the old configuration into the new path before enabling the fork. Run these commands as your desktop user, with the new extension disabled:

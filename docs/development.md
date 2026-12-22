@@ -29,4 +29,14 @@ The script verifies the archive checksum and reproduces CI's image, offline run 
 
 The image already uses BuildKit's GNOME 51 cache in CI. The [Dash Suggestions pilot](https://github.com/Vyachean/gnome-extension-dash-suggestions/issues/88) is still being evaluated; its independent system-image layout has not yet been demonstrated here. Screenshot work is tracked separately in [#58](https://github.com/Vyachean/gnome-extension-market-quotes/issues/58) and [PR #60](https://github.com/Vyachean/gnome-extension-market-quotes/pull/60); do not duplicate it or the performance work in #19.
 
+The Market acceptance run fetches the exact public v1.1.6 ZIP with a pinned digest
+before starting the network-disabled container. Inside, it inspects the release
+archive and exercises the candidate with `gnome-shell-test-tool`, then runs the
+documented dconf transfer against separate original and fork paths and checks the
+fork settings after another Shell launch. The fixture has no logged-in desktop
+session, so it does not invoke `gnome-extensions install` or observe the Extensions
+app. The public archive and candidate may also have the same version during
+development; this run proves restart persistence, not an in-place version upgrade.
+Those host observations remain optional and are not reported as CI evidence.
+
 For version-matched APIs, see GNOME Shell 51's [test tool](https://github.com/GNOME/gnome-shell/blob/51.0/src/gnome-shell-test-tool.in), [scripting API](https://github.com/GNOME/gnome-shell/blob/51.0/js/ui/scripting.js), and [login manager](https://github.com/GNOME/gnome-shell/blob/51.0/js/misc/loginManager.js).
