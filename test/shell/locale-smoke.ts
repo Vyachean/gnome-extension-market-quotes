@@ -6,12 +6,7 @@ import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
 import { assert } from "./assert.js";
-import {
-  compareHidden,
-  horizontalBounds,
-  logDraftGeometry,
-  logLayoutDiagnostic,
-} from "./layout-diagnostic.js";
+import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
 const DOMAIN = "gnome-shell-market-quotes";
 const [directory, expected] = ARGV;
 assert(
@@ -116,40 +111,14 @@ try {
   );
   assert(actionRow !== undefined, "Draft action row missing");
   await settleAllocation([window, actionRow, apply, discard], content);
-  logLayoutDiagnostic("collapsed", expected, page, window, widgets);
   logDraftGeometry("collapsed", expected, content, window, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
   ]);
   const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget, content));
-  assert(
-    collapsedBounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
-    "Draft control exceeds collapsed content horizontal bounds",
-  );
   editor.expanded = true;
   await settleAllocation([window, formatEntry, apply, discard], content);
-  logLayoutDiagnostic("expanded", expected, page, window, [...descendants(page)]);
-  await compareHidden(
-    apply,
-    [discard],
-    "expanded-actions-hidden",
-    expected,
-    page,
-    window,
-    [...descendants(page)],
-    () => settleAllocation([window, actionRow], content),
-  );
-  await compareHidden(
-    editor,
-    [],
-    "expanded-editor-hidden",
-    expected,
-    page,
-    window,
-    [...descendants(page)],
-    () => settleAllocation([window, actionRow, apply, discard], content),
-  );
   await settleAllocation([window, formatEntry, apply, discard], content);
   const allocatedWidth = formatEntry.get_width();
   assert(
@@ -157,22 +126,31 @@ try {
     "Expanded controls are not allocated",
   );
   const expandedWidth = window.get_width();
+  const orderButtons = widgets.filter(
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button &&
+      [translate("Move up"), translate("Move down"), translate("Remove")].includes(
+        widget.label ?? "",
+      ),
+  );
+  assert(orderButtons.length === 3, "Translated indicator order buttons missing");
   logDraftGeometry("expanded", expected, content, window, [
     { name: "action-row", widget: actionRow },
     { name: "Apply", widget: apply },
     { name: "Discard", widget: discard },
     { name: "Format", widget: formatEntry },
-    ...widgets
-      .filter(
-        (widget): widget is Adw.ActionRow =>
-          widget instanceof Adw.ActionRow && widget.title === translate("Indicator order"),
-      )
-      .map((widget) => ({ name: "Indicator-order", widget })),
+    ...orderButtons.map((widget) => ({ name: widget.label ?? "Order-button", widget })),
   ]);
-  const bounds = [formatEntry, apply, discard].map((widget) => horizontalBounds(widget, content));
+  const bounds = [formatEntry, apply, discard, ...orderButtons].map((widget) =>
+    horizontalBounds(widget, content),
+  );
   assert(
     expandedWidth > 0 && expandedWidth <= 480,
     `Expanded preferences window exceeded 480px: ${expandedWidth}px`,
+  );
+  assert(
+    collapsedBounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),
+    "Draft control exceeds collapsed content horizontal bounds",
   );
   assert(
     bounds.every((bound) => bound.left >= 0 && bound.right <= content.get_width()),

@@ -13,6 +13,18 @@ import { validateSymbol } from "../validation.js";
 export type Translate = (message: string) => string;
 const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
 
+export function wrapActions(...widgets: Gtk.Widget[]): Adw.WrapBox {
+  const box = new Adw.WrapBox({
+    child_spacing: 6,
+    line_spacing: 6,
+    orientation: Gtk.Orientation.HORIZONTAL,
+  });
+  for (const widget of widgets) {
+    box.append(widget);
+  }
+  return box;
+}
+
 export function disposeIndicatorEditor(row: Adw.ExpanderRow): void {
   rowDisposers.get(row)?.();
   rowDisposers.delete(row);
@@ -82,9 +94,7 @@ function controls(
   down.sensitive = index < count - 1;
   const remove = button(translate("Remove"), actions.remove);
   remove.add_css_class("destructive-action");
-  row.add_suffix(up);
-  row.add_suffix(down);
-  row.add_suffix(remove);
+  row.add_suffix(wrapActions(up, down, remove));
   return row;
 }
 
