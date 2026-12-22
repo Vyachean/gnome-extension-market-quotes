@@ -20,6 +20,18 @@ function wait(ms: number): Promise<void> {
     });
   });
 }
+async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  const poll = async (): Promise<void> => {
+    if (predicate() || Date.now() >= deadline) {
+      return;
+    }
+    await wait(10);
+    await poll();
+  };
+  await poll();
+  assert(predicate(), "Timed out waiting for recovered TLS quote");
+}
 
 const certPath = GLib.build_filenamev([
   GLib.get_current_dir(),
@@ -37,7 +49,7 @@ const held = new Promise<void>((resolve) => {
 let requests = 0;
 server.add_handler(null, (_server, message, path) => {
   requests += 1;
-  if (path === "/held") {
+  if (path === "/quote" && requests === 1) {
     heldMessage = message;
     message.pause();
     heldCount += 1;
@@ -62,12 +74,21 @@ function getRequests(): number {
   return requests;
 }
 const realProvider = getProvider("coinbase");
-const provider = new Proxy(realProvider, {
-  get: (targetProvider, property, receiver) =>
-    property === "getUrl"
-      ? () => `${base}${getRequests() === 0 ? "/held" : "/ok"}`
-      : Reflect.get(targetProvider, property, receiver),
-});
+const provider: typeof realProvider = {
+  apiDocs: realProvider.apiDocs,
+  apiName: realProvider.apiName,
+  catalogBaseConditioned: realProvider.catalogBaseConditioned,
+  catalogUrl: realProvider.catalogUrl,
+  getDefaultTicker: realProvider.getDefaultTicker,
+  getLabel: realProvider.getLabel,
+  getLast: realProvider.getLast,
+  getTicker: realProvider.getTicker,
+  getUrl: () => `${base}/quote`,
+  interval: realProvider.interval,
+  loadCatalog: realProvider.loadCatalog,
+  parseData: realProvider.parseData,
+  retired: realProvider.retired,
+};
 let now = 0;
 const prices: number[] = [];
 const errors: string[] = [];
@@ -102,6 +123,59 @@ function getSessions(): number {
 function getPrices(): readonly number[] {
   return prices;
 }
+function getErrorCount(): number {
+  return errors.length;
+}
+function getHeldCount(): number {
+  return heldCount;
+}
+function verifyReenabled(): void {
+  assert(getErrorCount() === 0, "Cancelled held request reported an error");
+  assert(getHeldCount() === 1, "A stale prior request reached the server again");
+}
+function verifyFirstRecovery(): void {
+  assert(
+    getRequests() === 2 && getSessions() === 2,
+    "Reconnect after budget deadline did not use a fresh Soup.Session",
+  );
+  assert(
+    getPrices().length === 1 && getPrices()[0] === 200,
+    "Recovered TLS response was not delivered",
+  );
+}
+function verifyResumePayloads(): void {
+  let resumePayloads = 0;
+  handlePrepareForSleep(new GLib.Variant("(b)", [true]), () => {
+    resumePayloads += 1;
+  });
+  handlePrepareForSleep(new GLib.Variant("(b)", [false]), () => {
+    resumePayloads += 1;
+  });
+  assert(resumePayloads === 1, "PrepareForSleep true/false payload handling was incorrect");
+}
+function assertIndependentCleanup(): void {
+  let networkCleanup = 0;
+  let resumeCleanup = 0;
+  const cleanupProbe = new ConnectivityLifecycle({
+    connectNetwork: () => () => {
+      networkCleanup += 1;
+      throw new Error("network signal already disconnected");
+    },
+    loops: [],
+    refreshTransport: () => {
+      networkCleanup += 0;
+    },
+    subscribeResume: () => () => {
+      resumeCleanup += 1;
+    },
+  });
+  cleanupProbe.start(true);
+  cleanupProbe.stop();
+  assert(
+    networkCleanup === 1 && resumeCleanup === 1,
+    "Failed network unsubscribe prevented resume cleanup",
+  );
+}
 HTTP.setSessionFactoryForTests((userAgent) => {
   sessions += 1;
   return new Soup.Session({ tls_database: database, user_agent: userAgent });
@@ -110,7 +184,7 @@ const lifecycle = new ConnectivityLifecycle({
   connectNetwork: (changed) => {
     networkHandler = changed;
     return () => {
-    networkHandler = null;
+      networkHandler = null;
     };
   },
   loops: [loop],
@@ -118,21 +192,15 @@ const lifecycle = new ConnectivityLifecycle({
   subscribeResume: (resumed) => {
     resumeHandler = resumed;
     return () => {
-    resumeHandler = null;
+      resumeHandler = null;
     };
   },
 });
 
 async function main(): Promise<void> {
   try {
-    let resumePayloads = 0;
-    handlePrepareForSleep(new GLib.Variant("(b)", [true]), () => {
-      resumePayloads += 1;
-    });
-    handlePrepareForSleep(new GLib.Variant("(b)", [false]), () => {
-      resumePayloads += 1;
-    });
-    assert(resumePayloads === 1, "PrepareForSleep true/false payload handling was incorrect");
+    assertIndependentCleanup();
+    verifyResumePayloads();
     lifecycle.start(true);
     loop.setSubscribers([target], "signal-wiring-smoke");
     await held;
@@ -144,25 +212,27 @@ async function main(): Promise<void> {
     const oldResume = resumeHandler;
     networkHandler?.(false);
     networkHandler?.(false);
-    assert(requests === 1, "Duplicate offline event started another request");
+    await wait(25);
+    assert(
+      getRequests() === 1 && getErrorCount() === 0,
+      "Offline transition did not cancel the held request cleanly",
+    );
+    heldMessage?.unpause();
+    await wait(20);
+    assert(getPrices().length === 0, "Cancelled held response affected the offline loop");
     // Resume while still offline must not schedule a request.
     resumeHandler?.();
     assert(getRequests() === 1, "Resume while offline started a request");
-    networkHandler?.(true);
-    networkHandler?.(true);
     now += 60_000;
-    resumeHandler?.();
-    await wait(50);
-    assert(
-      getRequests() === 2 && getSessions() === 2,
-      "Reconnect after budget deadline did not use a fresh Soup.Session",
-    );
-    assert(getPrices().length === 1 && getPrices()[0] === 200, "Recovered TLS response was not delivered");
+    networkHandler?.(true);
+    networkHandler?.(true);
+    await waitFor(() => getPrices().length === 1, 1000);
+    verifyFirstRecovery();
     // Deliver the retired response late; PollLoop must ignore it.
-    heldMessage?.unpause();
     await wait(20);
     assert(getPrices().length === 1, "Late prior response replaced the recovered quote");
     lifecycle.stop();
+    loop.destroy();
     oldNetwork?.(false);
     oldResume?.();
     assert(
@@ -170,21 +240,19 @@ async function main(): Promise<void> {
       "Retired callbacks mutated stopped lifecycle",
     );
     lifecycle.start(true);
+    loop.setSubscribers([target], "signal-wiring-smoke-reenabled");
     const restartedNetwork = networkHandler;
-    const restartedResume = resumeHandler;
     oldNetwork?.(false);
     oldResume?.();
     restartedNetwork?.(false);
-    restartedNetwork?.(true);
     now += 60_000;
-    restartedResume?.();
-    await wait(50);
+    restartedNetwork?.(true);
+    await waitFor(() => getPrices().length === 2, 1000);
     assert(
       getPrices().length === 2 && getPrices()[1] === 200,
       "Re-enabled lifecycle failed to recover",
     );
-    assert(errors.length === 0, "Cancelled held request reported an error");
-    assert(getHeldCount() === 1, "A stale prior request reached the server again");
+    verifyReenabled();
     print(
       "GJS_SIGNAL_WIRING_SMOKE_OK real-poll-loop=true native-soup=true held-abort=true fresh-session=true stale-callback-guard=true prepare-sleep-payloads=true,false native-dbus-subscription=not-instantiated",
     );
@@ -195,8 +263,5 @@ async function main(): Promise<void> {
     HTTP.setSessionFactoryForTests(null);
     server.disconnect();
   }
-}
-function getHeldCount(): number {
-  return heldCount;
 }
 await main();

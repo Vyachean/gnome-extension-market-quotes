@@ -107,10 +107,21 @@ export class ConnectivityLifecycle {
 
   public stop(): void {
     this.generation += 1;
-    this.disconnectNetwork?.();
+    const { disconnectNetwork, unsubscribeResume } = this;
     this.disconnectNetwork = null;
-    this.unsubscribeResume?.();
     this.unsubscribeResume = null;
     this.networkAvailable = undefined;
+    // Each signal source is optional and can already be gone during shutdown.
+    // Retire both handles first, then let either cleanup fail independently.
+    try {
+      disconnectNetwork?.();
+    } catch {
+      // Continue cleanup of the other owned signal.
+    }
+    try {
+      unsubscribeResume?.();
+    } catch {
+      // A missing D-Bus subscription must not prevent loop/HTTP destruction.
+    }
   }
 }
