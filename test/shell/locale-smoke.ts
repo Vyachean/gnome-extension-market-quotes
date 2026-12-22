@@ -53,6 +53,33 @@ function settle(): Promise<void> {
   });
 }
 
+async function settleAllocation(widgets: Gtk.Widget[]): Promise<void> {
+  let previous = "";
+  let stable = 0;
+  const sample = async (attempt: number): Promise<boolean> => {
+    await settle();
+    const current = widgets
+      .map((widget) => {
+        const [ok, bounds] = widget.compute_bounds(window);
+        return `${widget.get_width()}:${ok ? `${bounds.get_x()},${bounds.get_width()}` : "unmapped"}`;
+      })
+      .join("|");
+    stable = current === previous ? stable + 1 : 0;
+    if (stable >= 2) {
+      return true;
+    }
+    previous = current;
+    return attempt < 39 ? sample(attempt + 1) : false;
+  };
+  assert(await sample(0), "Preferences allocations did not settle");
+}
+
+function horizontalBounds(widget: Gtk.Widget): { left: number; right: number } {
+  const [ok, bounds] = widget.compute_bounds(window);
+  assert(ok, "Essential control has no bounds relative to preferences window");
+  return { left: bounds.get_x(), right: bounds.get_x() + bounds.get_width() };
+}
+
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
@@ -68,7 +95,7 @@ try {
   const width = window.get_width();
   const height = window.get_height();
   print(`LOCALE_WINDOW ${expected} width=${width} height=${height}`);
-  assert(width <= 480, `Preferences window exceeded the 480px target: ${width}px`);
+  assert(width > 0 && width <= 480, `Preferences window exceeded the 480px target: ${width}px`);
   const widgets = [...descendants(page)];
   const apply = widgets.find(
     (widget): widget is Gtk.Button =>
@@ -85,19 +112,44 @@ try {
   const editor = widgets.find((widget) => widget instanceof Adw.ExpanderRow);
   assert(apply !== undefined && discard !== undefined, "Translated draft controls missing");
   assert(formatEntry !== undefined && editor instanceof Adw.ExpanderRow, "Format editor missing");
+  const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget));
+  for (const bound of collapsedBounds) {
+    assert(
+      bound.left >= 0 && bound.right <= width,
+      "Draft control exceeds collapsed window horizontal bounds",
+    );
+  }
   editor.expanded = true;
-  await settle();
+  await settleAllocation([window, formatEntry, apply, discard]);
   const allocatedWidth = formatEntry.get_width();
   assert(allocatedWidth > 0, "Format entry has no allocated width");
   assert(apply.get_width() > 0 && discard.get_width() > 0, "Draft controls are not allocated");
+  const expandedWidth = window.get_width();
+  const bounds = [formatEntry, apply, discard].map((widget) => horizontalBounds(widget));
   print(
-    `LOCALE_ALLOCATION ${expected} format=${allocatedWidth} apply=${apply.get_width()} discard=${discard.get_width()}`,
+    `LOCALE_ALLOCATION ${expected} collapsed=${width} collapsed-apply=${collapsedBounds[0]?.left}-${collapsedBounds[0]?.right} collapsed-discard=${collapsedBounds[1]?.left}-${collapsedBounds[1]?.right} expanded=${expandedWidth} format=${bounds[0]?.left}-${bounds[0]?.right} apply=${bounds[1]?.left}-${bounds[1]?.right} discard=${bounds[2]?.left}-${bounds[2]?.right}`,
   );
+  assert(
+    expandedWidth > 0 && expandedWidth <= 480,
+    `Expanded preferences window exceeded 480px: ${expandedWidth}px`,
+  );
+  for (const [index, bound] of bounds.entries()) {
+    assert(
+      bound.left >= 0 && bound.right <= expandedWidth,
+      `Essential control ${index} exceeds expanded window horizontal bounds`,
+    );
+  }
 
   const focusLabels: string[] = [];
+  const isFormatFocus = (focus: Gtk.Widget): boolean =>
+    focus === formatEntry || focus.is_ancestor(formatEntry);
+  const labelFocus = (focus: Gtk.Widget): string => {
+    if (isFormatFocus(focus)) {
+      return `Format:${translate("Format")}`;
+    }
+    return focus.constructor.name;
+  };
   let sawFormat = false;
-  let sawApply = false;
-  let sawDiscard = false;
   for (let step = 0; step < 160; step += 1) {
     if (!window.child_focus(Gtk.DirectionType.TAB_FORWARD)) {
       break;
@@ -106,28 +158,37 @@ try {
     if (focus === null) {
       continue;
     }
-    let label = focus.constructor.name;
-    if (focus === formatEntry || formatEntry.is_ancestor(focus)) {
-      label = `Format:${translate("Format")}`;
-      sawFormat = true;
-    } else if (focus === apply) {
-      label = `Apply:${apply.label}`;
-      sawApply = true;
-    } else if (focus === discard) {
-      label = `Discard:${discard.label}`;
-      sawDiscard = true;
-    }
-    focusLabels.push(label);
-    if (sawFormat && sawApply && sawDiscard) {
+    sawFormat = isFormatFocus(focus);
+    focusLabels.push(labelFocus(focus));
+    if (sawFormat) {
       break;
     }
   }
-  print(`LOCALE_FOCUS ${expected} ${focusLabels.join(",")}`);
-  assert(sawFormat && sawApply && sawDiscard, "GTK tab traversal skipped format or draft controls");
+  print(`LOCALE_FOCUS_CLEAN ${expected} ${focusLabels.join(",")}`);
+  assert(sawFormat, "GTK tab traversal skipped format editor in clean state");
 
   formatEntry.text = "{q} {v}";
   assert(apply.sensitive, "Valid format did not enable Apply");
   assert(settings.get_strv("indicators")[0] === initial, "Format edit saved before Apply");
+  let sawApply = false;
+  let sawDiscard = false;
+  for (let step = 0; step < 160 && !(sawApply && sawDiscard); step += 1) {
+    if (!window.child_focus(Gtk.DirectionType.TAB_FORWARD)) {
+      break;
+    }
+    const focus = window.get_focus();
+    if (focus === apply) {
+      sawApply = true;
+      focusLabels.push(`Apply:${apply.label}`);
+    } else if (focus === discard) {
+      sawDiscard = true;
+      focusLabels.push(`Discard:${discard.label}`);
+    } else if (focus !== null) {
+      focusLabels.push(labelFocus(focus));
+    }
+  }
+  print(`LOCALE_FOCUS_EDITED ${expected} ${focusLabels.join(",")}`);
+  assert(sawApply && sawDiscard, "GTK tab traversal skipped enabled Apply or Discard");
   formatEntry.text = "{unknown}";
   assert(formatEntry.has_css_class("error"), "Invalid format has no field error state");
   assert(
@@ -137,11 +198,28 @@ try {
   );
   assert(!apply.sensitive, "Invalid format enabled Apply");
   formatEntry.text = "{q} {v}";
-  apply.emit("clicked");
+  assert(apply.activate(), "Native GTK Apply activation failed");
   await settle();
   assert(settings.get_strv("indicators")[0] !== initial, "Valid format Apply did not save");
   assert(settings.get_strv("indicators")[0]?.includes("{q} {v}") === true, "Applied format lost");
   assert(settings.get_strv("indicators").length === 1, "Apply changed indicator count");
+  assert(
+    settings.get_strv("indicators")[0]?.includes('"format":"{q} {v}"') === true,
+    "Persisted format did not parse to the applied value",
+  );
+  formatEntry.text = "{bs} {v}";
+  assert(apply.sensitive, "Second valid draft did not enable Apply");
+  assert(discard.activate(), "Native GTK Discard activation failed");
+  await settle();
+  assert(
+    settings.get_strv("indicators")[0]?.includes('"format":"{q} {v}"') === true,
+    "Discard changed persisted settings",
+  );
+  const reloadedFormat = [...descendants(page)].find(
+    (widget): widget is Adw.EntryRow =>
+      widget instanceof Adw.EntryRow && widget.title === translate("Format"),
+  );
+  assert(reloadedFormat?.text === "{q} {v}", "Discard did not reload the applied format");
   settings.set_strv("indicators", [initial]);
   print(
     `LOCALE_ASSERTIONS ${expected} valid-edit=ok invalid-feedback=localized apply-disabled=ok explicit-apply=ok restored=ok`,
