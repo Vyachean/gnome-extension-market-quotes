@@ -80,6 +80,26 @@ function horizontalBounds(widget: Gtk.Widget): { left: number; right: number } {
   return { left: bounds.get_x(), right: bounds.get_x() + bounds.get_width() };
 }
 
+function logDraftGeometry(
+  phase: string,
+  locale: string,
+  widgets: { name: string; widget: Gtk.Widget }[],
+): void {
+  const content = window.get_child();
+  const describe = (widget: Gtk.Widget | null): string => {
+    if (widget === null) {
+      return "unavailable";
+    }
+    const [ok, bounds] = widget.compute_bounds(window);
+    return ok
+      ? `${bounds.get_x()}-${bounds.get_x() + bounds.get_width()} (width=${bounds.get_width()}, allocated=${widget.get_width()})`
+      : `unmapped (allocated=${widget.get_width()})`;
+  };
+  print(
+    `LOCALE_GEOMETRY ${phase} ${locale} window=${window.get_width()}x${window.get_height()} content=${describe(content)} ${widgets.map(({ name, widget }) => `${name}=${describe(widget)}`).join(" ")}`,
+  );
+}
+
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
@@ -112,6 +132,18 @@ try {
   const editor = widgets.find((widget) => widget instanceof Adw.ExpanderRow);
   assert(apply !== undefined && discard !== undefined, "Translated draft controls missing");
   assert(formatEntry !== undefined && editor instanceof Adw.ExpanderRow, "Format editor missing");
+  const actionRow = widgets.find(
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow &&
+      widget.title === translate("Changes are saved only when you apply them."),
+  );
+  assert(actionRow !== undefined, "Draft action row missing");
+  await settleAllocation([window, actionRow, apply, discard]);
+  logDraftGeometry("collapsed", expected, [
+    { name: "action-row", widget: actionRow },
+    { name: "Apply", widget: apply },
+    { name: "Discard", widget: discard },
+  ]);
   const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget));
   for (const bound of collapsedBounds) {
     assert(
@@ -125,6 +157,12 @@ try {
   assert(allocatedWidth > 0, "Format entry has no allocated width");
   assert(apply.get_width() > 0 && discard.get_width() > 0, "Draft controls are not allocated");
   const expandedWidth = window.get_width();
+  logDraftGeometry("expanded", expected, [
+    { name: "action-row", widget: actionRow },
+    { name: "Apply", widget: apply },
+    { name: "Discard", widget: discard },
+    { name: "Format", widget: formatEntry },
+  ]);
   const bounds = [formatEntry, apply, discard].map((widget) => horizontalBounds(widget));
   print(
     `LOCALE_ALLOCATION ${expected} collapsed=${width} collapsed-apply=${collapsedBounds[0]?.left}-${collapsedBounds[0]?.right} collapsed-discard=${collapsedBounds[1]?.left}-${collapsedBounds[1]?.right} expanded=${expandedWidth} format=${bounds[0]?.left}-${bounds[0]?.right} apply=${bounds[1]?.left}-${bounds[1]?.right} discard=${bounds[2]?.left}-${bounds[2]?.right}`,
