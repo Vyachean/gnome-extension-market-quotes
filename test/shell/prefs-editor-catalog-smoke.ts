@@ -1,5 +1,4 @@
 import Adw from "gi://Adw";
-import Gdk from "gi://Gdk";
 import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
@@ -8,9 +7,15 @@ import { assert } from "./assert.js";
 import {
   checkOfflineCachedStatus,
   fieldDiagnostics,
+  focusedInRow,
   inlineStatus,
   waitFor,
 } from "./prefs-inline-status-smoke.js";
+import {
+  checkIncompatibleQuoteAcrossBaseChanges,
+  checkQuoteKeyboard,
+  openQuoteSuggestions,
+} from "./prefs-editor-catalog-candidates-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -72,94 +77,6 @@ function baseEntry(editor: Adw.ExpanderRow): Adw.EntryRow {
   );
 }
 
-async function checkQuoteKeyboard(quote: Adw.EntryRow, popover: Gtk.Popover): Promise<void> {
-  quote.grab_focus();
-  await settleCatalogPromises();
-  const controllers = quote.observe_controllers();
-  let keyController: Gtk.EventControllerKey | undefined;
-  for (let index = 0; index < controllers.get_n_items(); index += 1) {
-    const controller = controllers.get_item(index);
-    if (controller instanceof Gtk.EventControllerKey) {
-      keyController = controller;
-    }
-  }
-  assert(keyController !== undefined, "Quote keyboard controller missing");
-  const press = (key: number): void => {
-    keyController.emit("key-pressed", key, 0, Gdk.ModifierType.NO_MODIFIER_MASK);
-  };
-  press(Gdk.KEY_Down);
-  await waitFor(
-    () => popover.get_mapped(),
-    `Down did not map quote suggestions (${fieldDiagnostics(quote, popover)})`,
-  );
-  assert(
-    popover.get_visible(),
-    `Down did not open quote suggestions (${fieldDiagnostics(quote, popover)})`,
-  );
-  press(Gdk.KEY_Up);
-  press(Gdk.KEY_Down);
-  press(Gdk.KEY_Escape);
-  assert(!popover.get_visible(), "Escape did not close quote suggestions");
-  const quoteBeforeHiddenEnter = quote.text;
-  press(Gdk.KEY_Return);
-  assert(quote.text === quoteBeforeHiddenEnter, "Hidden Enter changed the quote");
-  press(Gdk.KEY_Down);
-  await waitFor(
-    () => popover.get_mapped(),
-    `Down did not reopen quote suggestions (${fieldDiagnostics(quote, popover)})`,
-  );
-  press(Gdk.KEY_Return);
-  assert(!popover.get_visible(), "Enter left quote suggestions open");
-}
-
-async function selectBaseCandidate(
-  base: Adw.EntryRow,
-  popover: Gtk.Popover,
-  filter: string,
-  value: string,
-): Promise<void> {
-  base.text = filter;
-  base.grab_focus();
-  await waitFor(
-    () => base.get_mapped() && base.has_focus,
-    `Base row did not map/focus (${fieldDiagnostics(base, popover)})`,
-  );
-  await settleCatalogPromises();
-  await waitFor(
-    () => popover.get_mapped(),
-    `Base suggestions did not map (${fieldDiagnostics(base, popover)})`,
-  );
-  assert(
-    popover.get_visible(),
-    `Base suggestions did not open (${fieldDiagnostics(base, popover)})`,
-  );
-  const choice = [...descendants(popover)].find(
-    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === value,
-  );
-  assert(choice instanceof Gtk.Button, `Expected base suggestion ${value} missing`);
-  choice.emit("clicked");
-  const selectedBase: string = base.text;
-  assert(selectedBase === value, `Explicit base selection did not update to ${value}`);
-}
-
-async function checkIncompatibleQuoteAcrossBaseChanges(
-  base: Adw.EntryRow,
-  quote: Adw.EntryRow,
-): Promise<void> {
-  const readQuote = (): string => quote.text;
-  const popover = find(
-    base,
-    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
-    "base suggestions popover",
-  );
-  await selectBaseCandidate(base, popover, "E", "ETH");
-  assert(readQuote() === "USD", "Incompatible manual quote changed with ETH base");
-  await selectBaseCandidate(base, popover, "B", "BTC");
-  assert(readQuote() === "USD", "Manual quote changed across BTC base selection");
-  await selectBaseCandidate(base, popover, "E", "ETH");
-  assert(readQuote() === "USD", "Manual quote changed across ETH base selection");
-}
-
 async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
   print("PREFS_PAIR_BASE_EDIT_BEGIN");
   const editor = [...descendants(page)].find(
@@ -176,11 +93,12 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     "Quote",
   );
   editor.expanded = true;
-  base.grab_focus();
   await waitFor(
     () => editor.get_mapped() && base.get_mapped(),
     "Pair editor fields did not map after expansion",
   );
+  base.grab_focus();
+  await waitFor(() => focusedInRow(base), "Base entry did not receive focus");
   await settleCatalogPromises();
   pair.resolve({
     error: [],
@@ -190,29 +108,19 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     },
   });
   await settleCatalogPromises();
-  await checkIncompatibleQuoteAcrossBaseChanges(base, quote);
+  await checkIncompatibleQuoteAcrossBaseChanges(base, quote, settleCatalogPromises);
   quote.text = "E";
+  await waitFor(() => quote.get_mapped(), "Quote row did not map before focus");
   quote.grab_focus();
+  await waitFor(() => focusedInRow(quote), "Quote entry did not receive focus");
   await settleCatalogPromises();
-  const popover = find(
-    quote,
-    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
-    "suggestions popover",
-  );
-  const show = [...descendants(quote)].find(
-    (widget): widget is Gtk.Button =>
-      widget instanceof Gtk.Button && widget.tooltip_text === "Show market suggestions",
-  );
-  assert(show instanceof Gtk.Button, "Quote suggestions action missing");
-  show.emit("clicked");
-  await settleCatalogPromises();
-  assert(popover.get_visible(), "Populated pair suggestions did not open");
+  const popover = await openQuoteSuggestions(quote, settleCatalogPromises);
   const status = inlineStatus(popover, "inline catalog status");
   assert(
     status.label.includes("Partial provider catalog"),
     "Partial catalog status was not visible",
   );
-  await checkQuoteKeyboard(quote, popover);
+  await checkQuoteKeyboard(quote, popover, settleCatalogPromises);
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
   );
@@ -263,17 +171,18 @@ async function checkCexioEvidenceStatus(
   );
   editor.expanded = true;
   quote.text = "E";
-  quote.grab_focus();
   await waitFor(
-    () => editor.get_mapped() && quote.get_mapped() && quote.has_focus,
-    "CEX.IO quote did not map/focus after expansion",
+    () => editor.get_mapped() && quote.get_mapped(),
+    "CEX.IO quote did not map after expansion",
   );
+  quote.grab_focus();
   await settleCatalogPromises();
   const cexPopover = find(
     quote,
     (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
     "CEX.IO suggestions popover",
   );
+  await waitFor(() => focusedInRow(quote), "CEX.IO quote entry did not receive focus");
   await waitFor(
     () => cexPopover.get_mapped(),
     `CEX.IO suggestions did not map (${fieldDiagnostics(quote, cexPopover)})`,
@@ -316,11 +225,12 @@ async function checkRateBaseEdit(
   const lateRates = deferred<unknown>();
   setCatalogFetcherForTests(() => lateRates.promise);
   editor.expanded = true;
-  base.grab_focus();
   await waitFor(
-    () => editor.get_mapped() && base.get_mapped() && base.has_focus,
-    "Rate editor base did not map/focus after expansion",
+    () => editor.get_mapped() && base.get_mapped(),
+    "Rate editor base did not map after expansion",
   );
+  base.grab_focus();
+  await waitFor(() => focusedInRow(base), "Rate base entry did not receive focus");
   base.text = "ETH";
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
   await settleCatalogPromises();

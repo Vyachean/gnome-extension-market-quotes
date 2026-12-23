@@ -11,8 +11,8 @@ import type { Translate } from "./indicator-editor.js";
 const MAX_SUGGESTIONS = 30;
 
 export interface SuggestionField {
-  readonly focused: boolean;
-  readonly dismissed: boolean;
+  focused: boolean;
+  dismissed: boolean;
   readonly field: "base" | "quote";
   readonly list: Gtk.ListBox;
   readonly status: Gtk.Label;
@@ -256,15 +256,26 @@ export function showFieldSuggestions(
   catalog: ProviderSuggestions | undefined,
   options: Pick<IndicatorOptions, "base">,
   translate: Translate,
-  canShow: boolean,
+  canShow: () => boolean,
+  prepare: () => void,
 ): void {
+  prepare();
   refreshSuggestions(fields, catalog, options);
   if (catalog !== undefined) {
     noMatchStatus([field], translate);
   }
-  if (canShow && field.row.get_mapped() && field.popover.get_parent() === field.row) {
+  if (canShow() && field.row.get_mapped() && field.popover.get_parent() === field.row) {
     field.popover.popup();
   }
+}
+
+export function prepareMappedField(field: SuggestionField, isDisposed: () => boolean): () => void {
+  return () => {
+    if (!isDisposed() && field.row.get_mapped() && field.popover.get_parent() === field.row) {
+      field.focused = true;
+      field.dismissed = false;
+    }
+  };
 }
 
 export function attachFieldInteractions(

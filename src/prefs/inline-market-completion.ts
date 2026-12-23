@@ -22,9 +22,9 @@ import {
   setLoadingStatus,
   renderCatalogResult,
   showFieldSuggestions,
+  prepareMappedField,
 } from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
-
 const BASE_DEBOUNCE_MS = 350;
 type Field = "base" | "quote";
 interface CompletionField {
@@ -124,7 +124,6 @@ function request(context: CompletionContext, requestedBase: string): void {
       }
     });
 }
-
 function handleTextChange(
   context: CompletionContext,
   state: CompletionField,
@@ -166,18 +165,19 @@ function handleTextChange(
     show,
   );
 }
-
 function activateSuggestions(context: CompletionContext, state: CompletionField): void {
   if (context.disposed || !state.row.get_mapped() || state.popover.get_parent() !== state.row) {
     return;
   }
   state.focused = true;
   state.dismissed = false;
+  if (context.catalog === undefined) {
+    setLoadingStatus(context.fields, context.translate);
+  }
   request(context, context.options.base);
   refreshSuggestions(context.fields, context.catalog, context.options);
   state.popover.popup();
 }
-
 function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
   const { list, popover, status } = createFieldPopover(row);
   const state: CompletionField = {
@@ -191,17 +191,14 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
   };
   context.fields.push(state);
   const show = (): void => {
-    if (!context.disposed && state.row.get_mapped() && state.popover.get_parent() === state.row) {
-      state.focused = true;
-      state.dismissed = false;
-    }
     showFieldSuggestions(
       context.fields,
       state,
       context.catalog,
       context.options,
       context.translate,
-      !context.disposed && !state.dismissed && state.focused,
+      () => !context.disposed && !state.dismissed && state.focused,
+      prepareMappedField(state, () => context.disposed),
     );
   };
   attachFieldInteractions(
@@ -211,14 +208,6 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     show,
     context.translate("Show market suggestions"),
     () => {
-      if (context.disposed || !row.get_mapped()) {
-        return;
-      }
-      state.focused = true;
-      state.dismissed = false;
-      if (context.catalog === undefined) {
-        setLoadingStatus(context.fields, context.translate);
-      }
       activateSuggestions(context, state);
     },
     () => {
@@ -256,7 +245,6 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     },
   );
 }
-
 export function attachInlineMarketCompletion(
   editor: Adw.ExpanderRow,
   options: IndicatorOptions,

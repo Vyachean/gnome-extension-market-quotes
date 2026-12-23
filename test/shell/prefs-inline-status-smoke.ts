@@ -14,6 +14,11 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   }
 }
 
+export function focusedInRow(row: Adw.EntryRow): boolean {
+  const focus = row.get_root()?.get_focus();
+  return focus === row || (focus?.is_ancestor(row) ?? false);
+}
+
 export function inlineStatus(root: Gtk.Widget, description: string): Gtk.Label {
   const status = [...descendants(root)].find(
     (widget) => widget instanceof Gtk.Label && widget.get_name() === "market-suggestions-status",
@@ -46,7 +51,8 @@ export function fieldDiagnostics(row: Adw.EntryRow, popover: Gtk.Popover): strin
       count += 1;
     }
   }
-  return `row mapped=${row.get_mapped()} focused=${row.has_focus} popover mapped=${popover.get_mapped()} visible=${popover.get_visible()} list count=${count}`;
+  const rowFocused = focusedInRow(row);
+  return `row mapped=${row.get_mapped()} focused=${rowFocused} popover mapped=${popover.get_mapped()} visible=${popover.get_visible()} list count=${count}`;
 }
 
 export async function checkOfflineCachedStatus(
@@ -60,13 +66,18 @@ export async function checkOfflineCachedStatus(
   editor.expanded = true;
   await waitFor(() => quote.get_mapped(), "Offline quote did not map after expansion");
   quote.text = "EUR";
+  await waitFor(() => quote.get_mapped(), "Offline quote did not map before focus");
   quote.grab_focus();
+  await waitFor(() => focusedInRow(quote), "Offline quote entry did not receive focus");
   await settle();
   const popover = [...descendants(quote)].find((widget) => widget instanceof Gtk.Popover);
   assert(popover instanceof Gtk.Popover, "Missing offline suggestions popover");
   await waitFor(() => popover.get_mapped(), "Offline suggestions popup did not map");
   assert(
-    editor.get_mapped() && quote.get_mapped() && quote.has_focus && popover.get_mapped(),
+    editor.get_mapped() &&
+      quote.get_mapped() &&
+      fieldDiagnostics(quote, popover).includes("focused=true") &&
+      popover.get_mapped(),
     `Offline suggestions did not map/focus (${fieldDiagnostics(quote, popover)})`,
   );
   print("PREFS_OFFLINE_CACHE_STATUS_BEGIN");
