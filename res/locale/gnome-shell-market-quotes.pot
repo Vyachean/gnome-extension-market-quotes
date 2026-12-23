@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 09:14+0000\n"
+"POT-Creation-Date: 2026-12-23 13:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,6 +39,9 @@ msgid "Apply your changes before closing, or discard them."
 msgstr ""
 
 msgid "Asset Pairs (JSON)"
+msgstr ""
+
+msgid "Auto"
 msgstr ""
 
 msgid "Base"
@@ -101,6 +104,12 @@ msgid "Discard"
 msgstr ""
 
 msgid "Discard and reload"
+msgstr ""
+
+msgid "Empty means Auto"
+msgstr ""
+
+msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
 msgstr ""
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
@@ -209,6 +218,9 @@ msgstr ""
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr ""
 
+msgid "Provider minimum"
+msgstr ""
+
 msgid "Quote"
 msgstr ""
 
@@ -242,6 +254,9 @@ msgstr ""
 msgid "Remove inactive entries"
 msgstr ""
 
+msgid "Requested effective lower bound"
+msgstr ""
+
 msgid "Reset"
 msgstr ""
 
@@ -255,6 +270,11 @@ msgid "Settings"
 msgstr ""
 
 msgid "Settings changed elsewhere. Reload before applying changes."
+msgstr ""
+
+msgid ""
+"Shared URLs use the fastest subscriber cadence and may be delayed by "
+"contention."
 msgstr ""
 
 msgid "Show Change"
@@ -307,6 +327,12 @@ msgstr ""
 msgid "Unsaved changes"
 msgstr ""
 
+msgid "Update interval"
+msgstr ""
+
+msgid "Update interval in seconds; empty means Auto"
+msgstr ""
+
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 
@@ -344,5 +370,14 @@ msgstr ""
 msgid "formatted value with defaults, multiplied by "
 msgstr ""
 
+msgid "hours"
+msgstr ""
+
+msgid "minutes"
+msgstr ""
+
 msgid "raw value without additional formatting"
+msgstr ""
+
+msgid "seconds"
 msgstr ""

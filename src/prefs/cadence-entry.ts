@@ -25,6 +25,16 @@ function exactDuration(seconds: number, translate: Translate): string {
   return parts.join(" ");
 }
 
+function cadenceTooltip(options: IndicatorOptions, translate: Translate): string {
+  const requested = options.update_interval;
+  if (requested !== undefined && !Number.isFinite(requested)) {
+    return translate("Enter whole seconds from 5 to 86400, or leave empty for Auto.");
+  }
+  const minimum = getProvider(options.api).interval;
+  const effective = requested === undefined ? minimum : Math.max(minimum, requested);
+  return `${translate("Provider minimum")} ${exactDuration(minimum, translate)}. ${translate("Requested effective lower bound")} ${exactDuration(effective, translate)}. ${translate("Shared URLs use the fastest subscriber cadence and may be delayed by contention.")}`;
+}
+
 export function cadenceEntry(
   options: IndicatorOptions,
   changed: () => void,
@@ -43,18 +53,16 @@ export function cadenceEntry(
     valign: Gtk.Align.CENTER,
     width_chars: 6,
   });
-  input.set_property("accessible-name", translate("Update interval in seconds; empty means Auto"));
+  input.update_property(
+    [Gtk.AccessibleProperty.LABEL],
+    [translate("Update interval in seconds; empty means Auto")],
+  );
   const unit = new Gtk.Label({ label: translate("seconds"), valign: Gtk.Align.CENTER });
   row.add_suffix(input);
   row.add_suffix(unit);
 
   const updateFeedback = (): void => {
-    const minimum = getProvider(options.api).interval;
-    const { update_interval: requested } = options;
-    const effective = requested === undefined ? minimum : Math.max(minimum, requested);
-    row.set_tooltip_text(
-      `${translate("Provider minimum")} ${exactDuration(minimum, translate)}. ${translate("Requested effective lower bound")} ${exactDuration(effective, translate)}. ${translate("Shared URLs use the fastest subscriber cadence and may be delayed by contention.")}`,
-    );
+    row.set_tooltip_text(cadenceTooltip(options, translate));
   };
   const updateValue = (): void => {
     const { text } = input;

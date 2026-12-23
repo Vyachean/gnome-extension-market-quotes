@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 07:27+0000\n"
+"POT-Creation-Date: 2026-12-23 13:35+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -38,6 +38,9 @@ msgstr "Aplique as alterações antes de fechar ou descarte-as."
 
 msgid "Asset Pairs (JSON)"
 msgstr "Pares de ativos (JSON)"
+
+msgid "Auto"
+msgstr "Auto"
 
 msgid "Base"
 msgstr "Moeda base"
@@ -109,16 +112,21 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar e recarregar"
 
+msgid "Empty means Auto"
+msgstr "Vazio significa automático"
+
+msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+msgstr "Digite segundos inteiros de 5 a 86400 ou deixe vazio para automático."
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 "O limite de solicitações da corretora foi excedido. Os dados serão "
 "atualizados automaticamente."
 
 msgid "Exchange returned invalid data. This may be temporary."
-msgstr "A corretora retornou dados inválidos. Isso pode ser temporário."
-
-
-"continuam disponíveis"
+msgstr ""
+"A corretora retornou dados inválidos. Isso pode ser temporário.continuam "
+"disponíveis"
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."
@@ -153,6 +161,10 @@ msgstr "Última cotação recebida"
 msgid "Load markets"
 msgstr "Carregar mercados"
 
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr ""
+"Carregando sugestões de mercado… A entrada manual está sempre disponível."
+
 msgid "Loading provider markets…"
 msgstr "Carregando mercados do provedor…"
 
@@ -177,6 +189,9 @@ msgstr "Mover para baixo"
 msgid "Move up"
 msgstr "Mover para cima"
 
+msgid "No matching suggestions. Enter a value manually."
+msgstr "Nenhuma sugestão correspondente. Insira um valor manualmente."
+
 msgid "No valid rate; conversion unavailable"
 msgstr "Sem cotação válida; conversão indisponível"
 
@@ -196,6 +211,12 @@ msgstr ""
 msgid "Pairs (JSON)"
 msgstr "Pares (JSON)"
 
+msgid ""
+"Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr ""
+"Sugestões parciais de destinos do CoinGecko carregadas; valores manuais "
+"continuam disponíveis"
+
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
 "Catálogo parcial do provedor carregado; valores manuais continuam disponíveis"
@@ -214,6 +235,9 @@ msgstr "O provedor não é mais compatível. Selecione outro provedor."
 
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "O provedor está temporariamente desativado devido a falhas repetidas."
+
+msgid "Provider minimum"
+msgstr "Mínimo do provedor:"
 
 msgid "Quote"
 msgstr "Moeda de cotação"
@@ -248,6 +272,9 @@ msgstr "Remover"
 msgid "Remove inactive entries"
 msgstr "Remover entradas inativas"
 
+msgid "Requested effective lower bound"
+msgstr "Limite inferior efetivo solicitado:"
+
 msgid "Reset"
 msgstr "Redefinir"
 
@@ -264,6 +291,13 @@ msgid "Settings changed elsewhere. Reload before applying changes."
 msgstr ""
 "As configurações foram alteradas em outro lugar. Recarregue-as antes de "
 "aplicar as alterações."
+
+msgid ""
+"Shared URLs use the fastest subscriber cadence and may be delayed by "
+"contention."
+msgstr ""
+"URLs compartilhadas usam a frequência mais rápida entre os assinantes e "
+"podem sofrer atrasos por concorrência."
 
 msgid "Show Change"
 msgstr "Mostrar variação"
@@ -288,6 +322,13 @@ msgid ""
 msgstr ""
 "Exibindo sugestões antigas de moedas de cotação de exchanges; valores "
 "manuais continuam disponíveis"
+
+msgid ""
+"Showing stale pair hints; current trading status is unverified. Manual "
+"values remain supported"
+msgstr ""
+"Exibindo sugestões antigas de pares; o status atual de negociação não foi "
+"verificado. Valores manuais continuam disponíveis"
 
 msgid "Suggested base"
 msgstr "Base sugerida"
@@ -317,6 +358,12 @@ msgstr "Erro desconhecido"
 
 msgid "Unsaved changes"
 msgstr "Alterações não salvas"
+
+msgid "Update interval"
+msgstr "Intervalo de atualização"
+
+msgid "Update interval in seconds; empty means Auto"
+msgstr "Intervalo de atualização em segundos; vazio significa automático"
 
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
@@ -357,47 +404,14 @@ msgstr "valor com formato padrão, dividido por "
 msgid "formatted value with defaults, multiplied by "
 msgstr "valor com formato padrão, multiplicado por "
 
-msgid "raw value without additional formatting"
-msgstr "valor original sem formatação adicional"
-
-msgid "Loading market suggestions… Manual entry is always available."
-msgstr "Carregando sugestões de mercado… A entrada manual está sempre disponível."
-
-msgid "No matching suggestions. Enter a value manually."
-msgstr "Nenhuma sugestão correspondente. Insira um valor manualmente."
-
-msgid "Showing stale pair hints; current trading status is unverified. Manual values remain supported"
-msgstr "Exibindo sugestões antigas de pares; o status atual de negociação não foi verificado. Valores manuais continuam disponíveis"
-
-msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
-msgstr "Sugestões parciais de destinos do CoinGecko carregadas; valores manuais continuam disponíveis"
-
-msgid "Auto"
-msgstr "Auto"
-
-msgid "Empty means Auto"
-msgstr "Vazio significa automático"
-
-msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-msgstr "Digite segundos inteiros de 5 a 86400 ou deixe vazio para automático."
-
-msgid "Update interval in seconds; empty means Auto"
-msgstr "Intervalo de atualização em segundos; vazio significa automático"
-
-msgid "Provider minimum"
-msgstr "Mínimo do provedor:"
-
-msgid "Requested effective lower bound"
-msgstr "Limite inferior efetivo solicitado:"
-
-msgid "Shared URLs use the fastest subscriber cadence and may be delayed by contention."
-msgstr "URLs compartilhadas usam a frequência mais rápida entre os assinantes e podem sofrer atrasos por concorrência."
-
-msgid "seconds"
-msgstr "segundos"
-
 msgid "hours"
 msgstr "horas"
 
 msgid "minutes"
 msgstr "minutos"
+
+msgid "raw value without additional formatting"
+msgstr "valor original sem formatação adicional"
+
+msgid "seconds"
+msgstr "segundos"

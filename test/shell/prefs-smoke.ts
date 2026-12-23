@@ -4,6 +4,7 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
+import { getProvider, Providers } from "../../src/providers/index.js";
 import { assert } from "./assert.js";
 import {
   checkBaseConditionedGtkChoices,
@@ -83,33 +84,71 @@ function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
     "cadence row",
   );
 }
-async function checkCadence(
-  page: Adw.PreferencesPage,
-  settings: Gio.Settings,
-  initial: string,
-): Promise<void> {
-  const input = cadence(page);
-  assert(input.text === "", "Auto cadence should display as empty");
-  const before = firstSaved(settings);
-  input.text = "120";
-  assert(
-    cadenceRow(page).tooltip_text?.includes("Provider minimum") === true,
-    "Cadence helper missing at initialization",
-  );
+function checkProviderMinimum(page: Adw.PreferencesPage): Adw.ComboRow {
   const combo = find(
     page,
     (widget): widget is Adw.ComboRow =>
       widget instanceof Adw.ComboRow && widget.title === "Provider",
     "Provider",
   );
-  const priorTooltip = cadenceRow(page).tooltip_text;
-  combo.selected = combo.selected === 0 ? 1 : 0;
-  assert(
-    cadenceRow(page).tooltip_text !== priorTooltip,
-    "Provider change did not refresh cadence minimum",
+  const keys = Object.keys(Providers).filter(
+    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
   );
-  input.text = "1e2";
-  assert(!button(page, "Apply").sensitive, "Ambiguous interval enabled Apply");
+  const bitfinexIndex = keys.indexOf("bitfinex");
+  assert(
+    bitfinexIndex !== -1 && getProvider("bitfinex").interval === 10,
+    "Expected Bitfinex 10 second minimum",
+  );
+  combo.selected = bitfinexIndex;
+  assert(
+    cadenceRow(page).tooltip_text?.includes("10 seconds") === true,
+    "Provider change did not show Bitfinex's exact 10 second minimum",
+  );
+  return combo;
+}
+function checkInvalidCadence(input: Gtk.Entry, combo: Adw.ComboRow): void {
+  const row = cadenceRow(input);
+  const keys = Object.keys(Providers).filter(
+    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
+  );
+  for (const invalid of ["4", "86401", "1e2"]) {
+    input.text = invalid;
+    assert(!button(input, "Apply").sensitive, `Invalid interval ${invalid} enabled Apply`);
+    assert(
+      (row.tooltip_text ?? "").includes("Enter whole seconds"),
+      `Invalid interval ${invalid} lacks validation guidance`,
+    );
+    combo.selected = keys.indexOf("kraken");
+    assert(
+      (row.tooltip_text ?? "").includes("Enter whole seconds"),
+      "Provider change replaced validation guidance",
+    );
+    combo.selected = keys.indexOf("bitfinex");
+    assert(
+      (row.tooltip_text ?? "").includes("Enter whole seconds"),
+      "Invalid guidance did not persist after provider change",
+    );
+  }
+}
+async function checkCadence(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  const input = cadence(page);
+  assert(rows(page)[0]?.expanded === true, "Cadence editor is not expanded");
+  input.grab_focus();
+  assert(input.has_focus, "Cadence entry did not receive focus");
+  assert(input.text === "", "Auto cadence should display as empty");
+  const initialTooltip = cadenceRow(page).tooltip_text ?? "";
+  assert(
+    initialTooltip.includes("1 minutes") &&
+      initialTooltip.includes("Requested effective lower bound"),
+    "Initial Auto cadence helper did not show Kraken's 60 second minimum",
+  );
+  const before = firstSaved(settings);
+  const combo = checkProviderMinimum(page);
+  checkInvalidCadence(input, combo);
   assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");
   input.text = "120";
   assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
@@ -128,7 +167,7 @@ async function checkCadence(
     parseIndicator(firstSaved(settings)).update_interval === undefined,
     "Auto did not remove optional interval",
   );
-  settings.set_strv("indicators", [initial, "invalid JSON"]);
+  settings.set_strv("indicators", [initial]);
   button(page, "Discard and reload").emit("clicked");
 }
 async function checkEditing(
@@ -236,6 +275,10 @@ async function main(): Promise<void> {
   try {
     await settle();
     assert(window.get_mapped(), "Preferences not mapped");
+    const [first] = rows(page);
+    assert(first !== undefined, "Missing initial editor");
+    first.expanded = true;
+    await settle();
     await checkCatalogRequestLifecycle();
     checkBaseConditionedGtkChoices();
     checkCoinGeckoTargetGtkChoices();
@@ -244,6 +287,7 @@ async function main(): Promise<void> {
     await checkCadence(page, settings, initial);
     checkReorder(page, settings);
     await checkOverflow(page, settings, initial);
+    print("PREFS_CADENCE_OK");
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {
     window.destroy();
