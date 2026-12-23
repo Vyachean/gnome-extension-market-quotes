@@ -9,7 +9,7 @@
     "format:write": "oxfmt --write src test scripts/tools/provider-health.ts",
     "build": "rm -rf -- build && tsc && tsc -p test/tsconfig.json && tsc -p test/gjs/tsconfig.json && tsc -p test/shell/tsconfig.json && tsc -p scripts/tools/tsconfig.json",
     "test": "node --test build/test/*.js",
-    "test:gjs": "G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/http-integration.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/network-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/lifecycle-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/rate-limit-fallback-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/signal-wiring-smoke.js",
+    "test:gjs": "G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/http-integration.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/network-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/lifecycle-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/rate-limit-fallback-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/signal-wiring-smoke.js && G_DEBUG=fatal-criticals timeout 20s gjs -m build/test/gjs/provider-catalog-cache-smoke.js",
     "coverage": "node --test --experimental-test-coverage build/test/*.js",
     "package": "bash scripts/package.sh",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm test && npm run test:gjs && npm run package"

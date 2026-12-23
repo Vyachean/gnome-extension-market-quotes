@@ -4,6 +4,18 @@ import type Gio from "gi://Gio";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
+import {
+  checkOfflineCachedStatus,
+  fieldDiagnostics,
+  focusedInRow,
+  inlineStatus,
+  waitFor,
+} from "./prefs-inline-status-smoke.js";
+import {
+  checkIncompatibleQuoteAcrossBaseChanges,
+  checkQuoteKeyboard,
+  openQuoteSuggestions,
+} from "./prefs-editor-catalog-candidates-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -66,15 +78,28 @@ function baseEntry(editor: Adw.ExpanderRow): Adw.EntryRow {
 }
 
 async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
+  print("PREFS_PAIR_BASE_EDIT_BEGIN");
   const editor = [...descendants(page)].find(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "Catalog editor missing");
-  editor.expanded = true;
   const pair = deferred<unknown>();
   setCatalogFetcherForTests(() => pair.promise);
-  button(editor, "Load markets").emit("clicked");
-  baseEntry(editor).text = "ETH";
+  const base = baseEntry(editor);
+  const savedBefore = saved(settings);
+  const quote = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+  editor.expanded = true;
+  await waitFor(
+    () => editor.get_mapped() && base.get_mapped(),
+    "Pair editor fields did not map after expansion",
+  );
+  base.grab_focus();
+  await waitFor(() => focusedInRow(base), "Base entry did not receive focus");
+  await settleCatalogPromises();
   pair.resolve({
     error: [],
     result: {
@@ -83,13 +108,39 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     },
   });
   await settleCatalogPromises();
+  await checkIncompatibleQuoteAcrossBaseChanges(base, quote, settleCatalogPromises);
+  quote.text = "E";
+  await waitFor(() => quote.get_mapped(), "Quote row did not map before focus");
+  quote.grab_focus();
+  await waitFor(() => focusedInRow(quote), "Quote entry did not receive focus");
+  await settleCatalogPromises();
+  const popover = await openQuoteSuggestions(quote, settleCatalogPromises);
+  const status = inlineStatus(popover, "inline catalog status");
   assert(
-    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 2,
-    "Base edit discarded an in-flight pair catalog",
+    status.label.includes("Partial provider catalog"),
+    "Partial catalog status was not visible",
+  );
+  await checkQuoteKeyboard(quote, popover, settleCatalogPromises);
+  const choices = [...descendants(popover)].filter(
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
+  );
+  const euro = choices.find((choice) => choice.label === "EUR");
+  assert(euro instanceof Gtk.Button, "Expected base-conditioned EUR suggestion missing");
+  euro.emit("clicked");
+  assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
+  assert(saved(settings) === savedBefore, "Suggestion selection persisted before Apply");
+  await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
+  quote.text = "JPY";
+  assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
+  assert(
+    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
+    "Separate market dropdowns were rendered",
   );
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
+  assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
   assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
+  print("PREFS_PAIR_BASE_EDIT_OK");
 }
 
 async function checkCexioEvidenceStatus(
@@ -106,13 +157,6 @@ async function checkCexioEvidenceStatus(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "CEX.IO catalog editor missing");
-  editor.expanded = true;
-  const status = find(
-    editor,
-    (widget): widget is Adw.ActionRow =>
-      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
-    "Market suggestion status",
-  );
   setCatalogFetcherForTests(() =>
     Promise.resolve({
       data: { pairs: [{ symbol1: "BTC", symbol2: "USD" }] },
@@ -120,16 +164,33 @@ async function checkCexioEvidenceStatus(
       ok: "ok",
     }),
   );
-  button(editor, "Load markets").emit("clicked");
-  await settleCatalogPromises();
-  assert(
-    (status.subtitle ?? "").includes("current trading status is unverified"),
-    "CEX.IO status did not distinguish pair hints from verified trading status",
-  );
   const quote = find(
     editor,
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
+  );
+  editor.expanded = true;
+  quote.text = "E";
+  await waitFor(
+    () => editor.get_mapped() && quote.get_mapped(),
+    "CEX.IO quote did not map after expansion",
+  );
+  quote.grab_focus();
+  await settleCatalogPromises();
+  const cexPopover = find(
+    quote,
+    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
+    "CEX.IO suggestions popover",
+  );
+  await waitFor(() => focusedInRow(quote), "CEX.IO quote entry did not receive focus");
+  await waitFor(
+    () => cexPopover.get_mapped(),
+    `CEX.IO suggestions did not map (${fieldDiagnostics(quote, cexPopover)})`,
+  );
+  const status = inlineStatus(quote, "CEX.IO inline catalog status");
+  assert(
+    status.label.includes("current trading status is unverified"),
+    "CEX.IO status was not marked unverified",
   );
   quote.text = "EUR";
   button(page, "Apply").emit("clicked");
@@ -155,7 +216,6 @@ async function checkRateBaseEdit(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "Rate catalog editor missing");
-  editor.expanded = true;
   const base = baseEntry(editor);
   const quote = find(
     editor,
@@ -164,19 +224,14 @@ async function checkRateBaseEdit(
   );
   const lateRates = deferred<unknown>();
   setCatalogFetcherForTests(() => lateRates.promise);
-  button(editor, "Load markets").emit("clicked");
+  editor.expanded = true;
+  await waitFor(
+    () => editor.get_mapped() && base.get_mapped(),
+    "Rate editor base did not map after expansion",
+  );
+  base.grab_focus();
+  await waitFor(() => focusedInRow(base), "Rate base entry did not receive focus");
   base.text = "ETH";
-  const status = find(
-    editor,
-    (widget): widget is Adw.ActionRow =>
-      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
-    "Market suggestion status",
-  );
-  const subtitle = status.subtitle ?? "";
-  assert(
-    subtitle.includes("Load suggestions again") && subtitle.includes("manually"),
-    "Cancelled rate load did not give reload and manual fallback guidance",
-  );
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
   await settleCatalogPromises();
   assert(

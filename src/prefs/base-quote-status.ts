@@ -22,7 +22,7 @@ export function baseQuoteStatus(
     );
   }
   if (kind === "base-targets") {
-    return translate("Exchange ticker target suggestions loaded; manual values remain supported");
+    return translate("Partial CoinGecko target suggestions loaded; manual values remain supported");
   }
   return translate("Base-conditioned rate suggestions loaded; they are not exchange pairs");
 }
@@ -33,13 +33,18 @@ export function pairCatalogStatus(
   stale: boolean,
   translate: Translate,
 ): string {
-  if (stale) {
-    return translate("Showing stale cached suggestions; manual values remain supported");
-  }
   if (currentTradingStatus === "unverified") {
+    if (stale) {
+      return translate(
+        "Showing stale pair hints; current trading status is unverified. Manual values remain supported",
+      );
+    }
     return translate(
       "Pair hints loaded; current trading status is unverified. Manual values remain supported",
     );
+  }
+  if (stale) {
+    return translate("Showing stale cached suggestions; manual values remain supported");
   }
   return exhaustive
     ? translate("Provider catalog loaded")
