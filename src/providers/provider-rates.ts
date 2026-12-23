@@ -11,11 +11,10 @@ function baseQuotes(
   quotes: Iterable<unknown>,
 ): BaseQuoteSuggestions {
   const base = validateSymbol(baseValue).toUpperCase();
-  // GJS 1.74 lacks toSorted(); copy first to retain the non-mutating behavior.
-  // oxlint-disable-next-line unicorn/no-array-sort -- required by supported GJS runtime
-  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))]
-    .slice()
-    .sort((a, b) => a.localeCompare(b));
+  // oxlint-disable-next-line unicorn/no-array-sort -- GJS support requires Array#sort.
+  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   if (values.length === 0 || values.length > MAX_QUOTE_SUGGESTIONS) {
     throw new Error("invalid quote suggestions size");
   }
@@ -53,17 +52,22 @@ export function parseFrankfurterRows(
   const quotes = new Set<string>();
   const parsed: FrankfurterRow[] = [];
   for (const row of rows) {
-    const rowBase = validateSymbol(field(row, "base")).toUpperCase();
-    const quote = validateSymbol(field(row, "quote")).toUpperCase();
+    const rawBase = validateSymbol(field(row, "base"));
+    const rawQuote = validateSymbol(field(row, "quote"));
+    const rowBase = rawBase.toUpperCase();
+    const quote = rawQuote.toUpperCase();
     const observationDate = sourceDate(field(row, "date"));
     const rawRate = field(row, "rate");
-    if (rowBase !== base) {
+    if (rawBase !== rowBase || rawQuote !== quote || rowBase !== base) {
       throw new Error("unexpected base currency");
     }
     if (typeof rawRate !== "number") {
       throw new TypeError("invalid price");
     }
     const rate = positivePrice(rawRate);
+    if (quote === base && rate !== 1) {
+      throw new Error("invalid same-base rate");
+    }
     if (quotes.has(quote)) {
       throw new Error("invalid Frankfurter row identity");
     }

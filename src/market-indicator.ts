@@ -17,6 +17,7 @@ import {
 } from "./quick-calculator-view.js";
 
 const CENTER_ALIGNMENT = 0.5;
+const DATE_LENGTH = 10;
 
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
@@ -285,7 +286,7 @@ export class MarketIndicator implements Subscriber {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
     if (this.observedAt !== undefined) {
-      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toISOString().slice(0, 10)}`;
+      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toISOString().slice(0, DATE_LENGTH)}`;
     }
     if (this.stale) {
       text += `\n${this.extension.gettext("Quote is outdated")}`;
