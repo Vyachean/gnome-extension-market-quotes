@@ -370,3 +370,33 @@ msgstr "Показаны устаревшие подсказки пар; тек�
 
 msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
 msgstr "Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно вводить вручную"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Empty means Auto"
+msgstr "Пустое значение означает автоматический режим"
+
+msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+msgstr "Введите целое число секунд от 5 до 86400 или оставьте поле пустым для автоматического режима."
+
+msgid "Update interval in seconds; empty means Auto"
+msgstr "Интервал обновления в секундах; пустое поле означает автоматический режим"
+
+msgid "Provider minimum"
+msgstr "Минимум провайдера:"
+
+msgid "Requested effective lower bound"
+msgstr "Запрошенная эффективная нижняя граница:"
+
+msgid "Shared URLs use the fastest subscriber cadence and may be delayed by contention."
+msgstr "Для общих URL используется самый короткий интервал подписчика; задержки возможны из-за конкуренции за запросы."
+
+msgid "seconds"
+msgstr "секунд"
+
+msgid "hours"
+msgstr "часов"
+
+msgid "minutes"
+msgstr "минут"

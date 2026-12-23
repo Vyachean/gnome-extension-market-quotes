@@ -126,15 +126,17 @@ function addFields(
     setFieldFeedback(quoteEntry, options.quote, translate);
     changed();
   });
+  const cadence = cadenceEntry(options, changed, translate);
   const providerChanged: { callback?: () => void } = {};
   row.add_row(
     providerRow(options, translate, changed, () => {
       providerChanged.callback?.();
+      cadence.providerChanged();
     }),
   );
   row.add_row(baseEntry);
   row.add_row(quoteEntry);
-  row.add_row(cadenceEntry(options, changed, translate));
+  row.add_row(cadence.row);
   const completion = attachInlineMarketCompletion(row, options, baseEntry, quoteEntry, translate);
   providerChanged.callback = completion.providerChanged;
   rowDisposers.set(row, completion.dispose);

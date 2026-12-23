@@ -67,6 +67,70 @@ function firstSaved(settings: Gio.Settings): string {
   assert(raw !== undefined, "Saved indicator missing");
   return raw;
 }
+function cadence(page: Gtk.Widget): Gtk.Entry {
+  return find(
+    page,
+    (widget): widget is Gtk.Entry =>
+      widget instanceof Gtk.Entry && widget.placeholder_text === "Auto",
+    "cadence seconds entry",
+  );
+}
+function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
+  return find(
+    page,
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow && widget.title === "Update interval",
+    "cadence row",
+  );
+}
+async function checkCadence(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  const input = cadence(page);
+  assert(input.text === "", "Auto cadence should display as empty");
+  const before = firstSaved(settings);
+  input.text = "120";
+  assert(
+    cadenceRow(page).tooltip_text?.includes("Provider minimum") === true,
+    "Cadence helper missing at initialization",
+  );
+  const combo = find(
+    page,
+    (widget): widget is Adw.ComboRow =>
+      widget instanceof Adw.ComboRow && widget.title === "Provider",
+    "Provider",
+  );
+  const priorTooltip = cadenceRow(page).tooltip_text;
+  combo.selected = combo.selected === 0 ? 1 : 0;
+  assert(
+    cadenceRow(page).tooltip_text !== priorTooltip,
+    "Provider change did not refresh cadence minimum",
+  );
+  input.text = "1e2";
+  assert(!button(page, "Apply").sensitive, "Ambiguous interval enabled Apply");
+  assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");
+  input.text = "120";
+  assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
+  button(page, "Apply").emit("clicked");
+  await settle();
+  assert(
+    parseIndicator(firstSaved(settings)).update_interval === 120,
+    "Numeric interval was not saved",
+  );
+  button(page, "Discard and reload").emit("clicked");
+  assert(cadence(page).text === "120", "Saved cadence was not restored on reopen");
+  cadence(page).text = "";
+  button(page, "Apply").emit("clicked");
+  await settle();
+  assert(
+    parseIndicator(firstSaved(settings)).update_interval === undefined,
+    "Auto did not remove optional interval",
+  );
+  settings.set_strv("indicators", [initial, "invalid JSON"]);
+  button(page, "Discard and reload").emit("clicked");
+}
 async function checkEditing(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -162,7 +226,7 @@ async function main(): Promise<void> {
   settings.set_strv("indicators", [initial, "invalid JSON"]);
 
   // oxlint-disable-next-line typescript/no-deprecated
-  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 600 });
+  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
   const page = new Adw.PreferencesPage({ title: "Indicators" });
   const controller = new PreferencesController(settings, (text) => text, page);
   // oxlint-disable-next-line typescript/no-deprecated
@@ -177,6 +241,7 @@ async function main(): Promise<void> {
     checkCoinGeckoTargetGtkChoices();
     await checkEditorCatalogBaseChanges(page, settings, initial);
     await checkEditing(page, settings, initial);
+    await checkCadence(page, settings, initial);
     checkReorder(page, settings);
     await checkOverflow(page, settings, initial);
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
