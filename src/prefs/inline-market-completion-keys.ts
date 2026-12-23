@@ -47,9 +47,7 @@ export function attachSuggestionKeys(
   dismiss: () => void,
   activate: (index: number) => void,
 ): void {
-  let selected = NO_SELECTION;
   const reset = (): void => {
-    selected = NO_SELECTION;
     resetSuggestionSelection(list);
   };
   popover.connect("closed", reset);
@@ -57,6 +55,8 @@ export function attachSuggestionKeys(
   keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
   keys.connect("key-pressed", (_controller, keyval) => {
     const count = rowCount(list);
+    const selectedRow = list.get_selected_row();
+    const selected = selectedRow?.get_index() ?? NO_SELECTION;
     if (keyval === Gdk.KEY_Escape) {
       if (!popover.get_visible()) {
         return false;
@@ -72,11 +72,13 @@ export function attachSuggestionKeys(
       if (!popover.get_visible()) {
         show();
       }
-      if (keyval === Gdk.KEY_Up && selected < 0) {
-        selected = 0;
+      let next: number;
+      if (selected < 0) {
+        next = keyval === Gdk.KEY_Up ? count - 1 : 0;
+      } else {
+        next = (selected + (keyval === Gdk.KEY_Down ? 1 : count - 1)) % count;
       }
-      selected = (selected + (keyval === Gdk.KEY_Down ? 1 : count - 1)) % count;
-      highlightSelection(list, count, selected);
+      highlightSelection(list, count, next);
       return true;
     }
     if (keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter) {

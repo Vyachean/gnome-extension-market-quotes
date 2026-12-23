@@ -1,4 +1,5 @@
 import Adw from "gi://Adw";
+import Gdk from "gi://Gdk";
 import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
@@ -65,6 +66,35 @@ function baseEntry(editor: Adw.ExpanderRow): Adw.EntryRow {
   );
 }
 
+async function checkQuoteKeyboard(quote: Adw.EntryRow, popover: Gtk.Popover): Promise<void> {
+  quote.grab_focus();
+  await settleCatalogPromises();
+  const controllers = quote.observe_controllers();
+  let keyController: Gtk.EventControllerKey | undefined;
+  for (let index = 0; index < controllers.get_n_items(); index += 1) {
+    const controller = controllers.get_item(index);
+    if (controller instanceof Gtk.EventControllerKey) {
+      keyController = controller;
+    }
+  }
+  assert(keyController !== undefined, "Quote keyboard controller missing");
+  const press = (key: number): void => {
+    keyController.emit("key-pressed", key, 0, Gdk.ModifierType.NO_MODIFIER_MASK);
+  };
+  press(Gdk.KEY_Down);
+  assert(popover.get_visible(), "Down did not open quote suggestions");
+  press(Gdk.KEY_Up);
+  press(Gdk.KEY_Down);
+  press(Gdk.KEY_Escape);
+  assert(!popover.get_visible(), "Escape did not close quote suggestions");
+  const quoteBeforeHiddenEnter = quote.text;
+  press(Gdk.KEY_Return);
+  assert(quote.text === quoteBeforeHiddenEnter, "Hidden Enter changed the quote");
+  press(Gdk.KEY_Down);
+  press(Gdk.KEY_Return);
+  assert(!popover.get_visible(), "Enter left quote suggestions open");
+}
+
 async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
   const editor = [...descendants(page)].find(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
@@ -91,6 +121,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     },
   });
   await settleCatalogPromises();
+  quote.text = "E";
   quote.grab_focus();
   await settleCatalogPromises();
   const popover = find(
@@ -106,6 +137,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   show.emit("clicked");
   await settleCatalogPromises();
   assert(popover.get_visible(), "Populated pair suggestions did not open");
+  await checkQuoteKeyboard(quote, popover);
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
   );
@@ -124,6 +156,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
   assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
+  assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
 }
 
 async function checkCexioEvidenceStatus(
@@ -183,7 +216,6 @@ async function checkRateBaseEdit(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "Rate catalog editor missing");
-  editor.expanded = true;
   const base = baseEntry(editor);
   const quote = find(
     editor,
@@ -192,6 +224,7 @@ async function checkRateBaseEdit(
   );
   const lateRates = deferred<unknown>();
   setCatalogFetcherForTests(() => lateRates.promise);
+  editor.expanded = true;
   base.grab_focus();
   base.text = "ETH";
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });

@@ -6,7 +6,6 @@ import type { IndicatorOptions } from "../settings.js";
 import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
-import { catalogCandidates } from "./catalog-candidates.js";
 import {
   attachSuggestionKeys,
   attachTextChanges,
@@ -16,15 +15,16 @@ import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catal
 import {
   createFieldPopover,
   createSuggestionsButton,
+  clearPendingDebounce,
   clearSuggestionList,
   clearSuggestionPopovers,
   detachSuggestionFields,
   handleTextChange as handleFieldTextChange,
+  refreshSuggestions,
 } from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
 
 const BASE_DEBOUNCE_MS = 350;
-const MAX_SUGGESTIONS = 30;
 type Field = "base" | "quote";
 interface CompletionField {
   readonly field: Field;
@@ -53,36 +53,8 @@ function cancel(context: CompletionContext): void {
   context.requestKey = undefined;
 }
 
-function selectSuggestion(state: CompletionField, value: string): void {
-  state.row.text = value;
-  state.dismissed = true;
-  state.popover.popdown();
-}
-
 function refresh(context: CompletionContext): void {
-  for (const state of context.fields) {
-    resetSuggestionSelection(state.list);
-    clearSuggestionList(state.list);
-    if (context.catalog === undefined) {
-      continue;
-    }
-    const values = catalogCandidates(
-      context.catalog,
-      state.field,
-      state.row.text,
-      context.options.base,
-    );
-    for (const value of values.slice(0, MAX_SUGGESTIONS)) {
-      const item = new Gtk.Button({ halign: Gtk.Align.FILL, has_frame: false, label: value });
-      item.connect("clicked", () => {
-        selectSuggestion(state, value);
-      });
-      state.list.append(item);
-    }
-    if (values.length === 0) {
-      state.popover.popdown();
-    }
-  }
+  refreshSuggestions(context.fields, context.catalog, context.options);
 }
 
 function isDebouncedBaseRequest(context: CompletionContext, field: Field): boolean {
@@ -173,9 +145,7 @@ function handleTextChange(
       clearSuggestionList(item.list);
       resetSuggestionSelection(item.list);
     }
-    if (context.debounce !== 0) {
-      GLib.Source.remove(context.debounce);
-    }
+    clearPendingDebounce(context.debounce);
     context.debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BASE_DEBOUNCE_MS, () => {
       context.debounce = 0;
       request(context, context.options.base);
@@ -190,7 +160,7 @@ function handleTextChange(
       refresh(context);
     },
     state.focused,
-    state.list.get_first_child() !== null,
+    () => state.list.get_first_child() !== null,
     () => {
       if (context.catalog === undefined) {
         request(context, context.options.base);
@@ -299,10 +269,8 @@ export function attachInlineMarketCompletion(
       }
     } else {
       cancel(context);
-      if (context.debounce !== 0) {
-        GLib.Source.remove(context.debounce);
-        context.debounce = 0;
-      }
+      clearPendingDebounce(context.debounce);
+      context.debounce = 0;
       context.catalog = undefined;
       clearSuggestionPopovers(context.fields);
     }
@@ -311,18 +279,14 @@ export function attachInlineMarketCompletion(
     dispose: () => {
       context.disposed = true;
       cancel(context);
-      if (context.debounce !== 0) {
-        GLib.Source.remove(context.debounce);
-      }
+      clearPendingDebounce(context.debounce);
       detachSuggestionFields(context.fields, false);
     },
     providerChanged: () => {
       context.catalog = undefined;
       cancel(context);
-      if (context.debounce !== 0) {
-        GLib.Source.remove(context.debounce);
-        context.debounce = 0;
-      }
+      clearPendingDebounce(context.debounce);
+      context.debounce = 0;
       detachSuggestionFields(context.fields, true);
     },
   };
