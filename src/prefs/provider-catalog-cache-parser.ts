@@ -6,6 +6,13 @@ const MAX_CACHE_PROVIDERS = 8;
 const MAX_CATALOG_PAIRS = 20_000;
 const MAX_QUOTE_SUGGESTIONS = 2000;
 const MAX_NAME_LENGTH = 100;
+const MINUTES_PER_HOUR = 60;
+const SECONDS_PER_MINUTE = 60;
+const MILLISECONDS_PER_SECOND = 1000;
+const HOURS_PER_DAY = 24;
+const STALE_DAYS = 30;
+const HOUR_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const STALE_MS = STALE_DAYS * HOURS_PER_DAY * HOUR_MS;
 const CEXIO_KEY = "cexio";
 
 export interface PersistedCatalogEntry {
@@ -17,12 +24,16 @@ export interface PersistedCatalogEntry {
 }
 
 function parseSymbols(value: unknown, maximum: number): string[] | undefined {
-  if (!Array.isArray(value) || value.length === 0 || value.length > maximum) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > maximum) {
+    return undefined;
+  }
   const result: string[] = [];
   try {
     for (const item of value) {
       const symbol = validateSymbol(item);
-      if (result.includes(symbol)) return undefined;
+      if (result.includes(symbol)) {
+        return undefined;
+      }
       result.push(symbol);
     }
   } catch {
@@ -31,112 +42,156 @@ function parseSymbols(value: unknown, maximum: number): string[] | undefined {
   return result;
 }
 
+function parsePairRow(
+  item: unknown,
+  seen: Set<string>,
+): MarketCatalog["pairs"][number] | undefined {
+  try {
+    const { base: baseValue, quote: quoteValue, baseName, quoteName } = record(item);
+    const base = validateSymbol(baseValue);
+    const quote = validateSymbol(quoteValue);
+    const pairKey = `${base}/${quote}`;
+    if (
+      seen.has(pairKey) ||
+      (baseName !== undefined &&
+        (typeof baseName !== "string" || baseName.length > MAX_NAME_LENGTH)) ||
+      (quoteName !== undefined &&
+        (typeof quoteName !== "string" || quoteName.length > MAX_NAME_LENGTH))
+    ) {
+      return undefined;
+    }
+    seen.add(pairKey);
+    const pair: MarketCatalog["pairs"][number] = { base, quote };
+    if (baseName !== undefined) {
+      Object.assign(pair, { baseName });
+    }
+    if (quoteName !== undefined) {
+      Object.assign(pair, { quoteName });
+    }
+    return pair;
+  } catch {
+    return undefined;
+  }
+}
+
 function parsePairs(value: unknown, key: string): MarketCatalog | undefined {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CATALOG_PAIRS) return;
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CATALOG_PAIRS) {
+    return undefined;
+  }
   const pairs: MarketCatalog["pairs"][number][] = [];
   const seen = new Set<string>();
-  try {
-    for (const item of value) {
-      const row = record(item);
-      const base = validateSymbol(row["base"]);
-      const quote = validateSymbol(row["quote"]);
-      const pairKey = `${base}/${quote}`;
-      const baseName = row["baseName"];
-      const quoteName = row["quoteName"];
-      if (
-        seen.has(pairKey) ||
-        (baseName !== undefined &&
-          (typeof baseName !== "string" || baseName.length > MAX_NAME_LENGTH)) ||
-        (quoteName !== undefined &&
-          (typeof quoteName !== "string" || quoteName.length > MAX_NAME_LENGTH))
-      )
-        return;
-      seen.add(pairKey);
-      pairs.push({
-        base,
-        quote,
-        ...(baseName === undefined ? {} : { baseName }),
-        ...(quoteName === undefined ? {} : { quoteName }),
-      });
+  for (const item of value) {
+    const pair = parsePairRow(item, seen);
+    if (pair === undefined) {
+      return undefined;
     }
-  } catch {
-    return;
+    pairs.push(pair);
   }
-  if (key === CEXIO_KEY) return { pairs, exhaustive: false, currentTradingStatus: "unverified" };
-  return { pairs, exhaustive: false };
+  return key === CEXIO_KEY
+    ? { currentTradingStatus: "unverified", exhaustive: false, pairs }
+    : { exhaustive: false, pairs };
 }
 
 function parseCatalog(value: unknown, key: string, base: string): ProviderSuggestions | undefined {
   try {
     const provider = getProvider(key);
-    if (provider.retired || provider.catalogUrl === undefined || provider.loadCatalog === undefined)
-      return;
+    if (
+      provider.retired ||
+      provider.catalogUrl === undefined ||
+      provider.loadCatalog === undefined
+    ) {
+      return undefined;
+    }
     const raw = record(value);
     if (provider.catalogBaseConditioned) {
       const kind = key === "coingecko" ? "base-targets" : "base-quotes";
-      if (raw["kind"] !== kind || raw["base"] !== base) return;
+      if (raw["kind"] !== kind || raw["base"] !== base) {
+        return undefined;
+      }
       const quotes = parseSymbols(raw["quotes"], MAX_QUOTE_SUGGESTIONS);
-      return quotes === undefined ? undefined : { kind, base, quotes };
+      return quotes === undefined ? undefined : { base, kind, quotes };
     }
     if (
       (raw["kind"] !== undefined && raw["kind"] !== "pairs") ||
       typeof raw["exhaustive"] !== "boolean"
-    )
-      return;
+    ) {
+      return undefined;
+    }
     const parsed = parsePairs(raw["pairs"], key);
-    return parsed === undefined ? undefined : { ...parsed, exhaustive: raw["exhaustive"] };
+    return parsed === undefined
+      ? undefined
+      : Object.assign(parsed, { exhaustive: raw["exhaustive"] });
   } catch {
-    return;
+    return undefined;
+  }
+}
+
+function validEnvelope(value: unknown): Record<string, unknown> | undefined {
+  try {
+    const envelope = record(value);
+    return envelope["version"] === 1 &&
+      Array.isArray(envelope["entries"]) &&
+      envelope["entries"].length <= MAX_CACHE_PROVIDERS
+      ? envelope
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseEntry(candidate: unknown): PersistedCatalogEntry | undefined {
+  try {
+    const { key, base: baseValue, conditioned, fetchedAt, catalog: rawCatalog } = record(candidate);
+    if (
+      typeof key !== "string" ||
+      key !== key.trim() ||
+      typeof baseValue !== "string" ||
+      typeof conditioned !== "boolean" ||
+      typeof fetchedAt !== "number" ||
+      !Number.isSafeInteger(fetchedAt) ||
+      fetchedAt < 0 ||
+      fetchedAt > Date.now() ||
+      Date.now() - fetchedAt > STALE_MS
+    ) {
+      return undefined;
+    }
+    const provider = getProvider(key);
+    if (
+      provider.retired ||
+      provider.catalogUrl === undefined ||
+      provider.loadCatalog === undefined
+    ) {
+      return undefined;
+    }
+    const isConditioned = provider.catalogBaseConditioned;
+    const base = isConditioned ? validateSymbol(baseValue).toUpperCase() : "";
+    if (conditioned !== isConditioned || baseValue !== base) {
+      return undefined;
+    }
+    const catalog = parseCatalog(rawCatalog, key, base);
+    return catalog === undefined ? undefined : { base, catalog, conditioned, fetchedAt, key };
+  } catch {
+    return undefined;
   }
 }
 
 export function parsePersistedCatalogEnvelope(value: unknown): PersistedCatalogEntry[] | undefined {
-  try {
-    const envelope = record(value);
-    if (
-      envelope["version"] !== 1 ||
-      !Array.isArray(envelope["entries"]) ||
-      envelope["entries"].length > MAX_CACHE_PROVIDERS
-    )
-      return;
-    const keys = new Set<string>();
-    const entries: PersistedCatalogEntry[] = [];
-    for (const candidate of envelope["entries"]) {
-      const entry = record(candidate);
-      const key = entry["key"];
-      const baseValue = entry["base"];
-      const fetchedAt = entry["fetchedAt"];
-      if (
-        typeof key !== "string" ||
-        key !== key.trim() ||
-        typeof baseValue !== "string" ||
-        typeof entry["conditioned"] !== "boolean" ||
-        typeof fetchedAt !== "number" ||
-        !Number.isSafeInteger(fetchedAt) ||
-        fetchedAt < 0 ||
-        fetchedAt > Date.now() ||
-        Date.now() - fetchedAt > 30 * 24 * 60 * 60 * 1000
-      )
-        return;
-      const provider = getProvider(key);
-      if (
-        provider.retired ||
-        provider.catalogUrl === undefined ||
-        provider.loadCatalog === undefined
-      )
-        return;
-      const conditioned = provider.catalogBaseConditioned;
-      const base = conditioned ? validateSymbol(baseValue).toUpperCase() : "";
-      const normalizedKey = conditioned ? `${key}:${base}` : key;
-      if (entry["conditioned"] !== conditioned || baseValue !== base || keys.has(normalizedKey))
-        return;
-      const catalog = parseCatalog(entry["catalog"], key, base);
-      if (catalog === undefined) return;
-      keys.add(normalizedKey);
-      entries.push({ key, base, conditioned, fetchedAt, catalog });
-    }
-    return entries;
-  } catch {
-    return;
+  const envelope = validEnvelope(value);
+  if (envelope === undefined || !Array.isArray(envelope["entries"])) {
+    return undefined;
   }
+  const entries: PersistedCatalogEntry[] = [];
+  const keys = new Set<string>();
+  for (const candidate of envelope["entries"]) {
+    const entry = parseEntry(candidate);
+    if (entry === undefined) {
+      continue;
+    }
+    const cacheKey = entry.conditioned ? `${entry.key}:${entry.base}` : entry.key;
+    if (!keys.has(cacheKey)) {
+      keys.add(cacheKey);
+      entries.push(entry);
+    }
+  }
+  return entries;
 }

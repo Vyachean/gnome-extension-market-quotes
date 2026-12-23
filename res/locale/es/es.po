@@ -4,7 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
-"Report-Msgid-Bugs-To: https://github.com/Vyachean/gnome-extension-market-quotes/issues\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 07:27+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Spanish\n"
@@ -26,6 +27,9 @@ msgstr "Añadir indicador"
 msgid "Amount"
 msgstr "Cantidad"
 
+msgid "An unexpected error occurred while fetching price data."
+msgstr "Se produjo un error inesperado al obtener los precios."
+
 msgid "Apply"
 msgstr "Aplicar"
 
@@ -38,8 +42,12 @@ msgstr "Pares de activos (JSON)"
 msgid "Base"
 msgstr "Moneda base"
 
-msgid "Base changed. Load suggestions again for the selected base, or enter currencies manually."
-msgstr "La moneda base ha cambiado. Vuelve a cargar las sugerencias para la moneda base seleccionada o introduce las monedas manualmente."
+msgid ""
+"Base changed. Load suggestions again for the selected base, or enter "
+"currencies manually."
+msgstr ""
+"La moneda base ha cambiado. Vuelve a cargar las sugerencias para la moneda "
+"base seleccionada o introduce las monedas manualmente."
 
 msgid "Base currency code"
 msgstr "Código de la moneda base"
@@ -48,7 +56,9 @@ msgid "Base currency symbol"
 msgstr "Símbolo de la moneda base"
 
 msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
-msgstr "Se cargaron sugerencias de tipos condicionadas por la moneda base; no son pares de intercambio"
+msgstr ""
+"Se cargaron sugerencias de tipos condicionadas por la moneda base; no son "
+"pares de intercambio"
 
 msgid "Bitcoin symbol (₿)"
 msgstr "Símbolo de bitcoin (₿)"
@@ -60,10 +70,14 @@ msgid "Cancel"
 msgstr "Cancelar"
 
 msgid "Cannot apply changes. Check the indicator values and format."
-msgstr "No se pueden aplicar los cambios. Comprueba los valores y el formato del indicador."
+msgstr ""
+"No se pueden aplicar los cambios. Comprueba los valores y el formato del "
+"indicador."
 
 msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr "Catálogo no disponible. Introduce las monedas manualmente y aplica los cambios con normalidad."
+msgstr ""
+"Catálogo no disponible. Introduce las monedas manualmente y aplica los "
+"cambios con normalidad."
 
 msgid "Changes applied"
 msgstr "Cambios aplicados"
@@ -75,7 +89,9 @@ msgid "Check the indicator values and format."
 msgstr "Comprueba los valores y el formato del indicador."
 
 msgid "Check the indicator values, format, and configuration size."
-msgstr "Comprueba los valores del indicador, el formato y el tamaño de la configuración."
+msgstr ""
+"Comprueba los valores del indicador, el formato y el tamaño de la "
+"configuración."
 
 msgid "Coins List (JSON)"
 msgstr "Lista de monedas (JSON)"
@@ -86,17 +102,34 @@ msgstr "Configuración"
 msgid "Configuration reloaded"
 msgstr "Configuración recargada"
 
+msgid "Details"
+msgstr "Detalles"
+
 msgid "Discard"
 msgstr "Descartar"
 
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
-msgid "Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr "Se cargaron sugerencias de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr ""
+"Se superó el límite de solicitudes de la plataforma. Los datos se "
+"actualizarán automáticamente."
 
-msgid "Extra saved indicators are inactive. Remove entries and apply to reveal them."
-msgstr "Los indicadores guardados adicionales están inactivos. Elimina entradas y aplica los cambios para mostrarlos."
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr "La plataforma devolvió datos no válidos. Esto puede ser temporal."
+
+msgid ""
+"Exchange ticker target suggestions loaded; manual values remain supported"
+msgstr ""
+"Se cargaron sugerencias de objetivos de cotización de exchanges; los valores "
+"manuales siguen disponibles"
+
+msgid ""
+"Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgstr ""
+"Los indicadores guardados adicionales están inactivos. Elimina entradas y "
+"aplica los cambios para mostrarlos."
 
 msgid "Format"
 msgstr "Formato"
@@ -138,7 +171,9 @@ msgid "Market Quotes Indicator"
 msgstr "Indicador de cotizaciones"
 
 msgid "Market discovery is unavailable; enter currencies manually."
-msgstr "La búsqueda de mercados no está disponible; introduce las monedas manualmente."
+msgstr ""
+"La búsqueda de mercados no está disponible; introduce las monedas "
+"manualmente."
 
 msgid "Market suggestions"
 msgstr "Sugerencias de mercado"
@@ -152,31 +187,41 @@ msgstr "Mover hacia arriba"
 msgid "No valid rate; conversion unavailable"
 msgstr "No hay un tipo válido; conversión no disponible"
 
+msgid "Offline suggestions from the last validated catalog."
+msgstr ""
+
 msgid "Offline; refresh will resume when connected"
 msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
 
-msgid "Pair hints loaded; current trading status is unverified. Manual values remain supported"
-msgstr "Sugerencias de pares cargadas; el estado actual de negociación no está verificado. Puedes seguir introduciendo valores manualmente"
+msgid ""
+"Pair hints loaded; current trading status is unverified. Manual values "
+"remain supported"
+msgstr ""
+"Sugerencias de pares cargadas; el estado actual de negociación no está "
+"verificado. Puedes seguir introduciendo valores manualmente"
 
 msgid "Pairs (JSON)"
 msgstr "Pares (JSON)"
 
 msgid "Partial provider catalog loaded; manual values remain supported"
-msgstr "Catálogo parcial del proveedor cargado; puedes seguir introduciendo valores manualmente"
+msgstr ""
+"Catálogo parcial del proveedor cargado; puedes seguir introduciendo valores "
+"manualmente"
 
 msgid "Provider"
 msgstr "Proveedor"
 
 msgid "Provider catalog loaded"
 msgstr "Catálogo del proveedor cargado"
-msgid "Refresh"
-msgstr "Actualizar"
 
 msgid "Provider changed. Load markets for the selected provider."
 msgstr "Proveedor cambiado. Carga los mercados del proveedor seleccionado."
 
 msgid "Provider is no longer supported. Select another provider."
 msgstr "El proveedor ya no es compatible. Selecciona otro proveedor."
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr "El proveedor está desactivado temporalmente por fallos repetidos."
 
 msgid "Quote"
 msgstr "Moneda de cotización"
@@ -192,6 +237,9 @@ msgstr "La cotización está desactualizada"
 
 msgid "Rate"
 msgstr "Tipo"
+
+msgid "Refresh"
+msgstr "Actualizar"
 
 msgid "Refresh queued"
 msgstr "Actualización en cola"
@@ -215,25 +263,42 @@ msgid "Reset invalid configuration"
 msgstr "Restablecer configuración no válida"
 
 msgid "Saved data is preserved until you explicitly reset or remove it."
-msgstr "Los datos guardados se conservan hasta que los restablezcas o elimines."
+msgstr ""
+"Los datos guardados se conservan hasta que los restablezcas o elimines."
 
 msgid "Settings"
 msgstr "Configuración"
 
 msgid "Settings changed elsewhere. Reload before applying changes."
-msgstr "La configuración ha cambiado en otro lugar. Recárgala antes de aplicar los cambios."
+msgstr ""
+"La configuración ha cambiado en otro lugar. Recárgala antes de aplicar los "
+"cambios."
 
 msgid "Show Change"
 msgstr "Mostrar variación"
 
-msgid "Showing stale base-conditioned rate suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; puedes seguir introduciendo valores manualmente"
+#, fuzzy
+msgid "Show market suggestions"
+msgstr "Sugerencias de mercado"
+
+msgid ""
+"Showing stale base-conditioned rate suggestions; manual values remain "
+"supported"
+msgstr ""
+"Se muestran sugerencias de tipos antiguas condicionadas por la moneda base; "
+"puedes seguir introduciendo valores manualmente"
 
 msgid "Showing stale cached suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias antiguas de la caché; puedes seguir introduciendo valores manualmente"
+msgstr ""
+"Se muestran sugerencias antiguas de la caché; puedes seguir introduciendo "
+"valores manualmente"
 
-msgid "Showing stale exchange ticker target suggestions; manual values remain supported"
-msgstr "Se muestran sugerencias antiguas de objetivos de cotización de exchanges; los valores manuales siguen disponibles"
+msgid ""
+"Showing stale exchange ticker target suggestions; manual values remain "
+"supported"
+msgstr ""
+"Se muestran sugerencias antiguas de objetivos de cotización de exchanges; "
+"los valores manuales siguen disponibles"
 
 msgid "Suggested base"
 msgstr "Base sugerida"
@@ -241,11 +306,25 @@ msgstr "Base sugerida"
 msgid "Suggested quote"
 msgstr "Cotización sugerida"
 
+#, fuzzy
+msgid "Suggestions unavailable; enter a value manually."
+msgstr ""
+"La búsqueda de mercados no está disponible; introduce las monedas "
+"manualmente."
+
 msgid "Symbols (JSON)"
 msgstr "Símbolos (JSON)"
 
-msgid "These raw entries are preserved. Remove them explicitly to repair the configuration limit."
-msgstr "Estas entradas sin procesar se conservan. Elimínalas explícitamente para corregir el límite de configuración."
+msgid ""
+"These raw entries are preserved. Remove them explicitly to repair the "
+"configuration limit."
+msgstr ""
+"Estas entradas sin procesar se conservan. Elimínalas explícitamente para "
+"corregir el límite de configuración."
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr ""
+"No se puede conectar con la plataforma. Compruebe su conexión a Internet."
 
 msgid "Unknown error"
 msgstr "Error desconocido"
@@ -254,9 +333,11 @@ msgid "Unsaved changes"
 msgstr "Cambios sin guardar"
 
 msgid "Use documented placeholders and a format that produces visible output."
-msgstr "Usa marcadores documentados y un formato que produzca una salida visible."
+msgstr ""
+"Usa marcadores documentados y un formato que produzca una salida visible."
 
-msgid "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgid ""
+"Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
 msgstr "Usa letras, números, punto, guion bajo o guion; máximo 64 caracteres."
 
 msgid "Using the last known rate; quote is outdated"
@@ -291,21 +372,3 @@ msgstr "valor con formato predeterminado, multiplicado por "
 
 msgid "raw value without additional formatting"
 msgstr "valor original sin formato adicional"
-
-msgid "Details"
-msgstr "Detalles"
-
-msgid "Exchange returned invalid data. This may be temporary."
-msgstr "La plataforma devolvió datos no válidos. Esto puede ser temporal."
-
-msgid "Unable to connect to exchange. Check your internet connection."
-msgstr "No se puede conectar con la plataforma. Compruebe su conexión a Internet."
-
-msgid "Provider is temporarily disabled due to repeated failures."
-msgstr "El proveedor está desactivado temporalmente por fallos repetidos."
-
-msgid "Exchange rate limit exceeded. Data will update automatically."
-msgstr "Se superó el límite de solicitudes de la plataforma. Los datos se actualizarán automáticamente."
-
-msgid "An unexpected error occurred while fetching price data."
-msgstr "Se produjo un error inesperado al obtener los precios."
