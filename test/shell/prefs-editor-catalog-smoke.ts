@@ -95,6 +95,43 @@ async function checkQuoteKeyboard(quote: Adw.EntryRow, popover: Gtk.Popover): Pr
   assert(!popover.get_visible(), "Enter left quote suggestions open");
 }
 
+async function selectBaseCandidate(
+  base: Adw.EntryRow,
+  popover: Gtk.Popover,
+  filter: string,
+  value: string,
+): Promise<void> {
+  base.text = filter;
+  base.grab_focus();
+  await settleCatalogPromises();
+  assert(popover.get_visible(), "Base suggestions did not open");
+  const choice = [...descendants(popover)].find(
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === value,
+  );
+  assert(choice instanceof Gtk.Button, `Expected base suggestion ${value} missing`);
+  choice.emit("clicked");
+  const selectedBase: string = base.text;
+  assert(selectedBase === value, `Explicit base selection did not update to ${value}`);
+}
+
+async function checkIncompatibleQuoteAcrossBaseChanges(
+  base: Adw.EntryRow,
+  quote: Adw.EntryRow,
+): Promise<void> {
+  const readQuote = (): string => quote.text;
+  const popover = find(
+    base,
+    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
+    "base suggestions popover",
+  );
+  await selectBaseCandidate(base, popover, "E", "ETH");
+  assert(readQuote() === "USD", "Incompatible manual quote changed with ETH base");
+  await selectBaseCandidate(base, popover, "B", "BTC");
+  assert(readQuote() === "USD", "Manual quote changed across BTC base selection");
+  await selectBaseCandidate(base, popover, "E", "ETH");
+  assert(readQuote() === "USD", "Manual quote changed across ETH base selection");
+}
+
 async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
   const editor = [...descendants(page)].find(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
@@ -110,7 +147,6 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     "Quote",
   );
   editor.expanded = true;
-  base.text = "ETH";
   base.grab_focus();
   await settleCatalogPromises();
   pair.resolve({
@@ -121,6 +157,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     },
   });
   await settleCatalogPromises();
+  await checkIncompatibleQuoteAcrossBaseChanges(base, quote);
   quote.text = "E";
   quote.grab_focus();
   await settleCatalogPromises();
