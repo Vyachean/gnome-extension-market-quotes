@@ -184,7 +184,7 @@ msgid "No valid rate; conversion unavailable"
 msgstr "Sem cotação válida; conversão indisponível"
 
 msgid "Offline suggestions from the last validated catalog."
-msgstr ""
+msgstr "Sugestões offline do último catálogo validado."
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Sem conexão; a atualização será retomada quando houver conexão"
@@ -271,9 +271,8 @@ msgstr ""
 msgid "Show Change"
 msgstr "Mostrar variação"
 
-#, fuzzy
 msgid "Show market suggestions"
-msgstr "Sugestões de mercado"
+msgstr "Mostrar sugestões de mercado"
 
 msgid ""
 "Showing stale base-conditioned rate suggestions; manual values remain "
@@ -299,9 +298,8 @@ msgstr "Base sugerida"
 msgid "Suggested quote"
 msgstr "Cotação sugerida"
 
-#, fuzzy
 msgid "Suggestions unavailable; enter a value manually."
-msgstr "A busca de mercados está indisponível; informe as moedas manualmente."
+msgstr "Sugestões indisponíveis; informe um valor manualmente."
 
 msgid "Symbols (JSON)"
 msgstr "Símbolos (JSON)"

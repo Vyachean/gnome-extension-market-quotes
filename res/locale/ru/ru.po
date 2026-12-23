@@ -180,7 +180,7 @@ msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
 
 msgid "Offline suggestions from the last validated catalog."
-msgstr ""
+msgstr "Офлайн-предложения из последнего проверенного каталога."
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
@@ -269,9 +269,8 @@ msgstr ""
 msgid "Show Change"
 msgstr "Показывать изменение курса"
 
-#, fuzzy
 msgid "Show market suggestions"
-msgstr "Предложения рынков"
+msgstr "Показать рыночные предложения"
 
 msgid ""
 "Showing stale base-conditioned rate suggestions; manual values remain "
@@ -298,9 +297,8 @@ msgstr "Предлагаемая базовая валюта"
 msgid "Suggested quote"
 msgstr "Предлагаемая валюта котировки"
 
-#, fuzzy
 msgid "Suggestions unavailable; enter a value manually."
-msgstr "Поиск рынков недоступен. Введите валюты вручную."
+msgstr "Предложения недоступны; введите значение вручную."
 
 msgid "Symbols (JSON)"
 msgstr "Символы (JSON)"
