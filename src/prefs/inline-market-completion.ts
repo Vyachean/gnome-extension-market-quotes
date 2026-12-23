@@ -191,6 +191,10 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
   };
   context.fields.push(state);
   const show = (): void => {
+    if (!context.disposed && state.row.get_mapped() && state.popover.get_parent() === state.row) {
+      state.focused = true;
+      state.dismissed = false;
+    }
     showFieldSuggestions(
       context.fields,
       state,
@@ -221,18 +225,22 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       if (context.disposed || !state.focused) {
         return;
       }
+      if (state.popover.get_visible() && state.popover.has_focus) {
+        return;
+      }
       state.focused = false;
       state.dismissed = false;
-      popover.popdown();
     },
     () => {
       if (context.disposed) {
         return;
       }
       state.dismissed = true;
-      cancel(context);
-      clearPendingDebounce(context.debounce);
-      context.debounce = 0;
+      if (!context.fields.some((item) => item !== state && item.focused)) {
+        cancel(context);
+        clearPendingDebounce(context.debounce);
+        context.debounce = 0;
+      }
     },
     (index) => {
       const child = list.get_row_at_index(index)?.get_child();

@@ -1,5 +1,6 @@
 import type Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
+import GLib from "gi://GLib";
 import {
   expireProviderCatalogForTests,
   setCatalogFetcherForTests,
@@ -21,6 +22,33 @@ export function inlineStatus(root: Gtk.Widget, description: string): Gtk.Label {
   return status;
 }
 
+export async function waitFor(condition: () => boolean, message: string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await new Promise<void>((resolve) => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+      });
+    });
+  }
+  assert(condition(), message);
+}
+
+export function fieldDiagnostics(row: Adw.EntryRow, popover: Gtk.Popover): string {
+  let count = 0;
+  const list = [...descendants(popover)].find((widget) => widget instanceof Gtk.ListBox);
+  if (list instanceof Gtk.ListBox) {
+    for (let child = list.get_first_child(); child !== null; child = child.get_next_sibling()) {
+      count += 1;
+    }
+  }
+  return `row mapped=${row.get_mapped()} focused=${row.has_focus} popover mapped=${popover.get_mapped()} visible=${popover.get_visible()} list count=${count}`;
+}
+
 export async function checkOfflineCachedStatus(
   editor: Adw.ExpanderRow,
   quote: Adw.EntryRow,
@@ -30,9 +58,17 @@ export async function checkOfflineCachedStatus(
   expireProviderCatalogForTests("kraken", "BTC");
   setCatalogFetcherForTests(() => Promise.reject(new Error("offline")), true);
   editor.expanded = true;
+  await waitFor(() => quote.get_mapped(), "Offline quote did not map after expansion");
   quote.text = "EUR";
   quote.grab_focus();
   await settle();
+  const popover = [...descendants(quote)].find((widget) => widget instanceof Gtk.Popover);
+  assert(popover instanceof Gtk.Popover, "Missing offline suggestions popover");
+  await waitFor(() => popover.get_mapped(), "Offline suggestions popup did not map");
+  assert(
+    editor.get_mapped() && quote.get_mapped() && quote.has_focus && popover.get_mapped(),
+    `Offline suggestions did not map/focus (${fieldDiagnostics(quote, popover)})`,
+  );
   print("PREFS_OFFLINE_CACHE_STATUS_BEGIN");
   assert(
     inlineStatus(quote, "cached inline catalog status").label.includes("stale cached suggestions"),

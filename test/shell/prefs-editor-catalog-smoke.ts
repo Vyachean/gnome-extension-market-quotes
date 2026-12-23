@@ -5,7 +5,12 @@ import type Gio from "gi://Gio";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
-import { checkOfflineCachedStatus, inlineStatus } from "./prefs-inline-status-smoke.js";
+import {
+  checkOfflineCachedStatus,
+  fieldDiagnostics,
+  inlineStatus,
+  waitFor,
+} from "./prefs-inline-status-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -83,7 +88,14 @@ async function checkQuoteKeyboard(quote: Adw.EntryRow, popover: Gtk.Popover): Pr
     keyController.emit("key-pressed", key, 0, Gdk.ModifierType.NO_MODIFIER_MASK);
   };
   press(Gdk.KEY_Down);
-  assert(popover.get_visible(), "Down did not open quote suggestions");
+  await waitFor(
+    () => popover.get_mapped(),
+    `Down did not map quote suggestions (${fieldDiagnostics(quote, popover)})`,
+  );
+  assert(
+    popover.get_visible(),
+    `Down did not open quote suggestions (${fieldDiagnostics(quote, popover)})`,
+  );
   press(Gdk.KEY_Up);
   press(Gdk.KEY_Down);
   press(Gdk.KEY_Escape);
@@ -92,6 +104,10 @@ async function checkQuoteKeyboard(quote: Adw.EntryRow, popover: Gtk.Popover): Pr
   press(Gdk.KEY_Return);
   assert(quote.text === quoteBeforeHiddenEnter, "Hidden Enter changed the quote");
   press(Gdk.KEY_Down);
+  await waitFor(
+    () => popover.get_mapped(),
+    `Down did not reopen quote suggestions (${fieldDiagnostics(quote, popover)})`,
+  );
   press(Gdk.KEY_Return);
   assert(!popover.get_visible(), "Enter left quote suggestions open");
 }
@@ -104,8 +120,19 @@ async function selectBaseCandidate(
 ): Promise<void> {
   base.text = filter;
   base.grab_focus();
+  await waitFor(
+    () => base.get_mapped() && base.has_focus,
+    `Base row did not map/focus (${fieldDiagnostics(base, popover)})`,
+  );
   await settleCatalogPromises();
-  assert(popover.get_visible(), "Base suggestions did not open");
+  await waitFor(
+    () => popover.get_mapped(),
+    `Base suggestions did not map (${fieldDiagnostics(base, popover)})`,
+  );
+  assert(
+    popover.get_visible(),
+    `Base suggestions did not open (${fieldDiagnostics(base, popover)})`,
+  );
   const choice = [...descendants(popover)].find(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === value,
   );
@@ -150,6 +177,10 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   );
   editor.expanded = true;
   base.grab_focus();
+  await waitFor(
+    () => editor.get_mapped() && base.get_mapped(),
+    "Pair editor fields did not map after expansion",
+  );
   await settleCatalogPromises();
   pair.resolve({
     error: [],
@@ -231,8 +262,22 @@ async function checkCexioEvidenceStatus(
     "Quote",
   );
   editor.expanded = true;
+  quote.text = "E";
   quote.grab_focus();
+  await waitFor(
+    () => editor.get_mapped() && quote.get_mapped() && quote.has_focus,
+    "CEX.IO quote did not map/focus after expansion",
+  );
   await settleCatalogPromises();
+  const cexPopover = find(
+    quote,
+    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
+    "CEX.IO suggestions popover",
+  );
+  await waitFor(
+    () => cexPopover.get_mapped(),
+    `CEX.IO suggestions did not map (${fieldDiagnostics(quote, cexPopover)})`,
+  );
   const status = inlineStatus(quote, "CEX.IO inline catalog status");
   assert(
     status.label.includes("current trading status is unverified"),
@@ -272,6 +317,10 @@ async function checkRateBaseEdit(
   setCatalogFetcherForTests(() => lateRates.promise);
   editor.expanded = true;
   base.grab_focus();
+  await waitFor(
+    () => editor.get_mapped() && base.get_mapped() && base.has_focus,
+    "Rate editor base did not map/focus after expansion",
+  );
   base.text = "ETH";
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
   await settleCatalogPromises();
