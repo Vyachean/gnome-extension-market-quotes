@@ -126,10 +126,12 @@ function addFields(
     setFieldFeedback(quoteEntry, options.quote, translate);
     changed();
   });
+  let providerChanged = (): void => {};
+  row.add_row(providerRow(options, translate, changed, () => providerChanged()));
   row.add_row(baseEntry);
   row.add_row(quoteEntry);
   const completion = attachInlineMarketCompletion(row, options, baseEntry, quoteEntry, translate);
-  row.add_row(providerRow(options, translate, changed, completion.providerChanged));
+  providerChanged = completion.providerChanged;
   rowDisposers.set(row, completion.dispose);
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;

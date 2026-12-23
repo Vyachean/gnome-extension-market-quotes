@@ -17,6 +17,7 @@ interface CompletionField {
   readonly list: Gtk.ListBox;
   readonly popover: Gtk.Popover;
   readonly row: Adw.EntryRow;
+  focused: boolean;
 }
 interface CompletionContext {
   readonly fields: CompletionField[];
@@ -101,6 +102,7 @@ function request(context: CompletionContext, requestedBase: string): void {
       context.catalog = result.catalog;
       refresh(context);
       for (const state of context.fields) {
+        if (state.focused && state.list.get_first_child() !== null) state.popover.popup();
         state.row.set_tooltip_text(
           result.stale
             ? context.translate("Offline suggestions from the last validated catalog.")
@@ -129,7 +131,7 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
   const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE });
   popover.set_child(list);
   popover.set_parent(row);
-  const state: CompletionField = { field, list, popover, row };
+  const state: CompletionField = { field, focused: false, list, popover, row };
   context.fields.push(state);
   const show = (): void => {
     refresh(context);
@@ -142,12 +144,17 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     tooltip_text: context.translate("Show market suggestions"),
     valign: Gtk.Align.CENTER,
   });
-  suffix.connect("clicked", show);
+  suffix.connect("clicked", () => { state.focused = true; request(context, context.options.base); show(); });
   row.add_suffix(suffix);
   const focus = new Gtk.EventControllerFocus();
   focus.connect("enter", () => {
-    request(context, context.options.base);
+    state.focused = true;
+    if (context.catalog === undefined) request(context, context.options.base);
     show();
+  });
+  focus.connect("leave", () => {
+    state.focused = false;
+    popover.popdown();
   });
   row.add_controller(focus);
   row.connect("notify::text", () => {
@@ -164,9 +171,8 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       });
     }
     refresh(context);
-    if (popover.get_visible()) {
-      show();
-    }
+    if (state.focused && list.get_first_child() !== null) show();
+    else if (state.focused && context.catalog === undefined) request(context, context.options.base);
   });
 }
 
@@ -191,7 +197,7 @@ export function attachInlineMarketCompletion(
   attachField(context, quoteRow, "quote");
   editor.connect("notify::expanded", () => {
     if (editor.expanded) {
-      request(context, options.base);
+      if (context.fields.some((state) => state.focused)) request(context, options.base);
     } else {
       cancel(context);
     }
