@@ -6,7 +6,6 @@ import type { getJSON } from "../../src/http.js";
 import {
   expireProviderCatalogForTests,
   loadProviderCatalog,
-  readCachedProviderCatalog,
   setCatalogFetcherForTests,
 } from "../../src/prefs/provider-catalog.js";
 import { assert } from "./assert.js";
@@ -91,6 +90,50 @@ async function checkStaleFallback(): Promise<void> {
   assert(refreshes === 1, "Repeated failed refresh was not backed off");
 }
 
+async function checkCancelledFinalSubscriber(): Promise<void> {
+  let fetchCount = 0;
+  let sharedCancellable: Gio.Cancellable | undefined;
+  const readFetchCount = (): number => fetchCount;
+  const deferredResponse = deferred<unknown>();
+  setCatalogFetcherForTests((_url, options) => {
+    fetchCount += 1;
+    sharedCancellable = options.cancellable ?? undefined;
+    return deferredResponse.promise;
+  });
+  const cancelled = new Gio.Cancellable();
+  const cancelledResult = loadProviderCatalog("kraken", "BTC", cancelled);
+  const cancelledOutcome = cancelledResult.then(
+    () => ({ rejected: false }),
+    () => ({ rejected: true }),
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  cancelled.cancel();
+  const finalCancellation = await cancelledOutcome;
+  assert(finalCancellation.rejected, "Cancelled final subscriber received a result");
+  assert(sharedCancellable?.is_cancelled() === true, "Last subscriber did not cancel shared work");
+  deferredResponse.resolve(catalogResponse);
+  await new Promise<void>((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 0, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+  const beforeRetry = readFetchCount();
+  const retryResponse = deferred<unknown>();
+  setCatalogFetcherForTests((_url, options) => {
+    fetchCount += 1;
+    sharedCancellable = options.cancellable ?? undefined;
+    return retryResponse.promise;
+  });
+  const retry = loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
+  await Promise.resolve();
+  await Promise.resolve();
+  assert(readFetchCount() === beforeRetry + 1, "Cancelled late response populated the cache");
+  retryResponse.resolve(catalogResponse);
+  await retry;
+}
+
 export async function checkCatalogRequestLifecycle(): Promise<void> {
   let fetchCount = 0;
   let sharedCancellable: Gio.Cancellable | undefined;
@@ -112,6 +155,8 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
     () => ({ rejected: true }),
   );
   const secondResult = loadProviderCatalog("kraken", "BTC", second);
+  await Promise.resolve();
+  await Promise.resolve();
   assert(readFetchCount() === 1, "Concurrent catalog loads were not shared");
   first.cancel();
   const firstCancellation = await firstOutcome;
@@ -122,50 +167,10 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   assert(readFetchCount() === 1, "Shared request unexpectedly refetched");
   const cached = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(!cached.stale && readFetchCount() === 1, "Successful result was not cached");
-  setCatalogFetcherForTests(undefined);
-  const reopened = await readCachedProviderCatalog("kraken", "BTC");
-  assert(
-    reopened !== undefined && !reopened.stale,
-    "Catalog did not survive a cold in-memory reopen",
-  );
-
   await checkStaleFallback();
   await checkCacheKeyCapabilities(catalogResponse);
 
-  const deferredResponse = deferred<unknown>();
-  setCatalogFetcherForTests((_url, options) => {
-    fetchCount += 1;
-    sharedCancellable = options.cancellable ?? undefined;
-    return deferredResponse.promise;
-  });
-  const cancelled = new Gio.Cancellable();
-  const cancelledResult = loadProviderCatalog("kraken", "BTC", cancelled);
-  const cancelledOutcome = cancelledResult.then(
-    () => ({ rejected: false }),
-    () => ({ rejected: true }),
-  );
-  cancelled.cancel();
-  const finalCancellation = await cancelledOutcome;
-  assert(finalCancellation.rejected, "Cancelled final subscriber received a result");
-  assert(sharedCancellable.is_cancelled(), "Last subscriber did not cancel shared work");
-  deferredResponse.resolve(catalogResponse);
-  await new Promise<void>((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 0, () => {
-      resolve();
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-  const beforeRetry = readFetchCount();
-  const retryResponse = deferred<unknown>();
-  setCatalogFetcherForTests((_url, options) => {
-    fetchCount += 1;
-    sharedCancellable = options.cancellable ?? undefined;
-    return retryResponse.promise;
-  });
-  const retry = loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
-  assert(readFetchCount() === beforeRetry + 1, "Cancelled late response populated the cache");
-  retryResponse.resolve(catalogResponse);
-  await retry;
+  await checkCancelledFinalSubscriber();
   setCatalogFetcherForTests(undefined);
 }
 

@@ -5,6 +5,7 @@ import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
 import {
   readProviderCatalogCache,
+  createCatalogSaver,
   writeProviderCatalogCache,
 } from "./provider-catalog-cache-io.js";
 import { parsePersistedCatalogEnvelope } from "./provider-catalog-cache-parser.js";
@@ -32,7 +33,6 @@ const failedUntil = new Map<string, number>();
 function catalogCacheKey(key: string, baseConditioned: boolean, base: string): string {
   return baseConditioned ? `${key}:${validateSymbol(base).toUpperCase()}` : key;
 }
-
 interface SharedRequest {
   readonly cancellable: Gio.Cancellable;
   readonly promise: Promise<ProviderSuggestions>;
@@ -41,10 +41,7 @@ interface SharedRequest {
 const pending = new Map<string, SharedRequest>();
 let fetchCatalog = getJSON;
 let persistentRead: Promise<void> | undefined;
-let pendingSave: Promise<void> | undefined;
-const saveState = { dirty: false };
 let persistenceEnabled = true;
-
 async function readPersistentCacheOnce(): Promise<void> {
   try {
     const bytes = await readProviderCatalogCache();
@@ -64,7 +61,6 @@ async function readPersistentCacheOnce(): Promise<void> {
     // Invalid or inaccessible cache files are cold misses.
   }
 }
-
 function readPersistentCache(): Promise<void> {
   if (!persistenceEnabled) {
     return Promise.resolve();
@@ -72,7 +68,6 @@ function readPersistentCache(): Promise<void> {
   persistentRead ??= readPersistentCacheOnce();
   return persistentRead;
 }
-
 async function writePersistentCacheOnce(): Promise<void> {
   try {
     const entries = [...cache.entries()].slice(-MAX_CACHE_PROVIDERS).map(([key, value]) => {
@@ -98,36 +93,15 @@ async function writePersistentCacheOnce(): Promise<void> {
     // Disk cache failure must not invalidate a successful network result.
   }
 }
+const saveCatalogSnapshot = createCatalogSaver(writePersistentCacheOnce);
 
 function writePersistentCache(): Promise<void> {
-  if (!persistenceEnabled) {
-    return Promise.resolve();
-  }
-  if (pendingSave !== undefined) {
-    saveState.dirty = true;
-    return pendingSave;
-  }
-  pendingSave = (async () => {
-    for (;;) {
-      saveState.dirty = false;
-      // A second bounded snapshot is required if data changed during the write.
-      // oxlint-disable-next-line eslint/no-await-in-loop -- preserve the latest concurrent snapshot
-      await writePersistentCacheOnce();
-      if (!saveState.dirty) {
-        break;
-      }
-    }
-  })().finally(() => {
-    pendingSave = undefined;
-  });
-  return pendingSave;
+  return persistenceEnabled ? saveCatalogSnapshot() : Promise.resolve();
 }
-
 export interface CatalogResult {
   readonly catalog: ProviderSuggestions;
   readonly stale: boolean;
 }
-
 export async function readCachedProviderCatalog(
   key: string,
   base: string,
@@ -140,7 +114,6 @@ export async function readCachedProviderCatalog(
   }
   return { catalog: entry.catalog, stale: Date.now() - entry.fetchedAt >= FRESH_MS };
 }
-
 // Allows deterministic offline coverage of the shared-request lifecycle.
 export function setCatalogFetcherForTests(
   fetcher: typeof getJSON | undefined,
@@ -161,7 +134,6 @@ export function setCatalogFetcherForTests(
   pending.clear();
   failedUntil.clear();
 }
-
 export function expireProviderCatalogForTests(key: string, base: string): void {
   const provider = getProvider(key);
   const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
@@ -238,39 +210,12 @@ function createSharedRequest(
   return shared;
 }
 
-export async function loadProviderCatalog(
-  key: string,
-  base: string,
+async function subscribeToCatalogRequest(
+  request: SharedRequest,
+  cacheKey: string,
+  cached: { catalog: ProviderSuggestions; fetchedAt: number } | undefined,
   cancellable: Gio.Cancellable,
 ): Promise<CatalogResult> {
-  if (cancellable.is_cancelled()) {
-    throw new Error("Catalog request cancelled");
-  }
-  await readPersistentCache();
-  const provider = getProvider(key);
-  if (provider.catalogUrl === undefined || provider.loadCatalog === undefined) {
-    throw new Error("Market discovery is unavailable for this provider");
-  }
-  const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
-  const cached = cache.get(cacheKey);
-  if (cached !== undefined && Date.now() - cached.fetchedAt < FRESH_MS) {
-    return { catalog: cached.catalog, stale: false };
-  }
-  if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) {
-    if (cached !== undefined && Date.now() - cached.fetchedAt <= STALE_MS) {
-      return { catalog: cached.catalog, stale: true };
-    }
-    throw new Error("Market catalog request is temporarily backed off");
-  }
-  let request = pending.get(cacheKey);
-  if (request !== undefined && request.cancellable.is_cancelled()) {
-    if (pending.get(cacheKey) === request) {
-      pending.delete(cacheKey);
-    }
-    request = undefined;
-  }
-  request ??= createSharedRequest(cacheKey, provider, base);
-  request.subscribers += 1;
   let cancelId = 0;
   const cancelled = new Promise<never>((_resolve, reject) => {
     cancelId = cancellable.connect(() => {
@@ -301,14 +246,51 @@ export async function loadProviderCatalog(
   }
 }
 
+export async function loadProviderCatalog(
+  key: string,
+  base: string,
+  cancellable: Gio.Cancellable,
+): Promise<CatalogResult> {
+  if (cancellable.is_cancelled()) {
+    throw new Error("Catalog request cancelled");
+  }
+  await readPersistentCache();
+  if (cancellable.is_cancelled()) {
+    throw new Error("Catalog request cancelled");
+  }
+  const provider = getProvider(key);
+  if (provider.catalogUrl === undefined || provider.loadCatalog === undefined) {
+    throw new Error("Market discovery is unavailable for this provider");
+  }
+  const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
+  const cached = cache.get(cacheKey);
+  if (cached !== undefined && Date.now() - cached.fetchedAt < FRESH_MS) {
+    return { catalog: cached.catalog, stale: false };
+  }
+  if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) {
+    if (cached !== undefined && Date.now() - cached.fetchedAt <= STALE_MS) {
+      return { catalog: cached.catalog, stale: true };
+    }
+    throw new Error("Market catalog request is temporarily backed off");
+  }
+  let request = pending.get(cacheKey);
+  if (request !== undefined && request.cancellable.is_cancelled()) {
+    if (pending.get(cacheKey) === request) {
+      pending.delete(cacheKey);
+    }
+    request = undefined;
+  }
+  request ??= createSharedRequest(cacheKey, provider, base);
+  request.subscribers += 1;
+  return subscribeToCatalogRequest(request, cacheKey, cached, cancellable);
+}
+
 export function cancelProviderCatalogRequests(): void {
   for (const request of pending.values()) {
     request.cancellable.cancel();
   }
   pending.clear();
 }
-
-// Retained for callers that need to invalidate a provider's shared pending work.
 export function cancelProviderCatalogRequest(key: string): void {
   const request = pending.get(key);
   request?.cancellable.cancel();

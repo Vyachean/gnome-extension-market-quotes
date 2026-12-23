@@ -9,6 +9,31 @@ const GROUP_OR_OTHER_WRITE = 0o022;
 const GROUP_OR_OTHER_ACCESS = 0o077;
 const PRIVATE_DIRECTORY_MODE = 0o700;
 
+/** Coalesce snapshots while ensuring changes during a write get drained. */
+export function createCatalogSaver(writeSnapshot: () => Promise<void>): () => Promise<void> {
+  let pending: Promise<void> | undefined;
+  let dirty = false;
+  function isDirty(): boolean {
+    return dirty;
+  }
+  return () => {
+    if (pending !== undefined) {
+      dirty = true;
+      return pending;
+    }
+    pending = (async () => {
+      do {
+        dirty = false;
+        // oxlint-disable-next-line eslint/no-await-in-loop -- drain coalesced snapshots
+        await writeSnapshot();
+      } while (isDirty());
+    })().finally(() => {
+      pending = undefined;
+    });
+    return pending;
+  };
+}
+
 function queryInfo(file: Gio.File): Gio.FileInfo {
   return file.query_info(
     "standard::type,standard::size,unix::uid,unix::mode",
