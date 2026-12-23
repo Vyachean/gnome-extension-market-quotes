@@ -113,10 +113,7 @@ msgstr "Превышен лимит запросов к бирже. Данные
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
 
-msgid ""
-"Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr ""
-"Загружены предложения целевых валют биржевых котировок; ручной ввод по-"
+
 "прежнему доступен"
 
 msgid ""
@@ -361,3 +358,15 @@ msgstr "значение по умолчанию, умноженное на "
 
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
+
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr "Загрузка рыночных подсказок… Значение всегда можно ввести вручную."
+
+msgid "No matching suggestions. Enter a value manually."
+msgstr "Подходящих подсказок нет. Введите значение вручную."
+
+msgid "Showing stale pair hints; current trading status is unverified. Manual values remain supported"
+msgstr "Показаны устаревшие подсказки пар; текущий статус торгов не проверен. Валюты по-прежнему можно вводить вручную"
+
+msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr "Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно вводить вручную"

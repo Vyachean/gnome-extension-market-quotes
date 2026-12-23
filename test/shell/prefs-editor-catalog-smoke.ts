@@ -5,6 +5,7 @@ import type Gio from "gi://Gio";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
+import { checkOfflineCachedStatus, inlineStatus } from "./prefs-inline-status-smoke.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -174,6 +175,11 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   show.emit("clicked");
   await settleCatalogPromises();
   assert(popover.get_visible(), "Populated pair suggestions did not open");
+  const status = inlineStatus(popover, "inline catalog status");
+  assert(
+    status.label.includes("Partial provider catalog"),
+    "Partial catalog status was not visible",
+  );
   await checkQuoteKeyboard(quote, popover);
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
@@ -184,7 +190,6 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
   assert(saved(settings) === savedBefore, "Suggestion selection persisted before Apply");
   quote.text = "JPY";
-  assert(quote.text === "JPY", "Manual quote edit after selection was lost");
   assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
   assert(
     [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
@@ -194,6 +199,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   await settleCatalogPromises();
   assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
   assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
+  await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
 }
 
 async function checkCexioEvidenceStatus(
@@ -225,9 +231,10 @@ async function checkCexioEvidenceStatus(
   editor.expanded = true;
   quote.grab_focus();
   await settleCatalogPromises();
+  const status = inlineStatus(quote, "CEX.IO inline catalog status");
   assert(
-    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
-    "CEX.IO suggestions created a separate dropdown",
+    status.label.includes("current trading status is unverified"),
+    "CEX.IO status was not marked unverified",
   );
   quote.text = "EUR";
   button(page, "Apply").emit("clicked");

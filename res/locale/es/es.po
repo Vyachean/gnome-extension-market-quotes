@@ -119,10 +119,7 @@ msgstr ""
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "La plataforma devolvió datos no válidos. Esto puede ser temporal."
 
-msgid ""
-"Exchange ticker target suggestions loaded; manual values remain supported"
-msgstr ""
-"Se cargaron sugerencias de objetivos de cotización de exchanges; los valores "
+
 "manuales siguen disponibles"
 
 msgid ""
@@ -368,3 +365,15 @@ msgstr "valor con formato predeterminado, multiplicado por "
 
 msgid "raw value without additional formatting"
 msgstr "valor original sin formato adicional"
+
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr "Cargando sugerencias de mercado… Siempre puedes introducir valores manualmente."
+
+msgid "No matching suggestions. Enter a value manually."
+msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
+
+msgid "Showing stale pair hints; current trading status is unverified. Manual values remain supported"
+msgstr "Se muestran sugerencias de pares antiguas; el estado actual de negociación no está verificado. Puedes introducir valores manualmente"
+
+msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr "Sugerencias parciales de destinos de CoinGecko cargadas; puedes introducir valores manualmente"
