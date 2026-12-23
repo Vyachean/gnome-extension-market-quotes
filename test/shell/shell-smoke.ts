@@ -10,7 +10,7 @@ import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import type { MarketIndicator } from "../../src/market-indicator.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
-import { checkFrankfurterIndicator } from "./frankfurter-indicator-smoke.js";
+import { checkFrankfurterIndicator, frankfurterStatus } from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
 export const METRICS = {};
@@ -99,7 +99,6 @@ function hasLabel(index: number, prefix: string): boolean {
     .get_children()
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
-
 async function checkCalculatorInput(base: St.Entry, quote: St.Entry): Promise<void> {
   base.text = "1.25";
   const previousQuote = quote.text;
@@ -166,23 +165,17 @@ async function checkRefreshMenu(): Promise<void> {
   );
   const indicator: unknown = collection.indicators[0];
   assert(hasPriceUpdate(indicator), "Indicator update unavailable");
-  const status = menu.box
-    .get_children()
-    .find(
-      (item) =>
-        item instanceof PopupMenu.PopupMenuItem && item.label.text.includes("Last received quote"),
-    );
-  assert(status instanceof PopupMenu.PopupMenuItem, "Popup reference status unavailable");
   indicator.options.api = "frankfurter";
   indicator.options.show_change = true;
   indicator.setOptions(indicator.options);
-  await checkFrankfurterIndicator(indicator, status.label, base, quote, wait);
-  indicator.onUpdatePriceData([{ date: new Date(), value: 123_456.789 }]);
-  await wait(200);
-  const updatedWidth = menu.actor.get_width();
-  assert(
-    Math.abs(initialWidth - typedWidth) <= 1 && Math.abs(initialWidth - updatedWidth) <= 1,
-    `Calculator popup widths changed: initial=${initialWidth}, typed=${typedWidth}, updated=${updatedWidth}`,
+  await checkFrankfurterIndicator(
+    indicator,
+    () => frankfurterStatus(menu.box),
+    base,
+    quote,
+    [initialWidth, typedWidth],
+    () => menu.actor.get_width(),
+    wait,
   );
   base.text = "1.25";
   assert(base.text === "1.25", "Base entry rejected typed text");
