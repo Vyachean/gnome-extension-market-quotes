@@ -73,7 +73,10 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   editor.expanded = true;
   const pair = deferred<unknown>();
   setCatalogFetcherForTests(() => pair.promise);
-  button(editor, "Load markets").emit("clicked");
+  editor.expanded = true;
+  const base = baseEntry(editor);
+  base.grab_focus();
+  await settleCatalogPromises();
   baseEntry(editor).text = "ETH";
   pair.resolve({
     error: [],
@@ -84,8 +87,8 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   });
   await settleCatalogPromises();
   assert(
-    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 2,
-    "Base edit discarded an in-flight pair catalog",
+    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
+    "Separate market dropdowns were rendered",
   );
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
@@ -107,12 +110,6 @@ async function checkCexioEvidenceStatus(
   );
   assert(editor instanceof Adw.ExpanderRow, "CEX.IO catalog editor missing");
   editor.expanded = true;
-  const status = find(
-    editor,
-    (widget): widget is Adw.ActionRow =>
-      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
-    "Market suggestion status",
-  );
   setCatalogFetcherForTests(() =>
     Promise.resolve({
       data: { pairs: [{ symbol1: "BTC", symbol2: "USD" }] },
@@ -120,16 +117,16 @@ async function checkCexioEvidenceStatus(
       ok: "ok",
     }),
   );
-  button(editor, "Load markets").emit("clicked");
-  await settleCatalogPromises();
-  assert(
-    (status.subtitle ?? "").includes("current trading status is unverified"),
-    "CEX.IO status did not distinguish pair hints from verified trading status",
-  );
   const quote = find(
     editor,
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
+  );
+  quote.grab_focus();
+  await settleCatalogPromises();
+  assert(
+    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
+    "CEX.IO suggestions created a separate dropdown",
   );
   quote.text = "EUR";
   button(page, "Apply").emit("clicked");
@@ -164,19 +161,8 @@ async function checkRateBaseEdit(
   );
   const lateRates = deferred<unknown>();
   setCatalogFetcherForTests(() => lateRates.promise);
-  button(editor, "Load markets").emit("clicked");
+  base.grab_focus();
   base.text = "ETH";
-  const status = find(
-    editor,
-    (widget): widget is Adw.ActionRow =>
-      widget instanceof Adw.ActionRow && widget.title === "Market suggestions",
-    "Market suggestion status",
-  );
-  const subtitle = status.subtitle ?? "";
-  assert(
-    subtitle.includes("Load suggestions again") && subtitle.includes("manually"),
-    "Cancelled rate load did not give reload and manual fallback guidance",
-  );
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
   await settleCatalogPromises();
   assert(

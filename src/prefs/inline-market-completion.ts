@@ -1,0 +1,219 @@
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+import type Adw from "gi://Adw";
+import Gtk from "gi://Gtk";
+import type { IndicatorOptions } from "../settings.js";
+import { getProvider } from "../providers/index.js";
+import type { ProviderSuggestions } from "../providers/base-provider.js";
+import { validateSymbol } from "../validation.js";
+import { catalogCandidates } from "./catalog-candidates.js";
+import { loadProviderCatalog } from "./provider-catalog.js";
+import type { Translate } from "./indicator-editor.js";
+
+const BASE_DEBOUNCE_MS = 350;
+type Field = "base" | "quote";
+interface CompletionField {
+  readonly field: Field;
+  readonly list: Gtk.ListBox;
+  readonly popover: Gtk.Popover;
+  readonly row: Adw.EntryRow;
+}
+interface CompletionContext {
+  readonly fields: CompletionField[];
+  readonly options: IndicatorOptions;
+  readonly translate: Translate;
+  catalog: ProviderSuggestions | undefined;
+  active: Gio.Cancellable | undefined;
+  generation: number;
+  debounce: number;
+  disposed: boolean;
+}
+
+function clearList(list: Gtk.ListBox): void {
+  let child = list.get_first_child();
+  while (child !== null) {
+    const next = child.get_next_sibling();
+    list.remove(child);
+    child = next;
+  }
+}
+
+function cancel(context: CompletionContext): void {
+  context.generation += 1;
+  context.active?.cancel();
+  context.active = undefined;
+}
+
+function refresh(context: CompletionContext): void {
+  for (const state of context.fields) {
+    clearList(state.list);
+    if (context.catalog === undefined) {
+      continue;
+    }
+    const values = catalogCandidates(
+      context.catalog,
+      state.field,
+      state.row.text,
+      context.options.base,
+    );
+    for (const value of values) {
+      const item = new Gtk.Button({ halign: Gtk.Align.FILL, has_frame: false, label: value });
+      item.connect("clicked", () => {
+        state.row.text = value;
+        state.popover.popdown();
+      });
+      state.list.append(item);
+    }
+    if (values.length === 0) {
+      state.popover.popdown();
+    }
+  }
+}
+
+function request(context: CompletionContext, requestedBase: string): void {
+  const { api: key } = context.options;
+  const { catalogBaseConditioned, catalogUrl, loadCatalog } = getProvider(key);
+  if (context.disposed || catalogUrl === undefined || loadCatalog === undefined) {
+    return;
+  }
+  let base = requestedBase;
+  if (catalogBaseConditioned) {
+    try {
+      base = validateSymbol(base).toUpperCase();
+    } catch {
+      return;
+    }
+  }
+  cancel(context);
+  const requestGeneration = context.generation;
+  const cancellable = new Gio.Cancellable();
+  context.active = cancellable;
+  loadProviderCatalog(key, base, cancellable)
+    .then((result) => {
+      if (
+        context.disposed ||
+        context.generation !== requestGeneration ||
+        context.options.api !== key ||
+        (catalogBaseConditioned && context.options.base.trim().toUpperCase() !== base)
+      ) {
+        return;
+      }
+      context.catalog = result.catalog;
+      refresh(context);
+      for (const state of context.fields) {
+        state.row.set_tooltip_text(
+          result.stale
+            ? context.translate("Offline suggestions from the last validated catalog.")
+            : "",
+        );
+      }
+    })
+    .catch(() => {
+      if (!context.disposed && context.generation === requestGeneration) {
+        for (const state of context.fields) {
+          state.row.set_tooltip_text(
+            context.translate("Suggestions unavailable; enter a value manually."),
+          );
+        }
+      }
+    })
+    .finally(() => {
+      if (context.active === cancellable) {
+        context.active = undefined;
+      }
+    });
+}
+
+function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
+  const popover = new Gtk.Popover({ autohide: true, has_arrow: false });
+  const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE });
+  popover.set_child(list);
+  popover.set_parent(row);
+  const state: CompletionField = { field, list, popover, row };
+  context.fields.push(state);
+  const show = (): void => {
+    refresh(context);
+    if (list.get_first_child() !== null) {
+      popover.popup();
+    }
+  };
+  const suffix = new Gtk.Button({
+    icon_name: "pan-down-symbolic",
+    tooltip_text: context.translate("Show market suggestions"),
+    valign: Gtk.Align.CENTER,
+  });
+  suffix.connect("clicked", show);
+  row.add_suffix(suffix);
+  const focus = new Gtk.EventControllerFocus();
+  focus.connect("enter", () => {
+    request(context, context.options.base);
+    show();
+  });
+  row.add_controller(focus);
+  row.connect("notify::text", () => {
+    if (field === "base" && getProvider(context.options.api).catalogBaseConditioned) {
+      context.catalog = undefined;
+      cancel(context);
+      if (context.debounce !== 0) {
+        GLib.Source.remove(context.debounce);
+      }
+      context.debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BASE_DEBOUNCE_MS, () => {
+        context.debounce = 0;
+        request(context, context.options.base);
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+    refresh(context);
+    if (popover.get_visible()) {
+      show();
+    }
+  });
+}
+
+export function attachInlineMarketCompletion(
+  editor: Adw.ExpanderRow,
+  options: IndicatorOptions,
+  baseRow: Adw.EntryRow,
+  quoteRow: Adw.EntryRow,
+  translate: Translate,
+): { dispose: () => void; providerChanged: () => void } {
+  const context: CompletionContext = {
+    active: undefined,
+    catalog: undefined,
+    debounce: 0,
+    disposed: false,
+    fields: [],
+    generation: 0,
+    options,
+    translate,
+  };
+  attachField(context, baseRow, "base");
+  attachField(context, quoteRow, "quote");
+  editor.connect("notify::expanded", () => {
+    if (editor.expanded) {
+      request(context, options.base);
+    } else {
+      cancel(context);
+    }
+  });
+  return {
+    dispose: () => {
+      context.disposed = true;
+      cancel(context);
+      if (context.debounce !== 0) {
+        GLib.Source.remove(context.debounce);
+      }
+      for (const state of context.fields) {
+        state.popover.popdown();
+        state.popover.unparent();
+      }
+    },
+    providerChanged: () => {
+      context.catalog = undefined;
+      cancel(context);
+      for (const state of context.fields) {
+        state.row.set_tooltip_text("");
+      }
+    },
+  };
+}

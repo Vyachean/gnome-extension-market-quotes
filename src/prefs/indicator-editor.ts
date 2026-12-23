@@ -6,9 +6,8 @@ import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
-import { hideMarketChoices, syncMarketChoices } from "./market-selector.js";
-import { addMarketCatalogControls } from "./market-catalog-controls.js";
 import { validateSymbol } from "../validation.js";
+import { attachInlineMarketCompletion } from "./inline-market-completion.js";
 
 export type Translate = (message: string) => string;
 const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
@@ -117,41 +116,21 @@ function addFields(
   changed: () => void,
   translate: Translate,
 ): void {
-  const providerUpdate: { current?: (provider: string) => void; dispose?: () => void } = {};
-  row.add_row(
-    providerRow(options, translate, changed, () => {
-      providerUpdate.current?.(options.api);
-      hideMarketChoices(options, translate);
-    }),
-  );
   const baseEntry = entry(translate("Base"), options.base, (text) => {
     options.base = text.trim();
     setFieldFeedback(baseEntry, options.base, translate);
-    syncMarketChoices(options);
     changed();
   });
-  row.add_row(baseEntry);
   const quoteEntry = entry(translate("Quote"), options.quote, (text) => {
     options.quote = text.trim();
     setFieldFeedback(quoteEntry, options.quote, translate);
-    syncMarketChoices(options);
     changed();
   });
+  row.add_row(baseEntry);
   row.add_row(quoteEntry);
-  const catalogControls = addMarketCatalogControls(
-    row,
-    options,
-    baseEntry,
-    quoteEntry,
-    changed,
-    translate,
-  );
-  providerUpdate.current = catalogControls.providerChanged;
-  providerUpdate.dispose = catalogControls.dispose;
-  rowDisposers.set(row, () => {
-    hideMarketChoices(options, translate);
-    providerUpdate.dispose?.();
-  });
+  const completion = attachInlineMarketCompletion(row, options, baseEntry, quoteEntry, translate);
+  row.add_row(providerRow(options, translate, changed, completion.providerChanged));
+  rowDisposers.set(row, completion.dispose);
   const format = entry(translate("Format"), options.format, (text) => {
     options.format = text;
     try {
