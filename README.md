@@ -2,6 +2,8 @@
 
 Display compact, configurable market quotes directly in the GNOME Shell panel. Track fiat exchange rates and cryptocurrency prices; available instruments depend on the provider.
 
+Frankfurter supplies daily reference rates from official sources, including supported metals; these are not trade prices. ExchangeRate-API Open Access is not registered because its [terms](https://www.exchangerate-api.com/terms) prohibit use in products offering programmatic or automatic access to exchange-rate data, which is how this extension fetches rates. Written authorization is needed before adding that provider.
+
 ## Installation and updates
 
 Market Quotes is an independently maintained successor to the original Bitcoin Markets extension. Its UUID is `market-quotes@vyachean.github.io`; it does not replace the original GNOME Extensions listing or share its settings. Upstream contributors and licensing are retained.

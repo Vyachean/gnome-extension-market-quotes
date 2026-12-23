@@ -12,6 +12,7 @@ import * as ProviderBTCMarkets from "./provider-btc-markets.js";
 import * as ProviderCexio from "./provider-cexio.js";
 import * as ProviderCoinbase from "./provider-coinbase.js";
 import * as ProviderCoinGecko from "./provider-coin-gecko.js";
+import * as ProviderFrankfurter from "./provider-frankfurter.js";
 import * as ProviderGate from "./provider-gate.js";
 import * as ProviderHitBTC from "./provider-hit-btc.js";
 import * as ProviderHTX from "./provider-htx.js";
@@ -42,6 +43,7 @@ export const Providers: Record<string, BaseProvider.Api> = {
   coinbase: ProviderCoinbase.provider,
   coingecko: ProviderCoinGecko.provider,
   cryptocompare: RetiredProviders.cryptocompare,
+  frankfurter: ProviderFrankfurter.provider,
   gate: ProviderGate.provider,
   hitbtc: ProviderHitBTC.provider,
   htx,

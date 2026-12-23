@@ -230,7 +230,7 @@ await describe("retired providers", async () => {
       assert.throws(() => provider.parseData({}, options), /Select another provider/u);
     }
     const active = new Set(Object.values(Providers).filter((provider) => !provider.retired));
-    assert.equal(active.size, 18);
+    assert.equal(active.size, 19);
   });
 
   await it("uses Binance official public market data host", () => {

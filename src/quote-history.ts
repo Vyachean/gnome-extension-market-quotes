@@ -104,8 +104,10 @@ export class QuoteHistory {
   ): boolean {
     try {
       const value = provider.parseData(data, target.ticker);
+      const observedAt = provider.observationDate?.(data, target.ticker);
       const previous = this.entries.get(target.key)?.prices ?? [];
-      const prices = [{ date, value }, ...previous].slice(0, MAX_HISTORY);
+      const current = observedAt === undefined ? { date, value } : { date, observedAt, value };
+      const prices = [current, ...previous].slice(0, MAX_HISTORY);
       this.entries.set(target.key, { error: undefined, prices, receivedAt, stale: false });
       this.replay(target);
       return true;
