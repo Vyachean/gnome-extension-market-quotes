@@ -17,6 +17,22 @@ export function frankfurterStatus(menuBox: St.Widget): St.Label | undefined {
     );
   return status instanceof PopupMenu.PopupMenuItem ? status.label : undefined;
 }
+export function calculatorEntries(menu: unknown): [St.Entry, St.Entry] {
+  if (!(menu instanceof PopupMenu.PopupMenu)) {
+    throw new TypeError("Calculator menu unavailable");
+  }
+  const entries = menu.box
+    .get_children()
+    .flatMap((item) =>
+      item instanceof PopupMenu.PopupBaseMenuItem
+        ? item.get_children().filter((child) => child instanceof St.Entry)
+        : [],
+    );
+  assert(entries.length === 2, "Calculator does not expose two native entries");
+  const [base, quote] = entries;
+  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  return [base, quote];
+}
 
 function targetFor(
   indicator: Pick<MarketIndicator, "onUpdatePriceData" | "onUpdateError" | "options">,
@@ -43,19 +59,59 @@ function targetFor(
   };
 }
 
-function assertPopupWidth(widths: readonly [number, number], current: number): void {
+function assertPopupWidth(widths: readonly number[], current: number): void {
+  const [baseline] = widths;
+  assert(baseline !== undefined, "Calculator popup width baseline unavailable");
   assert(
-    Math.abs(widths[0] - widths[1]) <= 1 && Math.abs(widths[0] - current) <= 1,
+    widths.every((width) => Math.abs(baseline - width) <= 1) && Math.abs(baseline - current) <= 1,
     "Calculator popup width changed after a quote update",
   );
 }
 
+export function panelStatus(button: unknown): St.Label | undefined {
+  if (!(button instanceof St.Widget)) {
+    return undefined;
+  }
+  const layout = button.get_first_child();
+  if (!(layout instanceof St.BoxLayout)) {
+    return undefined;
+  }
+  return layout
+    .get_children()
+    .find(
+      (child): child is St.Label =>
+        child instanceof St.Label && child.get_style_class_name().includes("market-quotes-status"),
+    );
+}
+
+function assertFutureObservationRejected(
+  history: QuoteHistory,
+  target: Target,
+  data: unknown,
+  receivedAt: Date,
+): void {
+  const accepted = history.receive(provider, target, data, receivedAt);
+  assert(!accepted, "Future source date was accepted");
+}
+
+function assertReceipt(text: string, receipt: Date): void {
+  const match = /Last received quote: (?<receipt>[^\n]+)/u.exec(text);
+  const shown = match?.groups?.["receipt"];
+  assert(shown === receipt.toLocaleString(), "Receipt timestamp did not match observation time");
+}
+
+function assertDirection(label: St.Label, marker: string, message: string): void {
+  assert(label.visible, "Frankfurter panel direction status is hidden");
+  assert(label.text.includes(marker), message);
+}
+
 export async function checkFrankfurterIndicator(
   indicator: Pick<MarketIndicator, "onUpdatePriceData" | "onUpdateError" | "options">,
-  findStatusLabel: () => St.Label | undefined,
+  findPopupStatusLabel: () => St.Label | undefined,
+  findPanelStatusLabel: () => St.Label | undefined,
   base: St.Entry,
   quote: St.Entry,
-  widths: readonly [number, number],
+  widths: readonly number[],
   getMenuWidth: () => number,
   wait: (milliseconds: number) => Promise<void>,
 ): Promise<void> {
@@ -71,13 +127,14 @@ export async function checkFrankfurterIndicator(
   const received = (offset: number): Date => new Date(`${day(offset)}T12:00:00Z`);
   const firstDay = day(-3);
   const secondDay = day(-2);
+  const futureDay = day(1);
   assert(
     history.receive(provider, target, row(firstDay, 2.5), received(-2)),
     "Initial Frankfurter observation rejected",
   );
   await wait(100);
   assertPopupWidth(widths, getMenuWidth());
-  const statusLabel = findStatusLabel();
+  const statusLabel = findPopupStatusLabel();
   assert(statusLabel instanceof St.Label, "Frankfurter popup status unavailable");
   const popupText = (): string => statusLabel.text;
   assert(
@@ -90,7 +147,9 @@ export async function checkFrankfurterIndicator(
     "Second source day rejected",
   );
   await wait(100);
-  assert(statusLabel.text.includes("▼"), "Direction did not compare distinct source dates");
+  const directionLabel = findPanelStatusLabel();
+  assert(directionLabel instanceof St.Label, "Frankfurter panel direction status unavailable");
+  assertDirection(directionLabel, "▼", "Direction did not compare distinct source dates");
   assert(
     history.receive(provider, target, row(secondDay, 2.6), received(0)),
     "Same-day revised observation rejected",
@@ -100,15 +159,12 @@ export async function checkFrankfurterIndicator(
     popupText().includes(`Reference rate date: ${secondDay}`),
     "Same-date revision changed source date",
   );
-  assert(statusLabel.text.includes("▲"), "Revised quote did not compare against prior source day");
+  assertDirection(directionLabel, "▲", "Revised quote did not compare against prior source day");
   base.text = "2";
   assert(quote.text.startsWith("5.2"), "Calculator did not use the revised reference rate");
-  const receiptMatch = /Last received quote: (?<receipt>[^\n]+)/u.exec(popupText());
-  const lastReceipt = receiptMatch?.groups?.["receipt"];
-  assert(lastReceipt !== undefined && lastReceipt.length > 0, "Last receipt timestamp unavailable");
-  assert(!lastReceipt.includes(secondDay), "Receipt timestamp was replaced by source date");
+  assertReceipt(popupText(), received(0));
   const retainedRate = quote.text;
-  history.receive(provider, target, row(day(1), 99), received(0));
+  assertFutureObservationRejected(history, target, row(futureDay, 99), received(0));
   await wait(100);
   assert(quote.text === retainedRate, "Failure replaced calculator rate");
   assert(

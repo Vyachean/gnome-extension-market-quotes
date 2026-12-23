@@ -10,7 +10,7 @@ import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import type { MarketIndicator } from "../../src/market-indicator.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
-import { checkFrankfurterIndicator, frankfurterStatus } from "./frankfurter-indicator-smoke.js";
+import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
 export const METRICS = {};
@@ -133,16 +133,7 @@ async function checkRefreshMenu(): Promise<void> {
     .flatMap((item) => (item instanceof PopupMenu.PopupMenuItem ? [item.label.text] : []));
   assert(labels.includes("Refresh"), "Native menu has no Refresh action");
   assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
-  const entries = menu.box
-    .get_children()
-    .flatMap((item) =>
-      item instanceof PopupMenu.PopupBaseMenuItem
-        ? item.get_children().filter((child) => child instanceof St.Entry)
-        : [],
-    );
-  assert(entries.length === 2, "Calculator does not expose two native entries");
-  const [base, quote] = entries;
-  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  const [base, quote] = frankfurterSmoke.calculatorEntries(menu);
   menu.open();
   await wait(200);
   await checkPopupAlignments(wait);
@@ -150,6 +141,9 @@ async function checkRefreshMenu(): Promise<void> {
   base.text = "123456789012345678901234567890";
   await wait(200);
   const typedWidth = menu.actor.get_width();
+  quote.text = "123456.789";
+  await wait(200);
+  const largeQuoteWidth = menu.actor.get_width();
   const extension: unknown = Main.extensionManager.lookup(UUID).stateObj;
   assert(
     typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
@@ -165,18 +159,29 @@ async function checkRefreshMenu(): Promise<void> {
   );
   const indicator: unknown = collection.indicators[0];
   assert(hasPriceUpdate(indicator), "Indicator update unavailable");
-  indicator.options.api = "frankfurter";
-  indicator.options.show_change = true;
-  indicator.setOptions(indicator.options);
-  await checkFrankfurterIndicator(
-    indicator,
-    () => frankfurterStatus(menu.box),
-    base,
-    quote,
-    [initialWidth, typedWidth],
-    () => menu.actor.get_width(),
-    wait,
-  );
+  const indicatorButton = Main.panel.statusArea[`${PREFIX}0`];
+  assert(indicatorButton instanceof St.Widget, "Indicator panel button unavailable");
+  const originalApi = indicator.options.api;
+  const originalShowChange = indicator.options.show_change;
+  try {
+    indicator.options.api = "frankfurter";
+    indicator.options.show_change = true;
+    indicator.setOptions(indicator.options);
+    await frankfurterSmoke.checkFrankfurterIndicator(
+      indicator,
+      () => frankfurterSmoke.frankfurterStatus(menu.box),
+      () => frankfurterSmoke.panelStatus(indicatorButton),
+      base,
+      quote,
+      [initialWidth, typedWidth, largeQuoteWidth],
+      () => menu.actor.get_width(),
+      wait,
+    );
+  } finally {
+    indicator.options.api = originalApi;
+    indicator.options.show_change = originalShowChange;
+    indicator.setOptions(indicator.options);
+  }
   base.text = "1.25";
   assert(base.text === "1.25", "Base entry rejected typed text");
   assert(menu.isOpen, "Typing in calculator closed the popup");
