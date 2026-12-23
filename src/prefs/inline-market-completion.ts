@@ -6,16 +6,12 @@ import type { IndicatorOptions } from "../settings.js";
 import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
-import {
-  attachSuggestionKeys,
-  attachTextChanges,
-  resetSuggestionSelection,
-} from "./inline-market-completion-keys.js";
+import { resetSuggestionSelection } from "./inline-market-completion-keys.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
 import {
   catalogRequestAvailable,
   createFieldPopover,
-  createSuggestionsButton,
+  attachFieldInteractions,
   clearPendingDebounce,
   clearSuggestionList,
   clearSuggestionPopovers,
@@ -23,8 +19,9 @@ import {
   handleTextChange as handleFieldTextChange,
   refreshSuggestions,
   setSuggestionStatus,
-  noMatchStatus,
+  setLoadingStatus,
   renderCatalogResult,
+  showFieldSuggestions,
 } from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
 
@@ -134,6 +131,9 @@ function handleTextChange(
   field: Field,
   show: () => void,
 ): void {
+  if (context.disposed) {
+    return;
+  }
   const debounced = field === "base" && getProvider(context.options.api).catalogBaseConditioned;
   const invalidateBaseCatalog = (): void => {
     context.catalog = undefined;
@@ -168,6 +168,9 @@ function handleTextChange(
 }
 
 function activateSuggestions(context: CompletionContext, state: CompletionField): void {
+  if (context.disposed || !state.row.get_mapped() || state.popover.get_parent() !== state.row) {
+    return;
+  }
   state.focused = true;
   state.dismissed = false;
   request(context, context.options.base);
@@ -187,50 +190,49 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     status,
   };
   context.fields.push(state);
-  popover.connect("closed", () => {
-    if (state.focused) {
-      state.dismissed = true;
-    }
-  });
   const show = (): void => {
-    refreshSuggestions(context.fields, context.catalog, context.options);
-    if (context.catalog !== undefined) {
-      noMatchStatus([state], context.translate);
-    }
-    if (state.focused && !state.dismissed) {
-      popover.popup();
-    }
+    showFieldSuggestions(
+      context.fields,
+      state,
+      context.catalog,
+      context.options,
+      context.translate,
+      !context.disposed && !state.dismissed && state.focused,
+    );
   };
-  row.add_suffix(
-    createSuggestionsButton(context.translate("Show market suggestions"), () => {
-      activateSuggestions(context, state);
-    }),
-  );
-  const focus = new Gtk.EventControllerFocus();
-  focus.connect("enter", () => {
-    state.focused = true;
-    state.dismissed = false;
-    if (context.catalog === undefined) {
-      state.status.label = context.translate(
-        "Loading market suggestions… Manual entry is always available.",
-      );
-      request(context, context.options.base);
-    }
-    show();
-  });
-  focus.connect("leave", () => {
-    state.focused = false;
-    state.dismissed = false;
-    popover.popdown();
-  });
-  row.add_controller(focus);
-  attachSuggestionKeys(
+  attachFieldInteractions(
     row,
     popover,
     list,
     show,
+    context.translate("Show market suggestions"),
     () => {
+      if (context.disposed || !row.get_mapped()) {
+        return;
+      }
+      state.focused = true;
+      state.dismissed = false;
+      if (context.catalog === undefined) {
+        setLoadingStatus(context.fields, context.translate);
+      }
+      activateSuggestions(context, state);
+    },
+    () => {
+      if (context.disposed || !state.focused) {
+        return;
+      }
+      state.focused = false;
+      state.dismissed = false;
+      popover.popdown();
+    },
+    () => {
+      if (context.disposed) {
+        return;
+      }
       state.dismissed = true;
+      cancel(context);
+      clearPendingDebounce(context.debounce);
+      context.debounce = 0;
     },
     (index) => {
       const child = list.get_row_at_index(index)?.get_child();
@@ -238,10 +240,13 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
         child.emit("clicked");
       }
     },
+    () => {
+      if (context.disposed) {
+        return;
+      }
+      handleTextChange(context, state, field, show);
+    },
   );
-  attachTextChanges(row, () => {
-    handleTextChange(context, state, field, show);
-  });
 }
 
 export function attachInlineMarketCompletion(

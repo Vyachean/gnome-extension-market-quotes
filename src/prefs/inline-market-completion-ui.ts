@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import type { IndicatorOptions } from "../settings.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { catalogCandidates } from "./catalog-candidates.js";
+import { attachFieldControls } from "./inline-market-completion-keys.js";
 import { baseQuoteStatus, pairCatalogStatus } from "./base-quote-status.js";
 import type { Translate } from "./indicator-editor.js";
 
@@ -36,6 +37,7 @@ export function createFieldPopover(row: Adw.EntryRow): {
     margin_top: 6,
     wrap: true,
   });
+  status.set_name("market-suggestions-status");
   const scroller = new Gtk.ScrolledWindow({
     max_content_height: SUGGESTIONS_HEIGHT,
     min_content_height: 0,
@@ -55,6 +57,13 @@ export function setSuggestionStatus(fields: readonly SuggestionField[], message:
   for (const field of fields) {
     field.status.label = message;
   }
+}
+
+export function setLoadingStatus(fields: readonly SuggestionField[], translate: Translate): void {
+  setSuggestionStatus(
+    fields,
+    translate("Loading market suggestions… Manual entry is always available."),
+  );
 }
 
 export function catalogRequestAvailable(
@@ -93,8 +102,10 @@ export function catalogStatus(
 export function noMatchStatus(fields: readonly SuggestionField[], translate: Translate): void {
   for (const field of fields) {
     if (field.list.get_first_child() === null) {
-      field.status.label =
-        `${field.status.label} ${translate("No matching suggestions. Enter a value manually.")}`.trim();
+      const emptyMessage = translate("No matching suggestions. Enter a value manually.");
+      if (!field.status.label.includes(emptyMessage)) {
+        field.status.label = `${field.status.label} ${emptyMessage}`.trim();
+      }
     }
   }
 }
@@ -176,9 +187,6 @@ export function refreshSuggestions(
       });
       state.list.append(item);
     }
-    if (values.length === 0) {
-      state.popover.popdown();
-    }
   }
 }
 
@@ -195,7 +203,12 @@ export function renderCatalogResult(
     field.row.set_tooltip_text(
       stale ? translate("Offline suggestions from the last validated catalog.") : "",
     );
-    if (field.focused && !field.dismissed) {
+    if (
+      field.focused &&
+      !field.dismissed &&
+      field.row.get_mapped() &&
+      field.popover.get_parent() === field.row
+    ) {
       field.popover.popup();
     }
   }
@@ -235,4 +248,42 @@ export function clearSuggestionPopovers(
     field.status.label = "";
     field.popover.popdown();
   }
+}
+
+export function showFieldSuggestions(
+  fields: readonly SuggestionField[],
+  field: SuggestionField,
+  catalog: ProviderSuggestions | undefined,
+  options: Pick<IndicatorOptions, "base">,
+  translate: Translate,
+  canShow: boolean,
+): void {
+  refreshSuggestions(fields, catalog, options);
+  if (catalog !== undefined) {
+    noMatchStatus([field], translate);
+  }
+  if (canShow && field.row.get_mapped() && field.popover.get_parent() === field.row) {
+    field.popover.popup();
+  }
+}
+
+export function attachFieldInteractions(
+  row: Adw.EntryRow,
+  popover: Gtk.Popover,
+  list: Gtk.ListBox,
+  show: () => void,
+  label: string,
+  enter: () => void,
+  leave: () => void,
+  dismiss: () => void,
+  activate: (index: number) => void,
+  changed: () => void,
+): void {
+  row.add_suffix(
+    createSuggestionsButton(label, () => {
+      enter();
+    }),
+  );
+  popover.connect("closed", dismiss);
+  attachFieldControls(row, popover, list, show, enter, leave, dismiss, activate, changed);
 }

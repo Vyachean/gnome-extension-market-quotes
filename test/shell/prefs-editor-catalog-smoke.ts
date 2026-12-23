@@ -134,6 +134,7 @@ async function checkIncompatibleQuoteAcrossBaseChanges(
 }
 
 async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settings): Promise<void> {
+  print("PREFS_PAIR_BASE_EDIT_BEGIN");
   const editor = [...descendants(page)].find(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
@@ -189,6 +190,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   euro.emit("clicked");
   assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
   assert(saved(settings) === savedBefore, "Suggestion selection persisted before Apply");
+  await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
   quote.text = "JPY";
   assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
   assert(
@@ -199,7 +201,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   await settleCatalogPromises();
   assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
   assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
-  await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
+  print("PREFS_PAIR_BASE_EDIT_OK");
 }
 
 async function checkCexioEvidenceStatus(

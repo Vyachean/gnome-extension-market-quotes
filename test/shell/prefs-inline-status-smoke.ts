@@ -14,8 +14,9 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
 }
 
 export function inlineStatus(root: Gtk.Widget, description: string): Gtk.Label {
-  const popover = [...descendants(root)].find((widget) => widget instanceof Gtk.Popover);
-  const status = [...descendants(popover ?? root)].find((widget) => widget instanceof Gtk.Label);
+  const status = [...descendants(root)].find(
+    (widget) => widget instanceof Gtk.Label && widget.get_name() === "market-suggestions-status",
+  );
   assert(status instanceof Gtk.Label, `Missing widget: ${description}`);
   return status;
 }
@@ -29,12 +30,14 @@ export async function checkOfflineCachedStatus(
   expireProviderCatalogForTests("kraken", "BTC");
   setCatalogFetcherForTests(() => Promise.reject(new Error("offline")), true);
   editor.expanded = true;
-  quote.text = "U";
+  quote.text = "EUR";
   quote.grab_focus();
   await settle();
+  print("PREFS_OFFLINE_CACHE_STATUS_BEGIN");
   assert(
     inlineStatus(quote, "cached inline catalog status").label.includes("stale cached suggestions"),
     "Offline cached status was not shown",
   );
+  print("PREFS_OFFLINE_CACHE_STATUS_OK");
   setCatalogFetcherForTests(undefined);
 }

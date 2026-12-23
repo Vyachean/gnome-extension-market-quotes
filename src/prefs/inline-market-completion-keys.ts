@@ -96,3 +96,26 @@ export function attachSuggestionKeys(
 export function attachTextChanges(row: Gtk.Widget, changed: () => void): void {
   row.connect("notify::text", changed);
 }
+
+export function attachFieldFocus(row: Gtk.Widget, enter: () => void, leave: () => void): void {
+  const focus = new Gtk.EventControllerFocus();
+  focus.connect("enter", enter);
+  focus.connect("leave", leave);
+  row.add_controller(focus);
+}
+
+export function attachFieldControls(
+  row: Gtk.Widget,
+  popover: Gtk.Popover,
+  list: Gtk.ListBox,
+  show: () => void,
+  enter: () => void,
+  leave: () => void,
+  dismiss: () => void,
+  activate: (index: number) => void,
+  changed: () => void,
+): void {
+  attachFieldFocus(row, enter, leave);
+  attachSuggestionKeys(row, popover, list, show, dismiss, activate);
+  attachTextChanges(row, changed);
+}
