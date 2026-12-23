@@ -12,14 +12,38 @@ The extension intentionally continues to use each provider's current public
 endpoint and existing provider key. A well-formed response can still represent
 a thin, delayed, manipulated, or otherwise incorrect market price.
 
+## Request pacing evidence
+
+These references document endpoint weights or broad limits, not a guaranteed
+per-client refresh cadence. The extension keeps a conservative per-provider
+minimum interval and shared single-flight scheduler; it does not derive a
+higher request rate from published ceilings. Unknown or tier/IP-dependent
+limits remain unspecified here rather than being converted into invented
+quotas. User intervals can only slow polling, and a 429 or `Retry-After`
+continues to impose the runtime cooldown.
+
+| Provider | Published request evidence for the configured endpoint | Pacing decision |
+| --- | --- | --- |
+| Binance Spot | [Symbol price ticker](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market) single-symbol request weight is **2**; IP request-weight limits are dynamic and advertised in response headers. | Keep the configured 15-second provider minimum; no quota-derived acceleration. |
+| Bitso | [General concepts](https://docs.bitso.com/bitso-api/docs/general-concepts) documents a public per-IP limit of **60 requests/minute**. | Keep the configured 10-second minimum; no quota-derived acceleration. |
+| KuCoin | [Level 1 ticker](https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-ticker) public request weight is **2**; quota is pooled and tier-dependent. | Keep the configured 15-second provider minimum. |
+| MEXC Spot | [Symbol price ticker](https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/symbol-price-ticker) lists IP request weight **10** for `/api/v3/ticker/price`. | Keep the configured 10-second minimum. Other official tables may differ; retain this conservative minimum and do not infer a higher cadence. |
+| Other active adapters | Reviewed references describe limits that vary by endpoint, IP, tier, or do not state a stable numeric quota. | Keep the configured provider minimum (10, 15, or 60 seconds); do not infer a numeric quota. |
+
+The interval is a delay between completed requests for one provider loop, so
+multiple distinct URLs are serialized and share that delay. The existing HTTP
+host rolling budget remains an additional limit. See the official provider
+links in the active adapter table for current contract details; published
+limits can change independently of this audit.
+
 ## Active adapters
 
 | Key / endpoint | Accepted price and identity evidence | Source time / status, access and limits |
 | --- | --- | --- |
-| Binance — [`GET /api/v3/ticker/price`](https://developers.binance.com/en/docs/products/spot/rest-api#symbol-price-ticker) | Last traded price (`price`); response `symbol` must match the requested concatenated uppercase spot symbol. Spot only. | No source timestamp or market state in the response. Public; endpoint weight is 1 for a symbol. |
+| Binance — [`GET /api/v3/ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market) | Last traded price (`price`); response `symbol` must match the requested concatenated uppercase spot symbol. Spot only. | No source timestamp or market state in the response. Public; single-symbol endpoint weight is 2. |
 | Bitfinex — [`GET /v2/ticker/{symbol}`](https://docs.bitfinex.com/docs/tickers) | Last price, the seventh element of the documented ticker array; response does not echo the symbol. Legacy aliases DASH→DSH, IOTA→IOT, QTUM→QTM, DATA→DAT and QASH→QSH are applied after uppercasing. | No source timestamp or status in the response. Public; use the official rate-limit documentation linked by Bitfinex, as quotas can vary by endpoint/IP. |
 | BitPay — [`GET /api/rates/{base}`](https://developer.bitpay.com/reference/retrieve-all-the-rates-for-a-given-cryptocurrency) | Conversion rate for one unit of path base; select matching uppercase quote `code`. Not an exchange trade or executable market price; response has no base identity field. | No per-row source timestamp/status. Public, no credentials; rate limits are not specified on the endpoint reference. |
-| Bitso — [`GET /v3/ticker?book=BASE_QUOTE`](https://docs.bitso.com/bitso-api/docs/ticker) | Last trade (`last`); require `success=true` and matching `payload.book`. | No source timestamp or trading status in response. Public; docs describe a public API limit of 30 calls/minute. |
+| Bitso — [`GET /v3/ticker?book=BASE_QUOTE`](https://docs.bitso.com/bitso-api/docs/ticker) | Last trade (`last`); require `success=true` and matching `payload.book`. | No source timestamp or trading status in response. Public; general concepts document a per-IP limit of 60 requests/minute. |
 | Bitstamp — [`GET /api/v2/ticker/{market}`](https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairInfo) | Last trade (`last`); endpoint path specifies the requested pair, response does not echo pair identity. | `timestamp` is source metadata in Unix seconds and is not consumed by the extension. Public; current quota is governed by the linked API documentation. |
 | BTC Markets — [`GET /v3/markets/{marketId}/ticker`](https://docs.btcmarkets.net/) | Last trade (`lastPrice`); require echoed `marketId` to match requested pair. | Response has no source timestamp/status. Public market data; per-endpoint limits are documented by BTC Markets and can change. |
 | Buda — [`GET /api/v2/markets/{market}/ticker`](https://api.buda.com/en/) | Last trade (`last_price[0]`); require matching `market_id` and quote denomination (`last_price[1]`). | No source timestamp/status in accepted fields. Public; no fixed ticker quota was located in the reviewed reference. |
@@ -31,7 +55,7 @@ a thin, delayed, manipulated, or otherwise incorrect market price.
 | HTX (legacy key `huobi`) — [`GET /market/detail/merged`](https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker) | Last price (`tick.close`); require `status=ok` and channel `ch` to match requested lowercase symbol. | Response `ts` is generation time in integer milliseconds, not trade time; it is not consumed by the extension. Public; observe response rate headers as advised by docs. `huobi` remains an alias for `htx`. |
 | Kraken — [`GET /0/public/Ticker`](https://docs.kraken.com/api/docs/rest-api/get-ticker-information/) | Most recent trade (`result[pair].c[0]`); select by requested native pair key. | No source timestamp/status in ticker response. Public; Kraken's public call counter is dynamic and pair/tier dependent. |
 | KuCoin — [`GET /api/v1/market/orderbook/level1`](https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-ticker) | Last traded price (`data.price`); `bestAsk` and `bestBid` are separate fields. Request symbol is uppercase `BASE-QUOTE`; require success response code. | Response includes `data.time`, shown by the official reference as a 13-digit millisecond timestamp; the extension does not consume it, and the reference does not define it as trade time. Public; documented endpoint weight is 2 (weight limits are pool-specific). |
-| MEXC — [`GET /api/v3/ticker/price`](https://mexcdevelop.github.io/apidocs/spot_v3_en/#symbol-price-ticker) | Last price (`price`); require echoed `symbol` to match requested concatenated uppercase spot symbol. | No source timestamp/status. Public; endpoint weight is 1. |
+| MEXC — [`GET /api/v3/ticker/price`](https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/symbol-price-ticker) | Last price (`price`); require echoed `symbol` to match requested concatenated uppercase spot symbol. | No source timestamp/status. Public; the linked official page lists IP request weight 10. |
 | Paymium — [`GET /api/v1/data/{quote}/ticker`](https://github.com/Paymium/api-documentation#ticker) | `price`; request path identifies quote, while response has no pair identity. Adapter only supports BTC base. | No source timestamp/status. Public; a complete supported-quote list and stable quota were not found in the reviewed reference. |
 | Poloniex — [`GET /markets/ticker24h`](https://api-docs.poloniex.com/spot/api/public/market-data#ticker) | 24-hour ticker `close`; require row `symbol` to match requested `BASE_QUOTE`. The official contract calls it the price at the end of the 24-hour interval, not a guaranteed last execution at receipt time. | `closeTime` is interval end; `ts` is when the record was pushed (integer milliseconds), not trade time. These fields describe different events and neither is consumed by the extension. Public reference data; current endpoint limits are described in Poloniex's API rate-limit documentation. |
 

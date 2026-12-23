@@ -77,10 +77,13 @@ Preference suggestions are available inline from 15 configured providers. Focus 
 Each provider has one in-flight request at a time. Its configured interval is the
 minimum delay after a response completes before the next URL can be requested. Unique
 URLs take turns; indicators sharing a URL reuse its response and do not consume another
-request slot. There is no faster per-URL cadence: with N unique URLs, a URL is revisited
-after N request slots. For three distinct Coinbase base currencies, that is at least
-three minutes, plus the time spent on the requests in between. A request is bounded to
-30 seconds. The HTTP transport also enforces a rolling per-host budget of eight requests
+request slot. Auto preserves the current round-robin cadence: with N unique URLs, a URL
+is revisited after N request slots. For three distinct Coinbase base currencies, that
+is at least three minutes, plus the time spent on requests in between. Each indicator
+can request a slower cadence from 5 seconds to 24 hours; a request never runs faster
+than its provider minimum. Indicators sharing one URL share a request and use the
+fastest requested cadence. The editor shows the provider minimum and effective cadence.
+A request is bounded to 30 seconds. The HTTP transport also enforces a rolling per-host budget of eight requests
 per second; provider scheduling is slower and single-flight. Settings changes cannot
 bypass the shared interval or server cooldown. Adding, removing, or reordering targets
 preserves attempt times for URLs that remain configured, and oldest-attempt-first
@@ -92,8 +95,8 @@ queues under steady polling but does not guarantee a fixed completion time or ab
 starvation bound during outages, repeated reconfiguration, or other interruptions.
 
 A warning marks a failed or outdated quote without discarding its last valid value. The
-age threshold accounts for the number of unique URLs, the request interval and the
-30-second request deadline. That threshold is a stale-warning bound, not a guarantee
+age threshold accounts for unique URL cadences and the 30-second request deadline.
+That threshold is a stale-warning bound, not a guarantee
 that a provider will return a fresh market value; outages and server cooldowns can
 extend it. Receipt time is not the market source timestamp. Age checks
 use monotonic elapsed time and conservatively account for wall-clock advances (including

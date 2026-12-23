@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 07:27+0000\n"
+"POT-Creation-Date: 2026-12-23 13:35+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Spanish\n"
@@ -38,6 +38,9 @@ msgstr "Aplica los cambios antes de cerrar o descártalos."
 
 msgid "Asset Pairs (JSON)"
 msgstr "Pares de activos (JSON)"
+
+msgid "Auto"
+msgstr "Auto"
 
 msgid "Base"
 msgstr "Moneda base"
@@ -111,16 +114,21 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
+msgid "Empty means Auto"
+msgstr "Vacío significa automático"
+
+msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+msgstr ""
+"Introduce segundos enteros de 5 a 86400 o déjalo vacío para automático."
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 "Se superó el límite de solicitudes de la plataforma. Los datos se "
 "actualizarán automáticamente."
 
 msgid "Exchange returned invalid data. This may be temporary."
-msgstr "La plataforma devolvió datos no válidos. Esto puede ser temporal."
-
-
-"manuales siguen disponibles"
+msgstr ""
+"La plataforma devolvió datos no válidos. Esto puede ser temporal."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."
@@ -155,6 +163,11 @@ msgstr "Última cotización recibida"
 msgid "Load markets"
 msgstr "Cargar mercados"
 
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr ""
+"Cargando sugerencias de mercado… Siempre puedes introducir valores "
+"manualmente."
+
 msgid "Loading provider markets…"
 msgstr "Cargando mercados del proveedor…"
 
@@ -181,6 +194,9 @@ msgstr "Mover hacia abajo"
 msgid "Move up"
 msgstr "Mover hacia arriba"
 
+msgid "No matching suggestions. Enter a value manually."
+msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
+
 msgid "No valid rate; conversion unavailable"
 msgstr "No hay un tipo válido; conversión no disponible"
 
@@ -199,6 +215,12 @@ msgstr ""
 
 msgid "Pairs (JSON)"
 msgstr "Pares (JSON)"
+
+msgid ""
+"Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr ""
+"Sugerencias parciales de destinos de CoinGecko cargadas; puedes introducir "
+"valores manualmente"
 
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
@@ -219,6 +241,9 @@ msgstr "El proveedor ya no es compatible. Selecciona otro proveedor."
 
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "El proveedor está desactivado temporalmente por fallos repetidos."
+
+msgid "Provider minimum"
+msgstr "Mínimo del proveedor:"
 
 msgid "Quote"
 msgstr "Moneda de cotización"
@@ -253,6 +278,9 @@ msgstr "Eliminar"
 msgid "Remove inactive entries"
 msgstr "Eliminar entradas inactivas"
 
+msgid "Requested effective lower bound"
+msgstr "Límite inferior efectivo solicitado:"
+
 msgid "Reset"
 msgstr "Restablecer"
 
@@ -270,6 +298,13 @@ msgid "Settings changed elsewhere. Reload before applying changes."
 msgstr ""
 "La configuración ha cambiado en otro lugar. Recárgala antes de aplicar los "
 "cambios."
+
+msgid ""
+"Shared URLs use the fastest subscriber cadence and may be delayed by "
+"contention."
+msgstr ""
+"Las URL compartidas usan la frecuencia más rápida de sus suscriptores y "
+"pueden retrasarse por contención."
 
 msgid "Show Change"
 msgstr "Mostrar variación"
@@ -295,6 +330,13 @@ msgid ""
 msgstr ""
 "Se muestran sugerencias antiguas de objetivos de cotización de exchanges; "
 "los valores manuales siguen disponibles"
+
+msgid ""
+"Showing stale pair hints; current trading status is unverified. Manual "
+"values remain supported"
+msgstr ""
+"Se muestran sugerencias de pares antiguas; el estado actual de negociación "
+"no está verificado. Puedes introducir valores manualmente"
 
 msgid "Suggested base"
 msgstr "Base sugerida"
@@ -324,6 +366,12 @@ msgstr "Error desconocido"
 
 msgid "Unsaved changes"
 msgstr "Cambios sin guardar"
+
+msgid "Update interval"
+msgstr "Intervalo de actualización"
+
+msgid "Update interval in seconds; empty means Auto"
+msgstr "Intervalo de actualización en segundos; vacío significa automático"
 
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
@@ -363,17 +411,14 @@ msgstr "valor con formato predeterminado, dividido por "
 msgid "formatted value with defaults, multiplied by "
 msgstr "valor con formato predeterminado, multiplicado por "
 
+msgid "hours"
+msgstr "horas"
+
+msgid "minutes"
+msgstr "minutos"
+
 msgid "raw value without additional formatting"
 msgstr "valor original sin formato adicional"
 
-msgid "Loading market suggestions… Manual entry is always available."
-msgstr "Cargando sugerencias de mercado… Siempre puedes introducir valores manualmente."
-
-msgid "No matching suggestions. Enter a value manually."
-msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
-
-msgid "Showing stale pair hints; current trading status is unverified. Manual values remain supported"
-msgstr "Se muestran sugerencias de pares antiguas; el estado actual de negociación no está verificado. Puedes introducir valores manualmente"
-
-msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
-msgstr "Sugerencias parciales de destinos de CoinGecko cargadas; puedes introducir valores manualmente"
+msgid "seconds"
+msgstr "segundos"

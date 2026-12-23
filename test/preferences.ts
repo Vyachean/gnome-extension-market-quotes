@@ -84,6 +84,20 @@ await describe("preferences drafts", async () => {
   });
 });
 
+await describe("optional indicator cadence", async () => {
+  await it("accepts bounded whole seconds and preserves Auto configurations", () => {
+    assert.equal(parseIndicator("{}").update_interval, undefined);
+    assert.equal(parseIndicator('{"update_interval":5}').update_interval, 5);
+    assert.equal(
+      parseIndicator(JSON.stringify({ update_interval: 86_400 })).update_interval,
+      86_400,
+    );
+    for (const value of [4, 86_401, 1.5, "30", null]) {
+      assert.throws(() => parseIndicator(JSON.stringify({ update_interval: value })));
+    }
+  });
+});
+
 await describe("configuration workload bounds", async () => {
   await it("enforces aggregate configuration boundaries", () => {
     const row = "x".repeat(MAX_SETTINGS_LENGTH);

@@ -64,6 +64,8 @@ export interface Options extends Ticker {
   quote: string;
   format: string;
   attribute: string;
+  /** Optional requested cadence in seconds; omitted uses provider round-robin cadence. */
+  update_interval?: number;
 }
 
 /** Stateless provider contract. Only validated values cross the price boundary. */

@@ -1,7 +1,7 @@
 import type Gio from "gi://Gio";
 import type { Target } from "./poll-types.js";
 import type { RefreshQueue } from "./refresh-queue.js";
-import { nextUrl, startUpdates } from "./poll-targets.js";
+import { effectiveCadence, nextUrl, startUpdates } from "./poll-targets.js";
 
 export interface PollRunner {
   readonly cancellable: () => Gio.Cancellable | undefined;
@@ -11,6 +11,8 @@ export interface PollRunner {
   ) => Promise<unknown>;
   readonly targets: () => readonly Target[];
   readonly attempts: Map<string, number>;
+  readonly due: Map<string, number>;
+  readonly completed: Map<string, number>;
   readonly queue: RefreshQueue;
   readonly now: () => number;
   readonly deadlines: () => readonly number[];
@@ -37,7 +39,8 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       runner.setNextAllowed(now + runner.interval);
       return;
     }
-    const url = runner.queue.take(nextUrl(runner.targets(), runner.attempts));
+    const ordinary = nextUrl(runner.targets(), runner.attempts, runner.due, now);
+    const url = runner.queue.take(ordinary);
     if (url === undefined) {
       return;
     }
@@ -60,7 +63,13 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
     } finally {
       if (runner.cancellable() === cancellable) {
         runner.setActiveUrl(undefined);
-        runner.setNextAllowed(runner.now() + runner.interval);
+        const completed = runner.now();
+        runner.setNextAllowed(completed + runner.interval);
+        runner.completed.set(url, completed);
+        runner.due.set(
+          url,
+          completed + (effectiveCadence(runner.targets()).get(url) ?? runner.interval),
+        );
       }
     }
   } finally {

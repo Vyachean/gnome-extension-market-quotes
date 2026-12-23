@@ -2,6 +2,7 @@ import { idleAdd, timeoutAdd, timeoutRemove } from "./timeouts.js";
 import * as PollConstants from "./poll-constants.js";
 import type { Target } from "./poll-types.js";
 import type { QuoteHistory } from "./quote-history.js";
+import { quoteAgeDeadlines } from "./poll-targets.js";
 
 export interface PollTimer {
   readonly add: (delay: number, callback: () => void) => number;
@@ -41,8 +42,7 @@ export function checkAge(
   onExpire: () => void,
 ): number | undefined {
   timeoutRemove(previousSource);
-  const count = new Set(targets.map((target) => target.url)).size;
-  const maxAge = count * (interval + PollConstants.REQUEST_TIME_BUDGET_MS) + interval;
+  const maxAge = quoteAgeDeadlines(targets, interval);
   const next = history.expire(targets, now, Date.now(), maxAge);
   return next === undefined
     ? undefined

@@ -1,4 +1,5 @@
 import { Defaults } from "./defaults.js";
+import * as Intervals from "./intervals.js";
 import { formatTemplate } from "./format/template.js";
 import { format as formatQuote } from "./format/format.js";
 import { getProvider } from "./providers/index.js";
@@ -10,7 +11,7 @@ import {
   validateSymbol,
 } from "./validation.js";
 
-export type IndicatorOptions = typeof Defaults;
+export type IndicatorOptions = typeof Defaults & { update_interval?: number };
 export const INDICATORS_KEY = "indicators";
 export const FIRST_RUN_KEY = "first-run";
 // Bound the work performed by Shell and preferences, not the stored settings.
@@ -55,6 +56,18 @@ export function parseIndicator(raw: string): IndicatorOptions {
   if (typeof showChange !== "boolean") {
     throw new TypeError("invalid change indicator setting");
   }
+  const updateInterval = Object.hasOwn(value, "update_interval")
+    ? field(value, "update_interval")
+    : undefined;
+  if (
+    updateInterval !== undefined &&
+    (typeof updateInterval !== "number" ||
+      !Number.isInteger(updateInterval) ||
+      updateInterval < Intervals.MINIMUM_INTERVAL_SECONDS ||
+      updateInterval > Intervals.MAXIMUM_INTERVAL_SECONDS)
+  ) {
+    throw new TypeError("invalid update interval");
+  }
   const attribute = read("attribute", Defaults.attribute);
   if (attribute !== Defaults.attribute) {
     throw new Error("unsupported price attribute");
@@ -65,7 +78,18 @@ export function parseIndicator(raw: string): IndicatorOptions {
   }
   const format = validateFormat(read("format", legacyShowBase ? "{b}/{q} {v}" : Defaults.format));
   formatTemplate(format, {}, (text) => text);
-  return { api, attribute, base, format, quote, show_change: showChange };
+  const result: IndicatorOptions = {
+    api,
+    attribute,
+    base,
+    format,
+    quote,
+    show_change: showChange,
+  };
+  if (typeof updateInterval === "number") {
+    result.update_interval = updateInterval;
+  }
+  return result;
 }
 
 /** Strict checks for edited drafts; untouched legacy rows remain readable and preserved. */

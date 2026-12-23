@@ -19,6 +19,14 @@ export class RefreshQueue {
     this.urls.delete(url);
   }
 
+  public has(url: string): boolean {
+    return this.urls.has(url);
+  }
+
+  public values(): readonly string[] {
+    return [...this.urls];
+  }
+
   public take(ordinaryUrl?: string): string | undefined {
     const queued = this.urls.values().next().value;
     if (queued === undefined) {

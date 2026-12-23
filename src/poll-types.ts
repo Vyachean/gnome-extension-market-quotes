@@ -20,5 +20,7 @@ export interface Target {
   readonly key: string;
   readonly ticker: BaseProvider.Ticker;
   readonly url: string;
+  /** Effective requested cadence, bounded below by the provider's interval. */
+  interval: number;
   readonly subscribers: Subscriber[];
 }

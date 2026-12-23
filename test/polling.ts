@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { getProvider } from "../src/providers/index.js";
-import { collectTargets, nextUrl, sameTargets } from "../src/poll-targets.js";
+import {
+  collectTargets,
+  effectiveCadence,
+  nextUrl,
+  quoteAgeDeadlines,
+  sameTargets,
+} from "../src/poll-targets.js";
 import { QuoteHistory } from "../src/quote-history.js";
 import { RefreshQueue } from "../src/refresh-queue.js";
+import { REQUEST_TIME_BUDGET_MS } from "../src/poll-budget.js";
 import type { PriceData, Subscriber } from "../src/poll-types.js";
 
 function subscriber(quote: string, values: number[], errors: Error[], base = "BTC"): Subscriber {
@@ -62,6 +69,40 @@ function assertFairRotation(): void {
   assert.equal(new Set(changedTargets.map((target) => target.url)).size, 2);
   assert.equal(nextUrl(changedTargets, attempts), targets[0]?.url);
 }
+
+await describe("shared URL cadence", async () => {
+  await it("keeps ticker identity while applying the fastest cadence per shared URL", () => {
+    const provider = getProvider("coinbase");
+    const fast = Object.assign(subscriber("USD", [], []), {
+      options: {
+        api: "coinbase",
+        attribute: "last",
+        base: "BTC",
+        format: "{v}",
+        quote: "USD",
+        update_interval: 60,
+      },
+    }) as Subscriber;
+    const slow = Object.assign(subscriber("EUR", [], []), {
+      options: {
+        api: "coinbase",
+        attribute: "last",
+        base: "BTC",
+        format: "{v}",
+        quote: "EUR",
+        update_interval: 600,
+      },
+    }) as Subscriber;
+    const targets = collectTargets(provider, [slow, fast]);
+    assert.equal(targets.length, 2);
+    assert.equal(targets[0]?.url, targets[1]?.url);
+    assert.equal(effectiveCadence(targets).get(targets[0]?.url ?? ""), 60_000);
+    assert.deepEqual(
+      targets.map((target) => target.interval),
+      [600_000, 60_000],
+    );
+  });
+});
 
 await describe("poll targets", async () => {
   await it("removes a manually queued URL when an ordinary poll takes it", () => {
@@ -125,6 +166,55 @@ await describe("poll targets", async () => {
     history.retain([]);
     history.replay(target);
     assert.deepEqual(values, [100, 100]);
+  });
+});
+
+await describe("per-indicator polling cadence", async () => {
+  await it("uses the fastest interval for subscribers sharing a URL", () => {
+    const provider = getProvider("coinbase");
+    const fast = subscriber("USD", [], []);
+    fast.options.update_interval = 30;
+    const slow = subscriber("USD", [], []);
+    slow.options.update_interval = 600;
+    const shared = collectTargets(provider, [slow, fast]);
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0]?.interval, 60_000);
+    const slowOnly = subscriber("USD", [], []);
+    slowOnly.options.update_interval = 300;
+    const slower = collectTargets(provider, [slowOnly]);
+    assert.equal(slower[0]?.interval, 300_000);
+  });
+
+  await it("bounds quote age by effective cadence and unique URL contention", () => {
+    const provider = getProvider("coinbase");
+    const oneAuto = collectTargets(provider, [subscriber("USD", [], [])]);
+    const threeAuto = collectTargets(provider, [
+      subscriber("USD", [], []),
+      subscriber("GEL", [], [], "ETH"),
+      subscriber("EUR", [], [], "USD"),
+    ]);
+    const fast = subscriber("USD", [], []);
+    fast.options.update_interval = 5;
+    const daily = subscriber("EUR", [], [], "ETH");
+    daily.options.update_interval = 86_400;
+    const mixed = collectTargets(provider, [fast, daily]);
+    const minimum = provider.interval * 1000;
+    assert.equal(
+      quoteAgeDeadlines(oneAuto, minimum).get(oneAuto[0]?.url ?? ""),
+      minimum + minimum + REQUEST_TIME_BUDGET_MS,
+    );
+    assert.equal(
+      quoteAgeDeadlines(threeAuto, minimum).get(threeAuto[0]?.url ?? ""),
+      minimum + 3 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
+    assert.equal(
+      quoteAgeDeadlines(mixed, minimum).get(mixed[0]?.url ?? ""),
+      minimum + 2 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
+    assert.equal(
+      quoteAgeDeadlines(mixed, minimum).get(mixed[1]?.url ?? ""),
+      86_400_000 + 2 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
   });
 });
 

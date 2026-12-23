@@ -7,6 +7,7 @@ import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
+import { checkCadenceLocale } from "./prefs-cadence-locale.js";
 import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
 const DOMAIN = "gnome-shell-market-quotes";
 const [directory, expected] = ARGV;
@@ -94,14 +95,14 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   }
 }
 try {
-  window.set_default_size(480, 700);
+  window.set_default_size(470, 700);
   window.present();
   await settle();
   assert(window.get_mapped(), "Translated preferences window not mapped");
   const width = window.get_width();
   const height = window.get_height();
   print(`LOCALE_WINDOW ${expected} width=${width} height=${height}`);
-  assert(width > 0 && width <= 480, `Preferences window exceeded the 480px target: ${width}px`);
+  assert(width > 0 && width <= 470, `Preferences window exceeded the 470px target: ${width}px`);
   const widgets = [...descendants(page)];
   const content = window.get_child();
   assert(content !== null, "Preferences window content missing");
@@ -117,6 +118,7 @@ try {
     (widget): widget is Adw.EntryRow =>
       widget instanceof Adw.EntryRow && widget.title === translate("Format"),
   );
+  checkCadenceLocale(widgets, translate);
   const editor = widgets.find((widget) => widget instanceof Adw.ExpanderRow);
   assert(apply !== undefined && discard !== undefined, "Translated draft controls missing");
   assert(formatEntry !== undefined && editor instanceof Adw.ExpanderRow, "Format editor missing");

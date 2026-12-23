@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 07:27+0000\n"
+"POT-Creation-Date: 2026-12-23 13:35+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -39,6 +39,9 @@ msgstr "Примените изменения перед закрытием ил
 
 msgid "Asset Pairs (JSON)"
 msgstr "Валютные пары (JSON)"
+
+msgid "Auto"
+msgstr "Авто"
 
 msgid "Base"
 msgstr "Базовая валюта"
@@ -107,14 +110,20 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
+msgid "Empty means Auto"
+msgstr "Пустое значение означает автоматический режим"
+
+msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+msgstr ""
+"Введите целое число секунд от 5 до 86400 или оставьте поле пустым для "
+"автоматического режима."
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
 
 msgid "Exchange returned invalid data. This may be temporary."
-msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
-
-
-"прежнему доступен"
+msgstr ""
+"Биржа вернула некорректные данные. Возможно, это временная проблема."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."
@@ -149,6 +158,9 @@ msgstr "Последняя полученная котировка"
 msgid "Load markets"
 msgstr "Загрузить рынки"
 
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr "Загрузка рыночных подсказок… Значение всегда можно ввести вручную."
+
 msgid "Loading provider markets…"
 msgstr "Загрузка рынков поставщика…"
 
@@ -173,6 +185,9 @@ msgstr "Переместить вниз"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "No matching suggestions. Enter a value manually."
+msgstr "Подходящих подсказок нет. Введите значение вручную."
+
 msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
 
@@ -191,6 +206,12 @@ msgstr ""
 
 msgid "Pairs (JSON)"
 msgstr "Пары (JSON)"
+
+msgid ""
+"Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr ""
+"Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно "
+"вводить вручную"
 
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
@@ -211,6 +232,9 @@ msgstr "Поставщик больше не поддерживается. Вы�
 
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
+
+msgid "Provider minimum"
+msgstr "Минимум провайдера:"
 
 msgid "Quote"
 msgstr "Валюта котировки"
@@ -245,6 +269,9 @@ msgstr "Удалить"
 msgid "Remove inactive entries"
 msgstr "Удалить неактивные записи"
 
+msgid "Requested effective lower bound"
+msgstr "Запрошенная эффективная нижняя граница:"
+
 msgid "Reset"
 msgstr "Сбросить"
 
@@ -262,6 +289,13 @@ msgid "Settings changed elsewhere. Reload before applying changes."
 msgstr ""
 "Настройки изменены в другом месте. Перезагрузите их перед применением "
 "изменений."
+
+msgid ""
+"Shared URLs use the fastest subscriber cadence and may be delayed by "
+"contention."
+msgstr ""
+"Для общих URL используется самый короткий интервал подписчика; задержки "
+"возможны из-за конкуренции за запросы."
 
 msgid "Show Change"
 msgstr "Показывать изменение курса"
@@ -287,6 +321,13 @@ msgid ""
 msgstr ""
 "Показаны устаревшие предложения целевых валют биржевых котировок; ручной "
 "ввод по-прежнему доступен"
+
+msgid ""
+"Showing stale pair hints; current trading status is unverified. Manual "
+"values remain supported"
+msgstr ""
+"Показаны устаревшие подсказки пар; текущий статус торгов не проверен. Валюты "
+"по-прежнему можно вводить вручную"
 
 msgid "Suggested base"
 msgstr "Предлагаемая базовая валюта"
@@ -315,6 +356,13 @@ msgstr "Неизвестная ошибка"
 
 msgid "Unsaved changes"
 msgstr "Несохранённые изменения"
+
+msgid "Update interval"
+msgstr "Интервал обновления"
+
+msgid "Update interval in seconds; empty means Auto"
+msgstr ""
+"Интервал обновления в секундах; пустое поле означает автоматический режим"
 
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
@@ -356,17 +404,14 @@ msgstr "значение по умолчанию, делённое на "
 msgid "formatted value with defaults, multiplied by "
 msgstr "значение по умолчанию, умноженное на "
 
+msgid "hours"
+msgstr "часов"
+
+msgid "minutes"
+msgstr "минут"
+
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
 
-msgid "Loading market suggestions… Manual entry is always available."
-msgstr "Загрузка рыночных подсказок… Значение всегда можно ввести вручную."
-
-msgid "No matching suggestions. Enter a value manually."
-msgstr "Подходящих подсказок нет. Введите значение вручную."
-
-msgid "Showing stale pair hints; current trading status is unverified. Manual values remain supported"
-msgstr "Показаны устаревшие подсказки пар; текущий статус торгов не проверен. Валюты по-прежнему можно вводить вручную"
-
-msgid "Partial CoinGecko target suggestions loaded; manual values remain supported"
-msgstr "Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно вводить вручную"
+msgid "seconds"
+msgstr "секунд"
