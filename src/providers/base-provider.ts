@@ -76,6 +76,10 @@ interface ProviderDefinition {
   readonly getUrl: (ticker: Ticker) => string;
   readonly getLast: (data: unknown, ticker: Ticker) => unknown;
   readonly getObservationDate?: (data: unknown, ticker: Ticker) => Date | undefined;
+  readonly parseObservation?: (
+    data: unknown,
+    ticker: Ticker,
+  ) => { value: number; observedAt: Date };
   readonly getDefaultTicker?: () => Ticker;
   readonly getCatalog?: (base?: string) => string;
   readonly parseCatalog?: (data: unknown, base?: string) => ProviderSuggestions;
@@ -92,6 +96,9 @@ export interface Api extends Omit<
   readonly getTicker: (options: Options) => Ticker;
   readonly parseData: (data: unknown, ticker: Ticker) => number;
   readonly observationDate?: ((data: unknown, ticker: Ticker) => Date | undefined) | undefined;
+  readonly parseObservation?:
+    | ((data: unknown, ticker: Ticker) => { value: number; observedAt: Date })
+    | undefined;
   readonly loadCatalog: ((data: unknown, base?: string) => ProviderSuggestions) | undefined;
   readonly catalogUrl: ((base?: string) => string) | undefined;
   readonly catalogBaseConditioned: boolean;
@@ -117,6 +124,7 @@ export function defineProvider(definition: ProviderDefinition): Api {
     interval: definition.interval,
     loadCatalog: definition.parseCatalog,
     observationDate: definition.getObservationDate,
+    parseObservation: definition.parseObservation,
     parseData: (data: unknown, ticker: Ticker): number =>
       positivePrice(definition.getLast(data, checkedTicker(ticker))),
     retired: definition.retired ?? false,

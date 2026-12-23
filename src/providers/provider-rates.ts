@@ -11,7 +11,11 @@ function baseQuotes(
   quotes: Iterable<unknown>,
 ): BaseQuoteSuggestions {
   const base = validateSymbol(baseValue).toUpperCase();
-  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))].toSorted();
+  // GJS 1.74 lacks toSorted(); copy first to retain the non-mutating behavior.
+  // oxlint-disable-next-line unicorn/no-array-sort -- required by supported GJS runtime
+  const values = [...new Set([...quotes].map((quote) => validateSymbol(quote)))]
+    .slice()
+    .sort((a, b) => a.localeCompare(b));
   if (values.length === 0 || values.length > MAX_QUOTE_SUGGESTIONS) {
     throw new Error("invalid quote suggestions size");
   }
@@ -29,30 +33,54 @@ function sourceDate(value: unknown): Date {
   return date;
 }
 
-export function parseFrankfurterRates(
+export interface FrankfurterRow {
+  readonly base: string;
+  readonly quote: string;
+  readonly rate: number;
+  readonly date: Date;
+}
+
+/** Validate one bounded Frankfurter response once for both catalogs and quote lookup. */
+export function parseFrankfurterRows(
   data: unknown,
   baseValue: string | undefined,
-): BaseQuoteSuggestions {
+): FrankfurterRow[] {
   const base = validateSymbol(baseValue).toUpperCase();
   const rows = list(data);
   if (rows.length > MAX_QUOTE_SUGGESTIONS) {
     throw new Error("invalid quote suggestions size");
   }
   const quotes = new Set<string>();
+  const parsed: FrankfurterRow[] = [];
   for (const row of rows) {
-    if (field(row, "base") !== base) {
+    const rowBase = validateSymbol(field(row, "base")).toUpperCase();
+    const quote = validateSymbol(field(row, "quote")).toUpperCase();
+    const observationDate = sourceDate(field(row, "date"));
+    const rawRate = field(row, "rate");
+    if (rowBase !== base) {
       throw new Error("unexpected base currency");
     }
-    const quote = validateSymbol(field(row, "quote")).toUpperCase();
-    sourceDate(field(row, "date"));
-    positivePrice(field(row, "rate"));
-    if (quote === base) {
-      continue;
+    if (typeof rawRate !== "number") {
+      throw new TypeError("invalid price");
     }
+    const rate = positivePrice(rawRate);
     if (quotes.has(quote)) {
       throw new Error("invalid Frankfurter row identity");
     }
     quotes.add(quote);
+    parsed.push({ base, date: observationDate, quote, rate });
   }
-  return baseQuotes(base, quotes);
+  return parsed;
+}
+
+export function parseFrankfurterRates(
+  data: unknown,
+  baseValue: string | undefined,
+): BaseQuoteSuggestions {
+  const base = validateSymbol(baseValue).toUpperCase();
+  const rows = parseFrankfurterRows(data, base);
+  return baseQuotes(
+    base,
+    rows.filter((row) => row.quote !== base).map((row) => row.quote),
+  );
 }

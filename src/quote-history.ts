@@ -103,11 +103,26 @@ export class QuoteHistory {
     receivedAt = date.getTime(),
   ): boolean {
     try {
-      const value = provider.parseData(data, target.ticker);
-      const observedAt = provider.observationDate?.(data, target.ticker);
+      const observation = provider.parseObservation?.(data, target.ticker);
+      const value = observation?.value ?? provider.parseData(data, target.ticker);
+      const observedAt = observation?.observedAt ?? provider.observationDate?.(data, target.ticker);
+      if (
+        observedAt !== undefined &&
+        observedAt.getTime() >
+          Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      ) {
+        throw new Error("future source date");
+      }
       const previous = this.entries.get(target.key)?.prices ?? [];
+      if (observedAt !== undefined && previous[0]?.observedAt !== undefined) {
+        const latest = previous[0].observedAt;
+        if (observedAt.getTime() < latest.getTime()) throw new Error("regressive source date");
+      }
       const current = observedAt === undefined ? { date, value } : { date, observedAt, value };
-      const prices = [current, ...previous].slice(0, MAX_HISTORY);
+      const prices =
+        observedAt !== undefined && previous[0]?.observedAt?.getTime() === observedAt.getTime()
+          ? [current, ...previous.slice(1)].slice(0, MAX_HISTORY)
+          : [current, ...previous].slice(0, MAX_HISTORY);
       this.entries.set(target.key, { error: undefined, prices, receivedAt, stale: false });
       this.replay(target);
       return true;

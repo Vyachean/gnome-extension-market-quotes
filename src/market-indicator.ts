@@ -285,7 +285,7 @@ export class MarketIndicator implements Subscriber {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
     }
     if (this.observedAt !== undefined) {
-      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toLocaleDateString()}`;
+      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toISOString().slice(0, 10)}`;
     }
     if (this.stale) {
       text += `\n${this.extension.gettext("Quote is outdated")}`;
