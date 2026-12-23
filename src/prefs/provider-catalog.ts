@@ -31,65 +31,103 @@ interface SharedRequest {
 const pending = new Map<string, SharedRequest>();
 let fetchCatalog = getJSON;
 let persistentRead: Promise<void> | undefined;
+let pendingSave: Promise<void> | undefined;
+
+function queryInfo(file: Gio.File): Gio.FileInfo {
+  return file.query_info(
+    "standard::type,standard::size,unix::uid,unix::mode",
+    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+    null,
+  );
+}
+
+function currentUid(): number {
+  return new Gio.Credentials().get_unix_user();
+}
 
 function cacheFile(): Gio.File | undefined {
   const root = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
-  if (!GLib.path_is_absolute(root) || root.includes("\0")) {return undefined;}
+  if (!GLib.path_is_absolute(root) || root.includes("\0")) {
+    return undefined;
+  }
   const dir = Gio.File.new_for_path(GLib.build_filenamev([root, "market-quotes"]));
   const path = dir.get_path();
-  if (path === null || !path.startsWith(`${root}/`)) {return undefined;}
+  if (path === null || !path.startsWith(`${root}/`)) {
+    return undefined;
+  }
   return dir.get_child("provider-catalog-v1.json");
 }
 
 function safeCacheFile(): Gio.File | undefined {
   const file = cacheFile();
-  if (file === undefined) {return undefined;}
+  if (file === undefined) {
+    return undefined;
+  }
   const dir = file.get_parent();
   const root = dir?.get_parent();
-  if (dir === null || dir === undefined || root === null || root === undefined) {return undefined;}
+  if (dir === null || dir === undefined || root === null || root === undefined) {
+    return undefined;
+  }
   try {
-    const home = Gio.File.new_for_path(GLib.get_home_dir());
-    const owner = home
-      .query_info("unix::uid", Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null)
-      .get_attribute_uint32("unix::uid");
-    const rootInfo = root.query_info(
-      "standard::type,unix::uid",
-      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-      null,
-    );
+    const owner = currentUid();
+    const rootInfo = queryInfo(root);
     if (
       rootInfo.get_file_type() !== Gio.FileType.DIRECTORY ||
-      rootInfo.get_attribute_uint32("unix::uid") !== owner
-    )
-      {return undefined;}
+      rootInfo.get_attribute_uint32("unix::uid") !== owner ||
+      (rootInfo.get_attribute_uint32("unix::mode") & 0o022) !== 0
+    ) {
+      return undefined;
+    }
     const rootPath = root.get_path();
     const dirPath = dir.get_path();
-    if (rootPath === null || dirPath !== `${rootPath}/market-quotes`) {return undefined;}
-    if (dir.query_exists(null)) {
-      const info = dir.query_info(
-        "standard::type,unix::uid,unix::mode",
-        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-        null,
-      );
+    if (rootPath === null || dirPath !== `${rootPath}/market-quotes`) {
+      return undefined;
+    }
+    let ancestor = Gio.File.new_for_path("/");
+    for (const part of rootPath.split("/").filter(Boolean)) {
+      ancestor = ancestor.get_child(part);
+      const info = queryInfo(ancestor);
+      if (
+        info.get_file_type() !== Gio.FileType.DIRECTORY ||
+        ![0, owner].includes(info.get_attribute_uint32("unix::uid")) ||
+        (info.get_attribute_uint32("unix::mode") & 0o022) !== 0
+      ) {
+        return undefined;
+      }
+    }
+    try {
+      const info = queryInfo(dir);
       if (
         info.get_file_type() !== Gio.FileType.DIRECTORY ||
         info.get_attribute_uint32("unix::uid") !== owner ||
         (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
-      )
-        {return undefined;}
+      ) {
+        return undefined;
+      }
+    } catch {
+      if (GLib.mkdir_with_parents(dirPath, 0o700) !== 0) {
+        return undefined;
+      }
+      const info = queryInfo(dir);
+      if (
+        info.get_file_type() !== Gio.FileType.DIRECTORY ||
+        info.get_attribute_uint32("unix::uid") !== owner ||
+        (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
+      ) {
+        return undefined;
+      }
     }
-    if (file.query_exists(null)) {
-      const info = file.query_info(
-        "standard::type,unix::uid,unix::mode",
-        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-        null,
-      );
+    try {
+      const info = queryInfo(file);
       if (
         info.get_file_type() !== Gio.FileType.REGULAR ||
         info.get_attribute_uint32("unix::uid") !== owner ||
         (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
-      )
-        {return undefined;}
+      ) {
+        return undefined;
+      }
+    } catch {
+      // A missing leaf is safe; dangling symlinks are returned by NOFOLLOW query_info.
     }
     return file;
   } catch {
@@ -105,32 +143,59 @@ function readPersistentCache(): Promise<void> {
 async function readPersistentCacheOnce(): Promise<void> {
   try {
     const file = safeCacheFile();
-    if (file === undefined) {return;}
-    const info = file.query_info(
-      "standard::type,standard::size,unix::mode",
-      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-      null,
-    );
+    if (file === undefined) {
+      return;
+    }
+    const info = queryInfo(file);
     if (
       info.get_file_type() !== Gio.FileType.REGULAR ||
       (info.get_attribute_uint32("unix::mode") & 0o077) !== 0 ||
       info.get_size() > MAX_CACHE_BYTES
-    )
-      {return;}
-    const stream = await file.read_async(GLib.PRIORITY_DEFAULT, null);
+    ) {
+      return;
+    }
+    const stream = await new Promise<Gio.FileInputStream>((resolve, reject) => {
+      file.read_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
+        try {
+          resolve(file.read_finish(result));
+        } catch (error: unknown) {
+          reject(error);
+        }
+      });
+    });
     const chunks: Uint8Array[] = [];
     let length = 0;
     try {
       for (;;) {
-        const chunk = await stream.read_bytes_async(16_384, GLib.PRIORITY_DEFAULT, null);
+        const chunk = await new Promise<GLib.Bytes>((resolve, reject) => {
+          stream.read_bytes_async(16_384, GLib.PRIORITY_DEFAULT, null, (_source, result) => {
+            try {
+              resolve(stream.read_bytes_finish(result));
+            } catch (error: unknown) {
+              reject(error);
+            }
+          });
+        });
         const data = chunk.get_data();
-        if (data === null || data.length === 0) {break;}
+        if (data === null || data.length === 0) {
+          break;
+        }
         length += data.length;
-        if (length > MAX_CACHE_BYTES) {return;}
+        if (length > MAX_CACHE_BYTES) {
+          return;
+        }
         chunks.push(data);
       }
     } finally {
-      stream.close(null);
+      await new Promise<void>((resolve) => {
+        stream.close_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
+          try {
+            stream.close_finish(result);
+          } finally {
+            resolve();
+          }
+        });
+      });
     }
     const bytes = new Uint8Array(length);
     let offset = 0;
@@ -138,18 +203,23 @@ async function readPersistentCacheOnce(): Promise<void> {
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {return;}
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return;
+    }
     const doc = parsed as Record<string, unknown>;
     if (
       doc["version"] !== CACHE_VERSION ||
       !Array.isArray(doc["entries"]) ||
       doc["entries"].length > MAX_CACHE_PROVIDERS
-    )
-      {return;}
+    ) {
+      return;
+    }
     const now = Date.now();
     for (const raw of doc["entries"]) {
-      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {continue;}
+      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        continue;
+      }
       const entry = raw as Record<string, unknown>;
       if (
         typeof entry["key"] !== "string" ||
@@ -159,8 +229,9 @@ async function readPersistentCacheOnce(): Promise<void> {
         !Number.isSafeInteger(entry["fetchedAt"]) ||
         entry["fetchedAt"] > now ||
         now - entry["fetchedAt"] > STALE_MS
-      )
-        {continue;}
+      ) {
+        continue;
+      }
       try {
         const provider = getProvider(entry["key"]);
         const normalizedBase = provider.catalogBaseConditioned
@@ -175,10 +246,13 @@ async function readPersistentCacheOnce(): Promise<void> {
           entry["key"] !== entry["key"].trim() ||
           catalogCacheKey(entry["key"], provider.catalogBaseConditioned, normalizedBase) !==
             expectedKey
-        )
-          {continue;}
+        ) {
+          continue;
+        }
         const value = entry["catalog"];
-        if (typeof value !== "object" || value === null || Array.isArray(value)) {continue;}
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          continue;
+        }
         const catalog = value as Record<string, unknown>;
         if (catalog["kind"] === "base-quotes" || catalog["kind"] === "base-targets") {
           if (
@@ -190,8 +264,9 @@ async function readPersistentCacheOnce(): Promise<void> {
             !catalog["quotes"].every(
               (symbol) => typeof symbol === "string" && validateSymbol(symbol) === symbol,
             )
-          )
-            {continue;}
+          ) {
+            continue;
+          }
         } else {
           if (
             provider.catalogBaseConditioned ||
@@ -200,11 +275,14 @@ async function readPersistentCacheOnce(): Promise<void> {
             catalog["pairs"].length === 0 ||
             catalog["pairs"].length > MAX_CATALOG_PAIRS ||
             typeof catalog["exhaustive"] !== "boolean"
-          )
-            {continue;}
+          ) {
+            continue;
+          }
           if (
             !catalog["pairs"].every((pair) => {
-              if (typeof pair !== "object" || pair === null || Array.isArray(pair)) {return false;}
+              if (typeof pair !== "object" || pair === null || Array.isArray(pair)) {
+                return false;
+              }
               const row = pair as Record<string, unknown>;
               try {
                 return (
@@ -221,8 +299,9 @@ async function readPersistentCacheOnce(): Promise<void> {
                 return false;
               }
             })
-          )
-            {continue;}
+          ) {
+            continue;
+          }
         }
         cache.set(expectedKey, {
           catalog: value as ProviderSuggestions,
@@ -237,15 +316,19 @@ async function readPersistentCacheOnce(): Promise<void> {
   }
 }
 
-function writePersistentCache(): void {
+function writePersistentCache(): Promise<void> {
+  pendingSave ??= writePersistentCacheOnce().finally(() => {
+    pendingSave = undefined;
+  });
+  return pendingSave;
+}
+
+async function writePersistentCacheOnce(): Promise<void> {
   try {
     const file = safeCacheFile();
-    if (file === undefined) {return;}
-    const dir = file.get_parent();
-    if (dir === null) {return;}
-    if (!dir.query_exists(null)) {dir.make_directory(null);}
-    const dirPath = dir.get_path();
-    if (dirPath === null) {return;}
+    if (file === undefined) {
+      return;
+    }
     const entries = [...cache.entries()].slice(-MAX_CACHE_PROVIDERS).map(([key, value]) => {
       const split = key.indexOf(":");
       return {
@@ -257,16 +340,29 @@ function writePersistentCache(): void {
       };
     });
     const bytes = new TextEncoder().encode(JSON.stringify({ entries, version: CACHE_VERSION }));
-    if (bytes.length > MAX_CACHE_BYTES) {return;}
-    const tmp = dir.get_child(`.provider-catalog-${GLib.uuid_string_random()}.tmp`);
-    const stream = tmp.create(Gio.FileCreateFlags.PRIVATE, null);
-    stream.write_all(bytes, null);
-    stream.close(null);
-    if (safeCacheFile() === undefined) {
-      tmp.delete(null);
+    if (bytes.length > MAX_CACHE_BYTES) {
       return;
     }
-    tmp.move(file, Gio.FileCopyFlags.OVERWRITE, null, null);
+    if (safeCacheFile() === undefined) {
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      file.replace_contents_async(
+        bytes,
+        null,
+        false,
+        Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION,
+        null,
+        (_source, result) => {
+          try {
+            file.replace_contents_finish(result);
+            resolve();
+          } catch (error: unknown) {
+            reject(error);
+          }
+        },
+      );
+    });
   } catch {
     /* Disk cache failure must not invalidate a successful network result. */
   }
@@ -284,7 +380,9 @@ export async function readCachedProviderCatalog(
   await readPersistentCache();
   const provider = getProvider(key);
   const entry = cache.get(catalogCacheKey(key, provider.catalogBaseConditioned, base));
-  if (entry === undefined || Date.now() - entry.fetchedAt > STALE_MS) {return undefined;}
+  if (entry === undefined || Date.now() - entry.fetchedAt > STALE_MS) {
+    return undefined;
+  }
   return { catalog: entry.catalog, stale: Date.now() - entry.fetchedAt >= FRESH_MS };
 }
 
@@ -350,7 +448,7 @@ function createSharedRequest(
       }
       cache.delete(oldest);
     }
-    writePersistentCache();
+    await writePersistentCache();
     return validated;
   })();
   const shared = { cancellable, promise, subscribers: 0 };
@@ -367,7 +465,9 @@ function createSharedRequest(
         failedUntil.set(cacheKey, Date.now() + 30_000);
         while (failedUntil.size > MAX_CACHE_PROVIDERS) {
           const oldest = failedUntil.keys().next().value;
-          if (oldest === undefined) {break;}
+          if (oldest === undefined) {
+            break;
+          }
           failedUntil.delete(oldest);
         }
       }
@@ -398,8 +498,9 @@ export async function loadProviderCatalog(
     return { catalog: cached.catalog, stale: false };
   }
   if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) {
-    if (cached !== undefined && Date.now() - cached.fetchedAt <= STALE_MS)
-      {return { catalog: cached.catalog, stale: true };}
+    if (cached !== undefined && Date.now() - cached.fetchedAt <= STALE_MS) {
+      return { catalog: cached.catalog, stale: true };
+    }
     throw new Error("Market catalog request is temporarily backed off");
   }
   let request = pending.get(cacheKey);

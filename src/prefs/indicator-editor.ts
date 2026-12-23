@@ -127,7 +127,11 @@ function addFields(
     changed();
   });
   let providerChanged = (): void => {};
-  row.add_row(providerRow(options, translate, changed, () =>{  providerChanged(); }));
+  row.add_row(
+    providerRow(options, translate, changed, () => {
+      providerChanged();
+    }),
+  );
   row.add_row(baseEntry);
   row.add_row(quoteEntry);
   const completion = attachInlineMarketCompletion(row, options, baseEntry, quoteEntry, translate);
