@@ -72,16 +72,17 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   assert(editor instanceof Adw.ExpanderRow, "Catalog editor missing");
   const pair = deferred<unknown>();
   setCatalogFetcherForTests(() => pair.promise);
-  editor.expanded = true;
   const base = baseEntry(editor);
-  base.grab_focus();
-  await settleCatalogPromises();
   const savedBefore = saved(settings);
   const quote = find(
     editor,
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
   );
+  editor.expanded = true;
+  base.text = "ETH";
+  base.grab_focus();
+  await settleCatalogPromises();
   pair.resolve({
     error: [],
     result: {
@@ -93,10 +94,17 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   quote.grab_focus();
   await settleCatalogPromises();
   const popover = find(
-    editor,
+    quote,
     (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
     "suggestions popover",
   );
+  const show = [...descendants(quote)].find(
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button && widget.tooltip_text === "Show market suggestions",
+  );
+  assert(show instanceof Gtk.Button, "Quote suggestions action missing");
+  show.emit("clicked");
+  await settleCatalogPromises();
   assert(popover.get_visible(), "Populated pair suggestions did not open");
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
@@ -132,7 +140,6 @@ async function checkCexioEvidenceStatus(
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "CEX.IO catalog editor missing");
-  editor.expanded = true;
   setCatalogFetcherForTests(() =>
     Promise.resolve({
       data: { pairs: [{ symbol1: "BTC", symbol2: "USD" }] },
@@ -145,6 +152,7 @@ async function checkCexioEvidenceStatus(
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
   );
+  editor.expanded = true;
   quote.grab_focus();
   await settleCatalogPromises();
   assert(

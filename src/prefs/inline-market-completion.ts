@@ -7,13 +7,24 @@ import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
 import { catalogCandidates } from "./catalog-candidates.js";
-import { attachSuggestionKeys, attachTextChanges } from "./inline-market-completion-keys.js";
+import {
+  attachSuggestionKeys,
+  attachTextChanges,
+  resetSuggestionSelection,
+} from "./inline-market-completion-keys.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
+import {
+  createFieldPopover,
+  createSuggestionsButton,
+  clearSuggestionList,
+  clearSuggestionPopovers,
+  detachSuggestionFields,
+  handleTextChange as handleFieldTextChange,
+} from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
 
 const BASE_DEBOUNCE_MS = 350;
-const MAX_SUGGESTIONS = 12;
-const SUGGESTIONS_HEIGHT = 240;
+const MAX_SUGGESTIONS = 30;
 type Field = "base" | "quote";
 interface CompletionField {
   readonly field: Field;
@@ -35,15 +46,6 @@ interface CompletionContext {
   disposed: boolean;
 }
 
-function clearList(list: Gtk.ListBox): void {
-  let child = list.get_first_child();
-  while (child !== null) {
-    const next = child.get_next_sibling();
-    list.remove(child);
-    child = next;
-  }
-}
-
 function cancel(context: CompletionContext): void {
   context.generation += 1;
   context.active?.cancel();
@@ -59,7 +61,8 @@ function selectSuggestion(state: CompletionField, value: string): void {
 
 function refresh(context: CompletionContext): void {
   for (const state of context.fields) {
-    clearList(state.list);
+    resetSuggestionSelection(state.list);
+    clearSuggestionList(state.list);
     if (context.catalog === undefined) {
       continue;
     }
@@ -156,36 +159,59 @@ function request(context: CompletionContext, requestedBase: string): void {
     });
 }
 
-function createSuggestionsButton(context: CompletionContext, state: CompletionField): Gtk.Button {
-  const button = new Gtk.Button({
-    icon_name: "pan-down-symbolic",
-    tooltip_text: context.translate("Show market suggestions"),
-    valign: Gtk.Align.CENTER,
-  });
-  button.connect("clicked", () => {
-    state.focused = true;
-    state.dismissed = false;
-    request(context, context.options.base);
-    refresh(context);
-    if (state.list.get_first_child() !== null) {
-      state.popover.popup();
+function handleTextChange(
+  context: CompletionContext,
+  state: CompletionField,
+  field: Field,
+  show: () => void,
+): void {
+  const debounced = isDebouncedBaseRequest(context, field);
+  const invalidateBaseCatalog = (): void => {
+    context.catalog = undefined;
+    cancel(context);
+    for (const item of context.fields) {
+      clearSuggestionList(item.list);
+      resetSuggestionSelection(item.list);
     }
-  });
-  return button;
+    if (context.debounce !== 0) {
+      GLib.Source.remove(context.debounce);
+    }
+    context.debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BASE_DEBOUNCE_MS, () => {
+      context.debounce = 0;
+      request(context, context.options.base);
+      return GLib.SOURCE_REMOVE;
+    });
+  };
+  state.dismissed = false;
+  handleFieldTextChange(
+    debounced,
+    invalidateBaseCatalog,
+    () => {
+      refresh(context);
+    },
+    state.focused,
+    state.list.get_first_child() !== null,
+    () => {
+      if (context.catalog === undefined) {
+        request(context, context.options.base);
+      }
+    },
+    show,
+  );
+}
+
+function activateSuggestions(context: CompletionContext, state: CompletionField): void {
+  state.focused = true;
+  state.dismissed = false;
+  request(context, context.options.base);
+  refresh(context);
+  if (state.list.get_first_child() !== null) {
+    state.popover.popup();
+  }
 }
 
 function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
-  const popover = new Gtk.Popover({ autohide: true, has_arrow: false });
-  const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE });
-  const scroller = new Gtk.ScrolledWindow({
-    max_content_height: SUGGESTIONS_HEIGHT,
-    min_content_height: 0,
-    propagate_natural_height: true,
-    vscrollbar_policy: Gtk.PolicyType.AUTOMATIC,
-  });
-  scroller.set_child(list);
-  popover.set_child(scroller);
-  popover.set_parent(row);
+  const { list, popover } = createFieldPopover(row);
   const state: CompletionField = {
     dismissed: false,
     field,
@@ -206,7 +232,11 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       popover.popup();
     }
   };
-  row.add_suffix(createSuggestionsButton(context, state));
+  row.add_suffix(
+    createSuggestionsButton(context.translate("Show market suggestions"), () => {
+      activateSuggestions(context, state);
+    }),
+  );
   const focus = new Gtk.EventControllerFocus();
   focus.connect("enter", () => {
     state.focused = true;
@@ -238,32 +268,7 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     },
   );
   attachTextChanges(row, () => {
-    if (isDebouncedBaseRequest(context, field)) {
-      context.catalog = undefined;
-      cancel(context);
-      for (const item of context.fields) {
-        clearList(item.list);
-      }
-      if (context.debounce !== 0) {
-        GLib.Source.remove(context.debounce);
-      }
-      context.debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BASE_DEBOUNCE_MS, () => {
-        context.debounce = 0;
-        request(context, context.options.base);
-        return GLib.SOURCE_REMOVE;
-      });
-    }
-    refresh(context);
-    state.dismissed = false;
-    if (state.focused && list.get_first_child() !== null) {
-      show();
-    } else if (
-      state.focused &&
-      context.catalog === undefined &&
-      !isDebouncedBaseRequest(context, field)
-    ) {
-      request(context, context.options.base);
-    }
+    handleTextChange(context, state, field, show);
   });
 }
 
@@ -299,10 +304,7 @@ export function attachInlineMarketCompletion(
         context.debounce = 0;
       }
       context.catalog = undefined;
-      for (const state of context.fields) {
-        clearList(state.list);
-        state.popover.popdown();
-      }
+      clearSuggestionPopovers(context.fields);
     }
   });
   return {
@@ -312,10 +314,7 @@ export function attachInlineMarketCompletion(
       if (context.debounce !== 0) {
         GLib.Source.remove(context.debounce);
       }
-      for (const state of context.fields) {
-        state.popover.popdown();
-        state.popover.unparent();
-      }
+      detachSuggestionFields(context.fields, false);
     },
     providerChanged: () => {
       context.catalog = undefined;
@@ -324,11 +323,7 @@ export function attachInlineMarketCompletion(
         GLib.Source.remove(context.debounce);
         context.debounce = 0;
       }
-      for (const state of context.fields) {
-        clearList(state.list);
-        state.popover.popdown();
-        state.row.set_tooltip_text("");
-      }
+      detachSuggestionFields(context.fields, true);
     },
   };
 }
