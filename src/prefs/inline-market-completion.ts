@@ -102,7 +102,7 @@ function request(context: CompletionContext, requestedBase: string): void {
       context.catalog = result.catalog;
       refresh(context);
       for (const state of context.fields) {
-        if (state.focused && state.list.get_first_child() !== null) state.popover.popup();
+        if (state.focused && state.list.get_first_child() !== null) {state.popover.popup();}
         state.row.set_tooltip_text(
           result.stale
             ? context.translate("Offline suggestions from the last validated catalog.")
@@ -144,12 +144,16 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     tooltip_text: context.translate("Show market suggestions"),
     valign: Gtk.Align.CENTER,
   });
-  suffix.connect("clicked", () => { state.focused = true; request(context, context.options.base); show(); });
+  suffix.connect("clicked", () => {
+    state.focused = true;
+    request(context, context.options.base);
+    show();
+  });
   row.add_suffix(suffix);
   const focus = new Gtk.EventControllerFocus();
   focus.connect("enter", () => {
     state.focused = true;
-    if (context.catalog === undefined) request(context, context.options.base);
+    if (context.catalog === undefined) {request(context, context.options.base);}
     show();
   });
   focus.connect("leave", () => {
@@ -171,8 +175,8 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       });
     }
     refresh(context);
-    if (state.focused && list.get_first_child() !== null) show();
-    else if (state.focused && context.catalog === undefined) request(context, context.options.base);
+    if (state.focused && list.get_first_child() !== null) {show();}
+    else if (state.focused && context.catalog === undefined) {request(context, context.options.base);}
   });
 }
 
@@ -197,7 +201,7 @@ export function attachInlineMarketCompletion(
   attachField(context, quoteRow, "quote");
   editor.connect("notify::expanded", () => {
     if (editor.expanded) {
-      if (context.fields.some((state) => state.focused)) request(context, options.base);
+      if (context.fields.some((state) => state.focused)) {request(context, options.base);}
     } else {
       cancel(context);
     }

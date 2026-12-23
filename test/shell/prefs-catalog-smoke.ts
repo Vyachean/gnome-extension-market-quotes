@@ -123,7 +123,7 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   const cached = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(!cached.stale && readFetchCount() === 1, "Successful result was not cached");
   setCatalogFetcherForTests(undefined);
-  const reopened = readCachedProviderCatalog("kraken", "BTC");
+  const reopened = await readCachedProviderCatalog("kraken", "BTC");
   assert(
     reopened !== undefined && !reopened.stale,
     "Catalog did not survive a cold in-memory reopen",
