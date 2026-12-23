@@ -8,7 +8,7 @@ import {
   createCatalogSaver,
   writeProviderCatalogCache,
 } from "./provider-catalog-cache-io.js";
-import { parsePersistedCatalogEnvelope } from "./provider-catalog-cache-parser.js";
+import { cacheEntryAge, parsePersistedCatalogEnvelope } from "./provider-catalog-cache-parser.js";
 
 const KIBIBYTE = 1024;
 const MAX_CACHE_KIBIBYTES = 4;
@@ -109,12 +109,12 @@ export async function readCachedProviderCatalog(
   await readPersistentCache();
   const provider = getProvider(key);
   const entry = cache.get(catalogCacheKey(key, provider.catalogBaseConditioned, base));
-  if (entry === undefined || Date.now() - entry.fetchedAt > STALE_MS) {
+  const age = entry === undefined ? undefined : cacheEntryAge(entry.fetchedAt);
+  if (entry === undefined || age === undefined || age > STALE_MS) {
     return undefined;
   }
-  return { catalog: entry.catalog, stale: Date.now() - entry.fetchedAt >= FRESH_MS };
+  return { catalog: entry.catalog, stale: age >= FRESH_MS };
 }
-// Allows deterministic offline coverage of the shared-request lifecycle.
 export function setCatalogFetcherForTests(
   fetcher: typeof getJSON | undefined,
   preserveCache = false,
@@ -228,8 +228,8 @@ async function subscribeToCatalogRequest(
     if (
       cached !== undefined &&
       !cancellable.is_cancelled() &&
-      Date.now() - cached.fetchedAt <= STALE_MS &&
-      cached.fetchedAt <= Date.now()
+      cacheEntryAge(cached.fetchedAt) !== undefined &&
+      (cacheEntryAge(cached.fetchedAt) ?? Number.POSITIVE_INFINITY) <= STALE_MS
     ) {
       return { catalog: cached.catalog, stale: true };
     }
@@ -264,11 +264,13 @@ export async function loadProviderCatalog(
   }
   const cacheKey = catalogCacheKey(key, provider.catalogBaseConditioned, base);
   const cached = cache.get(cacheKey);
-  if (cached !== undefined && Date.now() - cached.fetchedAt < FRESH_MS) {
+  const age = cached === undefined ? undefined : cacheEntryAge(cached.fetchedAt);
+  if (cached !== undefined && age !== undefined && age < FRESH_MS) {
     return { catalog: cached.catalog, stale: false };
   }
-  if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) {
-    if (cached !== undefined && Date.now() - cached.fetchedAt <= STALE_MS) {
+  const failureAge = cacheEntryAge(failedUntil.get(cacheKey) ?? 0);
+  if (failureAge !== undefined && failureAge < FAILURE_BACKOFF_MS && failedUntil.has(cacheKey)) {
+    if (cached !== undefined && age !== undefined && age <= STALE_MS) {
       return { catalog: cached.catalog, stale: true };
     }
     throw new Error("Market catalog request is temporarily backed off");

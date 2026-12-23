@@ -15,6 +15,11 @@ const HOUR_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 const STALE_MS = STALE_DAYS * HOURS_PER_DAY * HOUR_MS;
 const CEXIO_KEY = "cexio";
 
+export function cacheEntryAge(fetchedAt: number, now = Date.now()): number | undefined {
+  const age = now - fetchedAt;
+  return Number.isSafeInteger(fetchedAt) && fetchedAt >= 0 && age >= 0 ? age : undefined;
+}
+
 export interface PersistedCatalogEntry {
   readonly key: string;
   readonly base: string;
@@ -44,15 +49,12 @@ function parseSymbols(value: unknown, maximum: number): string[] | undefined {
 
 function parsePairRow(
   item: unknown,
-  seen: Set<string>,
 ): MarketCatalog["pairs"][number] | undefined {
   try {
     const { base: baseValue, quote: quoteValue, baseName, quoteName } = record(item);
     const base = validateSymbol(baseValue);
     const quote = validateSymbol(quoteValue);
-    const pairKey = `${base}/${quote}`;
     if (
-      seen.has(pairKey) ||
       (baseName !== undefined &&
         (typeof baseName !== "string" || baseName.length > MAX_NAME_LENGTH)) ||
       (quoteName !== undefined &&
@@ -60,7 +62,6 @@ function parsePairRow(
     ) {
       return undefined;
     }
-    seen.add(pairKey);
     const pair: MarketCatalog["pairs"][number] = { base, quote };
     if (baseName !== undefined) {
       Object.assign(pair, { baseName });
@@ -78,14 +79,23 @@ function parsePairs(value: unknown, key: string): MarketCatalog | undefined {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CATALOG_PAIRS) {
     return undefined;
   }
-  const pairs: MarketCatalog["pairs"][number][] = [];
-  const seen = new Set<string>();
+  const candidates = new Map<string, MarketCatalog["pairs"][number]>();
+  const duplicates = new Set<string>();
   for (const item of value) {
-    const pair = parsePairRow(item, seen);
+    const pair = parsePairRow(item);
     if (pair === undefined) {
       return undefined;
     }
-    pairs.push(pair);
+    const pairKey = `${pair.base}/${pair.quote}`;
+    if (candidates.has(pairKey)) {
+      duplicates.add(pairKey);
+    } else {
+      candidates.set(pairKey, pair);
+    }
+  }
+  const pairs = [...candidates].filter(([pairKey]) => !duplicates.has(pairKey)).map(([, pair]) => pair);
+  if (pairs.length === 0) {
+    return undefined;
   }
   return key === CEXIO_KEY
     ? { currentTradingStatus: "unverified", exhaustive: false, pairs }
@@ -164,7 +174,7 @@ function parseEntry(candidate: unknown): PersistedCatalogEntry | undefined {
       return undefined;
     }
     const isConditioned = provider.catalogBaseConditioned;
-    const base = isConditioned ? validateSymbol(baseValue).toUpperCase() : "";
+    const base = isConditioned ? validateSymbol(baseValue) : "";
     if (conditioned !== isConditioned || baseValue !== base) {
       return undefined;
     }
@@ -180,18 +190,19 @@ export function parsePersistedCatalogEnvelope(value: unknown): PersistedCatalogE
   if (envelope === undefined || !Array.isArray(envelope["entries"])) {
     return undefined;
   }
-  const entries: PersistedCatalogEntry[] = [];
-  const keys = new Set<string>();
+  const entries = new Map<string, PersistedCatalogEntry>();
+  const duplicateKeys = new Set<string>();
   for (const candidate of envelope["entries"]) {
     const entry = parseEntry(candidate);
     if (entry === undefined) {
       continue;
     }
     const cacheKey = entry.conditioned ? `${entry.key}:${entry.base}` : entry.key;
-    if (!keys.has(cacheKey)) {
-      keys.add(cacheKey);
-      entries.push(entry);
+    if (entries.has(cacheKey)) {
+      duplicateKeys.add(cacheKey);
+    } else {
+      entries.set(cacheKey, entry);
     }
   }
-  return entries;
+  return [...entries].filter(([key]) => !duplicateKeys.has(key)).map(([, entry]) => entry);
 }

@@ -42,6 +42,10 @@ function queryInfo(file: Gio.File): Gio.FileInfo {
   );
 }
 
+function isNotFound(error: unknown): boolean {
+  return error instanceof GLib.Error && error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND);
+}
+
 function currentUid(): number {
   return new Gio.Credentials().get_unix_user();
 }
@@ -118,8 +122,13 @@ function safeCacheFile(): Gio.File | undefined {
     ) {
       return undefined;
     }
-  } catch {
-    // A missing leaf is safe; NOFOLLOW_SYMLINKS rejects dangling and live links.
+  } catch (error: unknown) {
+    if (!isNotFound(error)) {
+      return undefined;
+    }
+  }
+  if (!safeDirectory(directory, owner, true)) {
+    return undefined;
   }
   return file;
 }
@@ -156,7 +165,15 @@ export async function readProviderCatalogCache(): Promise<Uint8Array | undefined
     if (file === undefined) {
       return undefined;
     }
-    const info = queryInfo(file);
+    let info: Gio.FileInfo;
+    try {
+      info = queryInfo(file);
+    } catch (error: unknown) {
+      if (isNotFound(error)) {
+        return undefined;
+      }
+      return undefined;
+    }
     if (info.get_size() > MAX_CACHE_BYTES) {
       return undefined;
     }
