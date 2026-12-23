@@ -14,11 +14,11 @@ import { scheduleTargetPoll } from "./poll-loop-schedule.js";
 import { startPoll } from "./poll-loop-start.js";
 import { updateAgeTimer } from "./poll-age.js";
 import { transportDeadlines } from "./poll-transport.js";
-import { handlePollError } from "./poll-loop-error.js";
-import { resumePollLoop } from "./poll-loop-resume.js";
-import { receiveQuote } from "./poll-receive.js";
-import { runPoll } from "./poll-runner.js";
-import { currentFailureState, resetFailureState, type FailureState } from "./poll-failures.js";
+import { reportPollError } from "./poll-loop-error-context.js";
+import { resumeCurrentPollLoop } from "./poll-loop-resume.js";
+import { executePoll, makeCurrentQuoteReceiver } from "./poll-loop-execute.js";
+import { resetFailureState } from "./poll-failures.js";
+import { pollFailureState } from "./poll-loop-state.js";
 import * as Intervals from "./intervals.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
@@ -116,7 +116,11 @@ export class PollLoop {
     ) {
       this.reportAll(this.blockedError);
     }
-    if (this.online && this.cancellable === undefined) {
+    if (this.online && this.cancellable !== undefined && this.source !== undefined) {
+      removePoll(this.source);
+      this.source = undefined;
+      this.schedule(this.cancellable);
+    } else if (this.online && this.cancellable === undefined) {
       const cancellable = new Gio.Cancellable();
       this.cancellable = cancellable;
       this.schedule(cancellable);
@@ -157,7 +161,12 @@ export class PollLoop {
       this.online,
       this.activeUrl,
       this.now(),
-      this.deadlines(),
+      transportDeadlines(
+        this.nextAllowed,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+      ),
       this.refreshIntents,
       this.refreshQueue,
       () => {
@@ -185,9 +194,15 @@ export class PollLoop {
     }
     this.source = scheduleTargetPoll(
       this.now(),
-      this.deadlines(),
+      transportDeadlines(
+        this.nextAllowed,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+      ),
       this.targets,
       this.due,
+      new Set(this.refreshQueue.values()),
       this.start.bind(this, cancellable),
     );
   }
@@ -204,95 +219,90 @@ export class PollLoop {
   private reportAll(error: Error): void {
     reportTargets(this.targets, this.history, error);
   }
-  private deadlines(): readonly number[] {
-    return transportDeadlines(
-      this.nextAllowed,
-      this.blockedUntil,
-      this.rateLimitUntil,
-      this.serverBlockedUntil,
-    );
-  }
-  private failureState(): FailureState {
-    return currentFailureState(
-      this.failures,
-      this.blockedUntil,
-      this.rateLimitUntil,
-      this.serverBlockedUntil,
-      this.blockedError,
-    );
-  }
   private resumeAfterTransportChange(): void {
-    resumePollLoop({
-      checkAge: this.checkAge.bind(this),
-      hasTargets: this.targets.length > 0,
-      now: this.now(),
-      online: this.online,
-      running: this.cancellable !== undefined,
-      start: () => {
+    resumeCurrentPollLoop(
+      pollFailureState(
+        this.failures,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+        this.blockedError,
+      ),
+      this.now(),
+      this.targets.length > 0,
+      this.online,
+      this.cancellable !== undefined,
+      this.checkAge.bind(this),
+      () => {
         const cancellable = new Gio.Cancellable();
         this.cancellable = cancellable;
         this.schedule(cancellable);
       },
-      state: this.failureState(),
-      updateBlocked: (state) => {
+      (state) => {
         this.blockedUntil = state.blockedUntil;
         this.blockedError = state.blockedError;
       },
-    });
-  }
-  private receive(url: string, data: unknown): void {
-    receiveQuote(
-      this.provider,
-      url,
-      data,
-      this.targets,
-      this.history,
-      this.refreshQueue,
-      this.refreshIntents,
-      this.now(),
-      new Date(),
-      () => {
-        Object.assign(this, resetFailureState(this.breaker));
-      },
-      this.checkAge.bind(this),
     );
   }
   private reportTransportError(url: string, error: unknown): void {
-    handlePollError({
-      breaker: this.breaker,
+    reportPollError(
+      url,
       error,
-      history: this.history,
-      intents: this.refreshIntents,
-      interval: this.interval,
-      now: this.now(),
-      provider: this.provider,
-      queue: this.refreshQueue,
-      reportAll: this.reportAll.bind(this),
-      setState: (state) => {
+      this.provider,
+      this.targets,
+      this.history,
+      this.breaker,
+      this.interval,
+      pollFailureState(
+        this.failures,
+        this.blockedUntil,
+        this.rateLimitUntil,
+        this.serverBlockedUntil,
+        this.blockedError,
+      ),
+      (state) => {
         this.failures = state.failures;
         this.blockedUntil = state.blockedUntil;
         this.rateLimitUntil = state.rateLimitUntil;
         this.serverBlockedUntil = state.serverBlockedUntil;
         this.blockedError = state.blockedError;
       },
-      state: this.failureState(),
-      targets: this.targets,
-      url,
-    });
+      this.reportAll.bind(this),
+      this.refreshIntents,
+      this.refreshQueue,
+      this.now(),
+    );
   }
   private async run(cancellable: Gio.Cancellable): Promise<void> {
-    await runPoll(cancellable, {
+    await executePoll(cancellable, {
       attempts: this.attempts,
       breakerOpen: () => this.breaker.isOpen(),
       cancellable: () => this.cancellable,
       completed: this.completed,
-      deadlines: this.deadlines.bind(this),
+      deadlines: () =>
+        transportDeadlines(
+          this.nextAllowed,
+          this.blockedUntil,
+          this.rateLimitUntil,
+          this.serverBlockedUntil,
+        ),
       due: this.due,
       fail: this.reportTransportError.bind(this),
       interval: this.interval,
       now: this.now,
       queue: this.refreshQueue,
-      receive: this.receive.bind(this),
+      receive: makeCurrentQuoteReceiver(
+        this.provider,
+        () => this.targets,
+        this.history,
+        this.refreshQueue,
+        this.refreshIntents,
+        this.now,
+        () => {
+          Object.assign(this, resetFailureState(this.breaker));
+        },
+        this.checkAge.bind(this),
+      ),
       request: this.request,
       schedule: this.schedule.bind(this),
       setActiveUrl: (url) => {

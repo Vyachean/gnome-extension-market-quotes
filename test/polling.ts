@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { getProvider } from "../src/providers/index.js";
-import { collectTargets, nextUrl, sameTargets } from "../src/poll-targets.js";
+import { collectTargets, effectiveCadence, nextUrl, sameTargets } from "../src/poll-targets.js";
 import { QuoteHistory } from "../src/quote-history.js";
 import { RefreshQueue } from "../src/refresh-queue.js";
 import type { PriceData, Subscriber } from "../src/poll-types.js";
@@ -62,6 +62,40 @@ function assertFairRotation(): void {
   assert.equal(new Set(changedTargets.map((target) => target.url)).size, 2);
   assert.equal(nextUrl(changedTargets, attempts), targets[0]?.url);
 }
+
+await describe("shared URL cadence", async () => {
+  await it("keeps ticker identity while applying the fastest cadence per shared URL", () => {
+    const provider = getProvider("coinbase");
+    const fast = Object.assign(subscriber("USD", [], []), {
+      options: {
+        api: "coinbase",
+        attribute: "last",
+        base: "BTC",
+        format: "{v}",
+        quote: "USD",
+        update_interval: 60,
+      },
+    }) as Subscriber;
+    const slow = Object.assign(subscriber("EUR", [], []), {
+      options: {
+        api: "coinbase",
+        attribute: "last",
+        base: "BTC",
+        format: "{v}",
+        quote: "EUR",
+        update_interval: 600,
+      },
+    }) as Subscriber;
+    const targets = collectTargets(provider, [slow, fast]);
+    assert.equal(targets.length, 2);
+    assert.equal(targets[0]?.url, targets[1]?.url);
+    assert.equal(effectiveCadence(targets).get(targets[0]?.url ?? ""), 60_000);
+    assert.deepEqual(
+      targets.map((target) => target.interval),
+      [600_000, 60_000],
+    );
+  });
+});
 
 await describe("poll targets", async () => {
   await it("removes a manually queued URL when an ordinary poll takes it", () => {

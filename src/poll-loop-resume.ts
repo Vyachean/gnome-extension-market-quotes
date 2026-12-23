@@ -24,3 +24,16 @@ export function resumePollLoop(context: ResumeContext): void {
     context.updateBlocked,
   );
 }
+
+export function resumeCurrentPollLoop(
+  state: FailureState,
+  now: number,
+  hasTargets: boolean,
+  online: boolean,
+  running: boolean,
+  checkAge: () => void,
+  start: () => void,
+  updateBlocked: (state: Pick<FailureState, "blockedUntil" | "blockedError">) => void,
+): void {
+  resumePollLoop({ checkAge, hasTargets, now, online, running, start, state, updateBlocked });
+}

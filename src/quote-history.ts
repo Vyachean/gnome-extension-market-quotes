@@ -58,7 +58,7 @@ export class QuoteHistory {
     targets: readonly Target[],
     now: number,
     wallTime: number,
-    maxAge: number,
+    maxAge: ReadonlyMap<string, number> | number,
   ): number | undefined {
     let next: number | undefined;
     for (const target of targets) {
@@ -68,7 +68,8 @@ export class QuoteHistory {
         continue;
       }
       const age = Math.max(now - entry.receivedAt, wallTime - price.date.getTime());
-      const remaining = maxAge - age;
+      const threshold = typeof maxAge === "number" ? maxAge : (maxAge.get(target.url) ?? 0);
+      const remaining = threshold - age;
       if (remaining <= 0) {
         entry.stale = true;
         for (const subscriber of target.subscribers) {

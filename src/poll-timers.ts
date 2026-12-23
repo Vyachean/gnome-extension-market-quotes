@@ -46,9 +46,13 @@ export function checkAge(
     perUrl.set(target.url, Math.min(perUrl.get(target.url) ?? Infinity, target.interval));
   }
   const cadence = [...perUrl.values()];
-  const maxAge =
-    cadence.reduce((total, value) => total + value + PollConstants.REQUEST_TIME_BUDGET_MS, 0) +
-    Math.max(interval, ...cadence);
+  const contentionBudget = cadence.reduce(
+    (total) => total + PollConstants.REQUEST_TIME_BUDGET_MS,
+    0,
+  );
+  const maxAge = new Map(
+    [...perUrl].map(([url, value]) => [url, value + contentionBudget + Math.max(interval, value)]),
+  );
   const next = history.expire(targets, now, Date.now(), maxAge);
   return next === undefined
     ? undefined

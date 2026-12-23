@@ -1,7 +1,7 @@
 import type Gio from "gi://Gio";
 import type { Target } from "./poll-types.js";
 import type { RefreshQueue } from "./refresh-queue.js";
-import { nextUrl, startUpdates } from "./poll-targets.js";
+import { effectiveCadence, nextUrl, startUpdates } from "./poll-targets.js";
 
 export interface PollRunner {
   readonly cancellable: () => Gio.Cancellable | undefined;
@@ -39,14 +39,14 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       runner.setNextAllowed(now + runner.interval);
       return;
     }
-    const url = runner.queue.take(nextUrl(runner.targets(), runner.attempts, runner.due, now));
+    const ordinary = nextUrl(runner.targets(), runner.attempts, runner.due, now);
+    const url = runner.queue.take(ordinary);
     if (url === undefined) {
       return;
     }
     runner.attempts.set(url, now);
     runner.setActiveUrl(url);
     runner.setNextAllowed(now + runner.interval);
-    const target = runner.targets().find((candidate) => candidate.url === url);
     startUpdates(runner.targets(), url);
     if (runner.cancellable() !== cancellable) {
       return;
@@ -66,7 +66,10 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
         const completed = runner.now();
         runner.setNextAllowed(completed + runner.interval);
         runner.completed.set(url, completed);
-        runner.due.set(url, completed + (target?.interval ?? runner.interval));
+        runner.due.set(
+          url,
+          completed + (effectiveCadence(runner.targets()).get(url) ?? runner.interval),
+        );
       }
     }
   } finally {

@@ -32,11 +32,12 @@ export function collectTargets(
       const url = provider.getUrl(options);
       const ticker = { base: options.base, quote: options.quote };
       const key = JSON.stringify([ticker.base, ticker.quote]);
-      const existing = targets.get(key);
+      const targetKey = JSON.stringify([url, key]);
+      const existing = targets.get(targetKey);
       if (existing === undefined) {
         const minimum = provider.interval * Intervals.MILLISECONDS_PER_SECOND;
         const requested = options.update_interval ?? provider.interval;
-        targets.set(key, {
+        targets.set(targetKey, {
           interval: Math.max(minimum, requested * Intervals.MILLISECONDS_PER_SECOND),
           key,
           subscribers: [subscriber],
@@ -98,6 +99,14 @@ export function retainTargetState(
   return urls;
 }
 
+export function effectiveCadence(targets: readonly Target[]): Map<string, number> {
+  const cadence = new Map<string, number>();
+  for (const target of targets) {
+    cadence.set(target.url, Math.min(cadence.get(target.url) ?? Infinity, target.interval));
+  }
+  return cadence;
+}
+
 export function configureTargets(
   provider: BaseProvider.Api,
   subscribers: readonly Subscriber[],
@@ -113,10 +122,11 @@ export function configureTargets(
 ): Target[] {
   const next = collectTargets(provider, subscribers);
   const urls = retainTargetState(next, history, queue, intents, attempts, due, completed);
+  const cadence = effectiveCadence(next);
   for (const target of next) {
     const last = completed.get(target.url);
     if (last !== undefined) {
-      due.set(target.url, Math.max(due.get(target.url) ?? 0, last + target.interval));
+      due.set(target.url, last + (cadence.get(target.url) ?? target.interval));
     }
   }
   if (next.length === 0 || (activeUrl !== undefined && !urls.has(activeUrl))) {
