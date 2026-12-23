@@ -53,9 +53,12 @@ function controlledTimer(
     },
     advanceTo: (time) => {
       for (;;) {
-        const [due] = [...jobs.entries()]
-          .filter(([, job]) => job.at <= time)
-          .toSorted(([, left], [, right]) => left.at - right.at);
+        let due: [number, { at: number; callback: () => void }] | undefined;
+        for (const entry of jobs.entries()) {
+          if (entry[1].at <= time && (due === undefined || entry[1].at < due[1].at)) {
+            due = entry;
+          }
+        }
         if (due === undefined) {
           return;
         }

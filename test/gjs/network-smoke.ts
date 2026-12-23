@@ -7,6 +7,7 @@ import { field, MAX_RESPONSE_BYTES } from "../../src/validation.js";
 import { checkCooldowns } from "./network-cooldown-smoke.js";
 import { checkPollingLifecycle } from "./network-poll-smoke.js";
 import { checkActualScheduling } from "./poll-scheduling-smoke.js";
+import { checkPollCadence } from "./poll-cadence-smoke.js";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -110,6 +111,7 @@ try {
   await checkCooldowns();
   await checkPollingLifecycle();
   await checkActualScheduling();
+  await checkPollCadence();
   assert(activeSourceCount() === 0, "Extension left GLib sources running");
   console.log("GJS_NETWORK_SMOKE_OK");
 } finally {
