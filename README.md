@@ -2,7 +2,7 @@
 
 Display compact, configurable market quotes directly in the GNOME Shell panel. Track fiat exchange rates and cryptocurrency prices; available instruments depend on the provider.
 
-Frankfurter supplies daily reference rates from official sources, including supported metals; these are not trade prices. ExchangeRate-API Open Access is not registered because its [terms](https://www.exchangerate-api.com/terms) prohibit use in products offering programmatic or automatic access to exchange-rate data, which is how this extension fetches rates. Written authorization is needed before adding that provider.
+Frankfurter supplies daily blended reference rates from official sources, including supported metals. These are not live trade prices, and values for a date may be revised during the day. See the provider price contract audit for details.
 
 ## Installation and updates
 
@@ -70,7 +70,7 @@ This copies saved indicator data without modifying the original path. Unsupporte
 
 ## Compatibility and providers
 
-GNOME Shell 51. The 18 configured public adapters are Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region; registry presence does not mean a current live probe succeeded. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing. See the [provider price contract audit](docs/provider-price-contracts.md) for price meaning, source-time handling and live probe limitations.
+GNOME Shell 51. The 19 configured public adapters are Binance Spot, Bitfinex, BitPay, Bitso, Bitstamp, BTC Markets, Buda, CEX.IO, Coinbase, CoinGecko, Frankfurter, Gate, HitBTC, HTX, Kraken, KuCoin, MEXC, Paymium and Poloniex. Individual pairs and access may vary by region; registry presence does not mean a current live probe succeeded. Coinbase supports fiat rates such as USD/GEL as well as BTC/USD, ETH/USD, BTC/GEL and ETH/GEL. CoinGecko uses a matching individual exchange ticker, not an aggregate market price. Stock, commodity and other non-currency quotes are not currently supported. Previously saved unsupported provider configurations are preserved for editing. See the [provider price contract audit](docs/provider-price-contracts.md) for price meaning, source-time handling and live probe limitations.
 
 Preference suggestions are available inline from 15 configured providers. Focus or type in Base and Quote, or use the in-field chevron, to see at most 30 filtered candidates. Explicit-pair providers suggest reported pairs; BitPay and Coinbase return base-conditioned conversion rates; CoinGecko returns fresh ticker targets for the selected coin ID from page one. Suggestions are partial hints, not complete or authoritative lists. Catalogs are fetched automatically when an editor opens and reused through the in-memory cache. CEX.IO's `currency_limits` response establishes pair hints but does not establish current trading status; CoinGecko's ticker targets may omit results beyond page one. The cache holds at most eight entries total. The shared transport response limit is 2 MiB. Binance Spot discovery stays disabled because a bounded live request exceeded that limit. Provider response sizes and availability can change.
 
