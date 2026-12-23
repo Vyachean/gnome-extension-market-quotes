@@ -36,6 +36,9 @@ function parseSymbols(value: unknown, maximum: number): string[] | undefined {
   try {
     for (const item of value) {
       const symbol = validateSymbol(item);
+      if (symbol !== item) {
+        return undefined;
+      }
       if (result.includes(symbol)) {
         return undefined;
       }
@@ -47,13 +50,14 @@ function parseSymbols(value: unknown, maximum: number): string[] | undefined {
   return result;
 }
 
-function parsePairRow(
-  item: unknown,
-): MarketCatalog["pairs"][number] | undefined {
+function parsePairRow(item: unknown): MarketCatalog["pairs"][number] | undefined {
   try {
     const { base: baseValue, quote: quoteValue, baseName, quoteName } = record(item);
     const base = validateSymbol(baseValue);
     const quote = validateSymbol(quoteValue);
+    if (base !== baseValue || quote !== quoteValue) {
+      return undefined;
+    }
     if (
       (baseName !== undefined &&
         (typeof baseName !== "string" || baseName.length > MAX_NAME_LENGTH)) ||
@@ -93,7 +97,9 @@ function parsePairs(value: unknown, key: string): MarketCatalog | undefined {
       candidates.set(pairKey, pair);
     }
   }
-  const pairs = [...candidates].filter(([pairKey]) => !duplicates.has(pairKey)).map(([, pair]) => pair);
+  const pairs = [...candidates]
+    .filter(([pairKey]) => !duplicates.has(pairKey))
+    .map(([, pair]) => pair);
   if (pairs.length === 0) {
     return undefined;
   }
@@ -115,7 +121,7 @@ function parseCatalog(value: unknown, key: string, base: string): ProviderSugges
     const raw = record(value);
     if (provider.catalogBaseConditioned) {
       const kind = key === "coingecko" ? "base-targets" : "base-quotes";
-      if (raw["kind"] !== kind || raw["base"] !== base) {
+      if (raw["kind"] !== kind || raw["base"] !== validateSymbol(base).toUpperCase()) {
         return undefined;
       }
       const quotes = parseSymbols(raw["quotes"], MAX_QUOTE_SUGGESTIONS);
@@ -174,7 +180,7 @@ function parseEntry(candidate: unknown): PersistedCatalogEntry | undefined {
       return undefined;
     }
     const isConditioned = provider.catalogBaseConditioned;
-    const base = isConditioned ? validateSymbol(baseValue) : "";
+    const base = isConditioned ? validateSymbol(baseValue).toUpperCase() : "";
     if (conditioned !== isConditioned || baseValue !== base) {
       return undefined;
     }

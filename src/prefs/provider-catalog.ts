@@ -1,4 +1,5 @@
 import Gio from "gi://Gio";
+import GLib from "gi://GLib";
 import { getJSON } from "../http.js";
 import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
@@ -13,14 +14,16 @@ import { cacheEntryAge, parsePersistedCatalogEnvelope } from "./provider-catalog
 const KIBIBYTE = 1024;
 const MAX_CACHE_KIBIBYTES = 4;
 const NO_SEPARATOR = -1;
-const MINUTES_PER_HOUR = 60;
-const SECONDS_PER_MINUTE = 60;
-const MILLISECONDS_PER_SECOND = 1000;
-const HOURS_PER_DAY = 24;
 const FAILURE_BACKOFF_MS = 30_000;
+const SECONDS_PER_MINUTE = 60,
+  MINUTES_PER_HOUR = 60;
+const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR;
+const MILLISECONDS_PER_SECOND = 1000;
+const MICROSECONDS_PER_MILLISECOND = MILLISECONDS_PER_SECOND;
 const FRESH_HOURS = 6;
-const HOUR_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const HOUR_MS = SECONDS_PER_HOUR * MILLISECONDS_PER_SECOND;
 const STALE_DAYS = 30;
+const HOURS_PER_DAY = 24;
 const MAX_CACHE_PROVIDERS = 8;
 const FRESH_MS = FRESH_HOURS * HOUR_MS;
 const STALE_MS = STALE_DAYS * HOURS_PER_DAY * HOUR_MS;
@@ -193,7 +196,10 @@ function createSharedRequest(
     () => {
       if (!shared.cancellable.is_cancelled()) {
         failedUntil.delete(cacheKey);
-        failedUntil.set(cacheKey, Date.now() + FAILURE_BACKOFF_MS);
+        failedUntil.set(
+          cacheKey,
+          GLib.get_monotonic_time() / MICROSECONDS_PER_MILLISECOND + FAILURE_BACKOFF_MS,
+        );
         while (failedUntil.size > MAX_CACHE_PROVIDERS) {
           const oldest = failedUntil.keys().next().value;
           if (oldest === undefined) {
@@ -225,11 +231,12 @@ async function subscribeToCatalogRequest(
   try {
     return { catalog: await Promise.race([request.promise, cancelled]), stale: false };
   } catch (error: unknown) {
+    const cachedAge = cached === undefined ? undefined : cacheEntryAge(cached.fetchedAt);
     if (
       cached !== undefined &&
       !cancellable.is_cancelled() &&
-      cacheEntryAge(cached.fetchedAt) !== undefined &&
-      (cacheEntryAge(cached.fetchedAt) ?? Number.POSITIVE_INFINITY) <= STALE_MS
+      cachedAge !== undefined &&
+      cachedAge <= STALE_MS
     ) {
       return { catalog: cached.catalog, stale: true };
     }
@@ -268,8 +275,11 @@ export async function loadProviderCatalog(
   if (cached !== undefined && age !== undefined && age < FRESH_MS) {
     return { catalog: cached.catalog, stale: false };
   }
-  const failureAge = cacheEntryAge(failedUntil.get(cacheKey) ?? 0);
-  if (failureAge !== undefined && failureAge < FAILURE_BACKOFF_MS && failedUntil.has(cacheKey)) {
+  const failureDeadline = failedUntil.get(cacheKey);
+  if (
+    failureDeadline !== undefined &&
+    GLib.get_monotonic_time() / MICROSECONDS_PER_MILLISECOND < failureDeadline
+  ) {
     if (cached !== undefined && age !== undefined && age <= STALE_MS) {
       return { catalog: cached.catalog, stale: true };
     }
@@ -285,18 +295,4 @@ export async function loadProviderCatalog(
   request ??= createSharedRequest(cacheKey, provider, base);
   request.subscribers += 1;
   return subscribeToCatalogRequest(request, cacheKey, cached, cancellable);
-}
-
-export function cancelProviderCatalogRequests(): void {
-  for (const request of pending.values()) {
-    request.cancellable.cancel();
-  }
-  pending.clear();
-}
-export function cancelProviderCatalogRequest(key: string): void {
-  const request = pending.get(key);
-  request?.cancellable.cancel();
-  if (request !== undefined) {
-    pending.delete(key);
-  }
 }

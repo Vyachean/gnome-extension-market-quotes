@@ -43,7 +43,9 @@ function queryInfo(file: Gio.File): Gio.FileInfo {
 }
 
 function isNotFound(error: unknown): boolean {
-  return error instanceof GLib.Error && error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND);
+  return (
+    error instanceof GLib.Error && error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND)
+  );
 }
 
 function currentUid(): number {
@@ -82,7 +84,46 @@ function cacheFile(): Gio.File | undefined {
     : directory.get_child("provider-catalog-v1.json");
 }
 
-function safeCacheFile(): Gio.File | undefined {
+function trustedRoot(root: Gio.File, rootPath: string, owner: number): boolean {
+  try {
+    if (queryInfo(root).get_attribute_uint32("unix::uid") !== owner) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  let ancestor = Gio.File.new_for_path("/");
+  for (const part of rootPath.split("/").filter(Boolean)) {
+    ancestor = ancestor.get_child(part);
+    if (!safeDirectory(ancestor, owner, false)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function ensurePrivateDirectory(directory: Gio.File, owner: number, create: boolean): boolean {
+  try {
+    const info = queryInfo(directory);
+    const mode = info.get_attribute_uint32("unix::mode");
+    return (
+      info.get_file_type() === Gio.FileType.DIRECTORY &&
+      info.get_attribute_uint32("unix::uid") === owner &&
+      // oxlint-disable-next-line eslint/no-bitwise -- checking POSIX mode bits
+      (mode & GROUP_OR_OTHER_ACCESS) === 0
+    );
+  } catch (error: unknown) {
+    if (!isNotFound(error) || !create) {
+      return false;
+    }
+  }
+  return (
+    GLib.mkdir(directory.get_path() ?? "", PRIVATE_DIRECTORY_MODE) === 0 &&
+    safeDirectory(directory, owner, true)
+  );
+}
+
+function safeCacheFile(createDirectory = false): Gio.File | undefined {
   const file = cacheFile();
   if (file === undefined) {
     return undefined;
@@ -97,20 +138,11 @@ function safeCacheFile(): Gio.File | undefined {
     return undefined;
   }
   const owner = currentUid();
-  let ancestor = Gio.File.new_for_path("/");
-  for (const part of rootPath.split("/").filter(Boolean)) {
-    ancestor = ancestor.get_child(part);
-    if (!safeDirectory(ancestor, owner, false)) {
-      return undefined;
-    }
-  }
-  if (!safeDirectory(directory, owner, true)) {
-    if (GLib.mkdir_with_parents(directory.get_path() ?? "", PRIVATE_DIRECTORY_MODE) !== 0) {
-      return undefined;
-    }
-    if (!safeDirectory(directory, owner, true)) {
-      return undefined;
-    }
+  if (
+    !trustedRoot(root, rootPath, owner) ||
+    !ensurePrivateDirectory(directory, owner, createDirectory)
+  ) {
+    return undefined;
   }
   try {
     const info = queryInfo(file);
@@ -165,15 +197,7 @@ export async function readProviderCatalogCache(): Promise<Uint8Array | undefined
     if (file === undefined) {
       return undefined;
     }
-    let info: Gio.FileInfo;
-    try {
-      info = queryInfo(file);
-    } catch (error: unknown) {
-      if (isNotFound(error)) {
-        return undefined;
-      }
-      return undefined;
-    }
+    const info = queryInfo(file);
     if (info.get_size() > MAX_CACHE_BYTES) {
       return undefined;
     }
@@ -223,7 +247,7 @@ export async function writeProviderCatalogCache(bytes: Uint8Array): Promise<void
   if (bytes.length > MAX_CACHE_BYTES) {
     return;
   }
-  const file = safeCacheFile();
+  const file = safeCacheFile(true);
   if (file === undefined || safeCacheFile() === undefined) {
     return;
   }
