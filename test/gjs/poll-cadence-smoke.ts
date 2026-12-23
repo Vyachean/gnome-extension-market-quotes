@@ -13,13 +13,9 @@ function assert(condition: boolean, message: string): void {
 function subscriber(
   base: string,
   quote: string,
-  interval?: number,
-  receive?: (value: number) => void,
+  interval: number,
+  receive: (value: number) => void,
 ): Subscriber {
-  const options = { api: "coinbase", attribute: "last", base, format: "{v}", quote };
-  if (interval !== undefined) {
-    Object.assign(options, { update_interval: interval });
-  }
   return {
     onUpdateError: () => {
       // No UI is needed.
@@ -27,26 +23,27 @@ function subscriber(
     onUpdatePriceData: (prices) => {
       const [price] = prices;
       if (price !== undefined) {
-        receive?.(price.value);
+        receive(price.value);
       }
     },
     onUpdateStart: () => {
       // No UI is needed.
     },
-    options,
+    options: {
+      api: "coinbase",
+      attribute: "last",
+      base,
+      format: "{v}",
+      quote,
+      update_interval: interval,
+    },
   };
 }
 
-function controlledTimer(now: () => number): PollTimer & {
-  advanceTo: (time: number) => void;
-  readonly active: number;
-} {
+function controlledTimer(now: () => number): PollTimer & { advanceTo: (time: number) => void } {
   let nextId = 1;
   const jobs = new Map<number, { at: number; callback: () => void }>();
   return {
-    get active() {
-      return jobs.size;
-    },
     add: (delay, callback) => {
       const id = nextId;
       nextId += 1;
@@ -54,24 +51,23 @@ function controlledTimer(now: () => number): PollTimer & {
       return id;
     },
     advanceTo: (time) => {
-      let iterations = 0;
+      let steps = 0;
       for (;;) {
-        let item: [number, { at: number; callback: () => void }] | undefined;
+        let due: [number, { at: number; callback: () => void }] | undefined;
         for (const entry of jobs.entries()) {
-          if (entry[1].at <= time && (item === undefined || entry[1].at < item[1].at)) {
-            item = entry;
+          if (entry[1].at <= time && (due === undefined || entry[1].at < due[1].at)) {
+            due = entry;
           }
         }
-        if (item === undefined) {
+        if (due === undefined) {
           return;
         }
-        iterations += 1;
-        if (iterations > 20) {
+        steps += 1;
+        if (steps > 30) {
           throw new Error("Fake timer iteration bound exceeded");
         }
-        const [id, job] = item;
-        jobs.delete(id);
-        job.callback();
+        jobs.delete(due[0]);
+        due[1].callback();
       }
     },
     remove: (id) => {
@@ -85,68 +81,216 @@ async function flush(): Promise<void> {
   await Promise.resolve();
 }
 
-export async function checkPollCadence(): Promise<void> {
+async function assertSubscriberCadence(
+  now: (time: number) => void,
+  timer: ReturnType<typeof controlledTimer>,
+  requests: { at: number; url: string }[],
+  btcGel: Subscriber,
+  btcUsd: Subscriber,
+  ethUsd: Subscriber,
+  btcGelValues: number[],
+  btcUsdValues: number[],
+  ethValues: number[],
+): Promise<void> {
+  assert(requests.length === 1 && requests[0]?.at === 0, "Initial BTC request missing");
+  assert(
+    btcGelValues.length === 1 && btcUsdValues.length === 1,
+    "BTC response did not reach both quote subscribers",
+  );
+  now(60_000);
+  timer.advanceTo(60_000);
+  await flush();
+  assert(
+    requests[1]?.url === getProvider("coinbase").getUrl(ethUsd.options),
+    "ETH request did not run at 60 seconds",
+  );
+  assert(ethValues.length === 1, "ETH response missed its subscriber");
+  now(120_000);
+  timer.advanceTo(120_000);
+  await flush();
+  assert(
+    requests[2]?.url === getProvider("coinbase").getUrl(btcGel.options),
+    "BTC did not poll at 120 seconds",
+  );
+  now(180_000);
+  timer.advanceTo(180_000);
+  await flush();
+  assert(
+    requests[3]?.url === getProvider("coinbase").getUrl(btcUsd.options),
+    "Fast BTC subscriber did not make shared URL due at 180 seconds",
+  );
+  assert(
+    requests.filter(({ url }) => url.includes("currency=ETH")).length === 1,
+    "Slow ETH URL polled before its 600-second interval",
+  );
+  assert(
+    btcGelValues.length === 3 && btcUsdValues.length === 3,
+    "A BTC response failed to reach both subscribers",
+  );
+}
+
+async function checkPerSubscriberCadence(reverseBtc: boolean): Promise<void> {
   let now = 0;
   const timer = controlledTimer(() => now);
   setPollTimerForTests(timer);
-  const requests: { at: number; finish: (data: unknown) => void; url: string }[] = [];
-  const values: number[] = [];
+  const requests: { at: number; url: string }[] = [];
+  const btcGelValues: number[] = [];
+  const btcUsdValues: number[] = [];
+  const ethValues: number[] = [];
   const loop = new PollLoop(
     getProvider("coinbase"),
-    (url) =>
-      new Promise((resolve) => {
-        requests.push({
-          at: now,
-          finish: (data) => {
-            resolve(data);
-          },
-          url,
-        });
-      }),
+    (url) => {
+      requests.push({ at: now, url });
+      const currency = /[?&]currency=(?<currency>[^&]+)/u.exec(url)?.groups?.["currency"];
+      const data =
+        currency === "ETH"
+          ? { currency: "ETH", rates: { USD: "300" } }
+          : { currency: "BTC", rates: { GEL: "100", USD: "200" } };
+      return Promise.resolve({ data });
+    },
     () => now,
   );
-  const btcGEL = subscriber("BTC", "GEL", 5, (value) => {
-    values.push(value);
+  const btcGel = subscriber("BTC", "GEL", 600, (value) => {
+    btcGelValues.push(value);
   });
-  const btcUSD = subscriber("BTC", "USD", 5, (value) => {
-    values.push(value);
+  const btcUsd = subscriber("BTC", "USD", 5, (value) => {
+    btcUsdValues.push(value);
   });
-  const ethUSD = subscriber("ETH", "USD", 5, (value) => {
-    values.push(value);
+  const ethUsd = subscriber("ETH", "USD", 600, (value) => {
+    ethValues.push(value);
   });
+  const btcSubscribers = reverseBtc ? [btcUsd, btcGel] : [btcGel, btcUsd];
   try {
-    loop.setSubscribers([btcGEL, btcUSD, ethUSD], "cadence-test");
+    loop.setSubscribers([...btcSubscribers, ethUsd], "cadence-test");
     timer.advanceTo(0);
-    assert(requests.length === 1, "Same Coinbase URL was requested more than once");
-    assert(
-      requests[0]?.url === getProvider("coinbase").getUrl(btcGEL.options),
-      "Unexpected exact Coinbase URL",
-    );
-    requests[0]?.finish({ data: { currency: "BTC", rates: { GEL: "100", USD: "200" } } });
     await flush();
-    assert(values.join(",") === "100,200", "Shared URL response missed a quote subscriber");
-    now = 59_999;
-    timer.advanceTo(now);
-    assert(requests.length === 1, "Poll started before provider minimum interval");
-    now = 60_000;
-    timer.advanceTo(now);
-    assert(requests.length === 2, "Different URL was not serviced when due");
-    assert(
-      requests[1]?.url === getProvider("coinbase").getUrl(ethUSD.options),
-      "Due fairness selected wrong URL",
+    await assertSubscriberCadence(
+      (time) => {
+        now = time;
+      },
+      timer,
+      requests,
+      btcGel,
+      btcUsd,
+      ethUsd,
+      btcGelValues,
+      btcUsdValues,
+      ethValues,
     );
-    requests[1]?.finish({ data: { currency: "ETH", rates: { USD: "300" } } });
-    await flush();
-    now = 119_999;
-    timer.advanceTo(now);
-    assert(requests.length === 2, "Slow URL was polled before its provider minimum");
-    now = 120_000;
-    timer.advanceTo(now);
-    assert(requests.length === 3, "Slow URL did not receive its ordinary due poll");
-    assert(timer.active <= 1, "More than one poll timer source is active");
   } finally {
     loop.destroy();
     setPollTimerForTests(undefined);
   }
   assert(activeSourceCount() === 0, "Cadence fixture left GLib sources running");
+}
+
+async function checkPostReconfiguration(
+  getNow: () => number,
+  setNow: (time: number) => void,
+  timer: ReturnType<typeof controlledTimer>,
+  requests: { at: number; finish: (value: unknown) => void; url: string }[],
+  loop: PollLoop,
+  btc: Subscriber,
+  eth: Subscriber,
+  btcValues: number[],
+  ethValues: number[],
+): Promise<void> {
+  setNow(189_999);
+  timer.advanceTo(getNow());
+  assert(requests.length === 2, "Provider minimum was bypassed for the newly added ETH URL");
+  setNow(190_000);
+  timer.advanceTo(getNow());
+  assert(
+    requests.length === 3 && requests[2]?.url === getProvider("coinbase").getUrl(eth.options),
+    "ETH did not run at the provider minimum after BTC completion",
+  );
+  requests[2]?.finish({ data: { currency: "ETH", rates: { USD: "300" } } });
+  await flush();
+  setNow(729_999);
+  timer.advanceTo(getNow());
+  assert(requests.length === 3, "BTC interval lengthening did not reschedule from completion");
+  setNow(730_000);
+  timer.advanceTo(getNow());
+  assert(
+    requests.length === 4 && requests[3]?.url === getProvider("coinbase").getUrl(btc.options),
+    "BTC did not resume at 730 seconds",
+  );
+  loop.requestRefresh(btc);
+  timer.advanceTo(getNow());
+  assert(requests.length === 4, "Manual queue bypassed provider minimum");
+  assert(btcValues.length > 0, "BTC response did not reach its subscriber");
+  assert(ethValues.length === 1, "ETH response did not reach its subscriber");
+}
+
+async function checkIntervalReconfiguration(): Promise<void> {
+  let now = 0;
+  const timer = controlledTimer(() => now);
+  setPollTimerForTests(timer);
+  const requests: { at: number; finish: (value: unknown) => void; url: string }[] = [];
+  const loop = new PollLoop(
+    getProvider("coinbase"),
+    (url) =>
+      new Promise((resolve) => {
+        requests.push({ at: now, finish: resolve, url });
+      }),
+    () => now,
+  );
+  const btcValues: number[] = [];
+  const ethValues: number[] = [];
+  const btcSlow = subscriber("BTC", "USD", 600, (value) => {
+    btcValues.push(value);
+  });
+  const btcFast = subscriber("BTC", "USD", 120, (value) => {
+    btcValues.push(value);
+  });
+  const eth = subscriber("ETH", "USD", 600, (value) => {
+    ethValues.push(value);
+  });
+  try {
+    loop.setSubscribers([btcSlow], "cadence-test");
+    timer.advanceTo(0);
+    assert(requests.length === 1, "Initial BTC request missing");
+    requests[0]?.finish({ data: { currency: "BTC", rates: { USD: "100" } } });
+    await flush();
+    now = 100_000;
+    loop.setSubscribers([btcFast], "cadence-test");
+    now = 119_999;
+    timer.advanceTo(now);
+    assert(requests.length === 1, "Shortened cadence polled before 120 seconds");
+    now = 120_000;
+    timer.advanceTo(now);
+    assert(
+      requests.length === 2 && requests[1]?.at === 120_000,
+      "Idle timer was not rescheduled to 120 seconds",
+    );
+    loop.setSubscribers([btcSlow], "cadence-test");
+    assert(requests.length === 2, "Interval change cancelled or duplicated the held BTC request");
+    requests[1]?.finish({ data: { currency: "BTC", rates: { USD: "101" } } });
+    now = 130_000;
+    await flush();
+    loop.setSubscribers([btcSlow, eth], "cadence-test");
+    await checkPostReconfiguration(
+      () => now,
+      (time) => {
+        now = time;
+      },
+      timer,
+      requests,
+      loop,
+      btcSlow,
+      eth,
+      btcValues,
+      ethValues,
+    );
+  } finally {
+    loop.destroy();
+    setPollTimerForTests(undefined);
+  }
+  assert(activeSourceCount() === 0, "Cadence fixture left GLib sources running");
+}
+
+export async function checkPollCadence(): Promise<void> {
+  await checkPerSubscriberCadence(false);
+  await checkPerSubscriberCadence(true);
+  await checkIntervalReconfiguration();
 }
