@@ -4,6 +4,7 @@ import { getJSON } from "../http.js";
 import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
+import { parsePersistedCatalogEnvelope } from "./provider-catalog-cache-parser.js";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -12,7 +13,8 @@ const FRESH_HOURS = 6;
 const STALE_DAYS = 30;
 const MAX_CACHE_PROVIDERS = 8;
 const FRESH_MS = FRESH_HOURS * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
-const STALE_MS = STALE_DAYS * 24 * 60 * 60 * MILLISECONDS_PER_SECOND;
+const HOURS_PER_DAY = 24;
+const STALE_MS = STALE_DAYS * HOURS_PER_DAY * FRESH_MS;
 const CACHE_VERSION = 1;
 const MAX_CACHE_BYTES = 4 * 1024 * 1024;
 const MAX_CATALOG_PAIRS = 20_000;
@@ -32,6 +34,8 @@ const pending = new Map<string, SharedRequest>();
 let fetchCatalog = getJSON;
 let persistentRead: Promise<void> | undefined;
 let pendingSave: Promise<void> | undefined;
+let saveDirty = false;
+let persistenceEnabled = true;
 
 function queryInfo(file: Gio.File): Gio.FileInfo {
   return file.query_info(
@@ -136,6 +140,7 @@ function safeCacheFile(): Gio.File | undefined {
 }
 
 function readPersistentCache(): Promise<void> {
+  if (!persistenceEnabled) return Promise.resolve();
   persistentRead ??= readPersistentCacheOnce();
   return persistentRead;
 }
@@ -143,23 +148,15 @@ function readPersistentCache(): Promise<void> {
 async function readPersistentCacheOnce(): Promise<void> {
   try {
     const file = safeCacheFile();
-    if (file === undefined) {
-      return;
-    }
+    if (file === undefined) return;
     const info = queryInfo(file);
-    if (
-      info.get_file_type() !== Gio.FileType.REGULAR ||
-      (info.get_attribute_uint32("unix::mode") & 0o077) !== 0 ||
-      info.get_size() > MAX_CACHE_BYTES
-    ) {
-      return;
-    }
+    if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > MAX_CACHE_BYTES) return;
     const stream = await new Promise<Gio.FileInputStream>((resolve, reject) => {
       file.read_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
         try {
           resolve(file.read_finish(result));
         } catch (error: unknown) {
-          reject(error);
+          reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
     });
@@ -172,30 +169,18 @@ async function readPersistentCacheOnce(): Promise<void> {
             try {
               resolve(stream.read_bytes_finish(result));
             } catch (error: unknown) {
-              reject(error);
+              reject(error instanceof Error ? error : new Error(String(error)));
             }
           });
         });
         const data = chunk.get_data();
-        if (data === null || data.length === 0) {
-          break;
-        }
+        if (data === null || data.length === 0) break;
         length += data.length;
-        if (length > MAX_CACHE_BYTES) {
-          return;
-        }
+        if (length > MAX_CACHE_BYTES) return;
         chunks.push(data);
       }
     } finally {
-      await new Promise<void>((resolve) => {
-        stream.close_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
-          try {
-            stream.close_finish(result);
-          } finally {
-            resolve();
-          }
-        });
-      });
+      await closeStream(stream);
     }
     const bytes = new Uint8Array(length);
     let offset = 0;
@@ -204,120 +189,38 @@ async function readPersistentCacheOnce(): Promise<void> {
       offset += chunk.length;
     }
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return;
-    }
-    const doc = parsed as Record<string, unknown>;
-    if (
-      doc["version"] !== CACHE_VERSION ||
-      !Array.isArray(doc["entries"]) ||
-      doc["entries"].length > MAX_CACHE_PROVIDERS
-    ) {
-      return;
-    }
-    const now = Date.now();
-    for (const raw of doc["entries"]) {
-      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-        continue;
-      }
-      const entry = raw as Record<string, unknown>;
-      if (
-        typeof entry["key"] !== "string" ||
-        typeof entry["base"] !== "string" ||
-        typeof entry["conditioned"] !== "boolean" ||
-        typeof entry["fetchedAt"] !== "number" ||
-        !Number.isSafeInteger(entry["fetchedAt"]) ||
-        entry["fetchedAt"] > now ||
-        now - entry["fetchedAt"] > STALE_MS
-      ) {
-        continue;
-      }
-      try {
-        const provider = getProvider(entry["key"]);
-        const normalizedBase = provider.catalogBaseConditioned
-          ? validateSymbol(entry["base"]).toUpperCase()
-          : "";
-        const expectedKey = provider.catalogBaseConditioned
-          ? `${entry["key"]}:${normalizedBase}`
-          : entry["key"];
-        if (
-          entry["conditioned"] !== provider.catalogBaseConditioned ||
-          entry["base"] !== normalizedBase ||
-          entry["key"] !== entry["key"].trim() ||
-          catalogCacheKey(entry["key"], provider.catalogBaseConditioned, normalizedBase) !==
-            expectedKey
-        ) {
-          continue;
-        }
-        const value = entry["catalog"];
-        if (typeof value !== "object" || value === null || Array.isArray(value)) {
-          continue;
-        }
-        const catalog = value as Record<string, unknown>;
-        if (catalog["kind"] === "base-quotes" || catalog["kind"] === "base-targets") {
-          if (
-            !provider.catalogBaseConditioned ||
-            catalog["base"] !== normalizedBase ||
-            !Array.isArray(catalog["quotes"]) ||
-            catalog["quotes"].length === 0 ||
-            catalog["quotes"].length > MAX_QUOTE_SUGGESTIONS ||
-            !catalog["quotes"].every(
-              (symbol) => typeof symbol === "string" && validateSymbol(symbol) === symbol,
-            )
-          ) {
-            continue;
-          }
-        } else {
-          if (
-            provider.catalogBaseConditioned ||
-            (catalog["kind"] !== undefined && catalog["kind"] !== "pairs") ||
-            !Array.isArray(catalog["pairs"]) ||
-            catalog["pairs"].length === 0 ||
-            catalog["pairs"].length > MAX_CATALOG_PAIRS ||
-            typeof catalog["exhaustive"] !== "boolean"
-          ) {
-            continue;
-          }
-          if (
-            !catalog["pairs"].every((pair) => {
-              if (typeof pair !== "object" || pair === null || Array.isArray(pair)) {
-                return false;
-              }
-              const row = pair as Record<string, unknown>;
-              try {
-                return (
-                  typeof row["base"] === "string" &&
-                  typeof row["quote"] === "string" &&
-                  validateSymbol(row["base"]) === row["base"] &&
-                  validateSymbol(row["quote"]) === row["quote"] &&
-                  (row["baseName"] === undefined ||
-                    (typeof row["baseName"] === "string" && row["baseName"].length <= 128)) &&
-                  (row["quoteName"] === undefined ||
-                    (typeof row["quoteName"] === "string" && row["quoteName"].length <= 128))
-                );
-              } catch {
-                return false;
-              }
-            })
-          ) {
-            continue;
-          }
-        }
-        cache.set(expectedKey, {
-          catalog: value as ProviderSuggestions,
-          fetchedAt: entry["fetchedAt"],
-        });
-      } catch {
-        /* Ignore malformed individual entries. */
-      }
+    const entries = parsePersistedCatalogEnvelope(parsed);
+    if (entries === undefined) return;
+    for (const entry of entries) {
+      const cacheKey = catalogCacheKey(entry.key, entry.conditioned, entry.base);
+      cache.set(cacheKey, { catalog: entry.catalog, fetchedAt: entry.fetchedAt });
     }
   } catch {
-    /* Missing or invalid files are cold cache misses. */
+    // Invalid or inaccessible cache files are cold misses.
   }
 }
 
+function closeStream(stream: Gio.FileInputStream): Promise<void> {
+  return new Promise((resolve) => {
+    stream.close_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
+      try {
+        stream.close_finish(result);
+      } finally {
+        resolve();
+      }
+    });
+  });
+}
+
 function writePersistentCache(): Promise<void> {
-  pendingSave ??= writePersistentCacheOnce().finally(() => {
+  saveDirty = true;
+  if (pendingSave !== undefined) return pendingSave;
+  pendingSave = (async () => {
+    do {
+      saveDirty = false;
+      await writePersistentCacheOnce();
+    } while (saveDirty);
+  })().finally(() => {
     pendingSave = undefined;
   });
   return pendingSave;
@@ -339,10 +242,13 @@ async function writePersistentCacheOnce(): Promise<void> {
         key: split < 0 ? key : key.slice(0, split),
       };
     });
-    const bytes = new TextEncoder().encode(JSON.stringify({ entries, version: CACHE_VERSION }));
-    if (bytes.length > MAX_CACHE_BYTES) {
-      return;
+    let bytes = new TextEncoder().encode(JSON.stringify({ entries, version: CACHE_VERSION }));
+    while (bytes.length > MAX_CACHE_BYTES && entries.length > 0) {
+      entries.shift();
+      const trimmed = new TextEncoder().encode(JSON.stringify({ entries, version: CACHE_VERSION }));
+      bytes = trimmed;
     }
+    if (bytes.length > MAX_CACHE_BYTES) return;
     if (safeCacheFile() === undefined) {
       return;
     }
@@ -390,8 +296,10 @@ export async function readCachedProviderCatalog(
 export function setCatalogFetcherForTests(
   fetcher: typeof getJSON | undefined,
   preserveCache = false,
+  allowPersistence = false,
 ): void {
   fetchCatalog = fetcher ?? getJSON;
+  persistenceEnabled = fetcher === undefined || allowPersistence;
   persistentRead = undefined;
   if (!preserveCache) {
     cache.clear();

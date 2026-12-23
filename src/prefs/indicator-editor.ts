@@ -126,10 +126,10 @@ function addFields(
     setFieldFeedback(quoteEntry, options.quote, translate);
     changed();
   });
-  let providerChanged = (): void => {};
+  let providerChanged: (() => void) | undefined;
   row.add_row(
     providerRow(options, translate, changed, () => {
-      providerChanged();
+      providerChanged?.();
     }),
   );
   row.add_row(baseEntry);
