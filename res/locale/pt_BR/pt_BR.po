@@ -125,8 +125,7 @@ msgstr ""
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
-"A corretora retornou dados inválidos. Isso pode ser temporário.continuam "
-"disponíveis"
+"A corretora retornou dados inválidos. Isso pode ser temporário."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."

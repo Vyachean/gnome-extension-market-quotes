@@ -123,8 +123,7 @@ msgstr "Превышен лимит запросов к бирже. Данные
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
-"Биржа вернула некорректные данные. Возможно, это временная проблема.прежнему "
-"доступен"
+"Биржа вернула некорректные данные. Возможно, это временная проблема."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."

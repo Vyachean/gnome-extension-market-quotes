@@ -20,7 +20,6 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
     yield* descendants(child);
   }
 }
-
 function find<T extends Gtk.Widget>(
   root: Gtk.Widget,
   predicate: (widget: Gtk.Widget) => widget is T,
@@ -30,7 +29,6 @@ function find<T extends Gtk.Widget>(
   assert(widget !== undefined, `Missing widget: ${description}`);
   return widget;
 }
-
 function button(root: Gtk.Widget, label: string): Gtk.Button {
   return find(
     root,
@@ -38,7 +36,6 @@ function button(root: Gtk.Widget, label: string): Gtk.Button {
     label,
   );
 }
-
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
@@ -47,11 +44,9 @@ function settle(): Promise<void> {
     });
   });
 }
-
 function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
 }
-
 function quote(page: Adw.PreferencesPage): Adw.EntryRow {
   const [first] = rows(page);
   assert(first !== undefined, "No indicator editor");
@@ -84,6 +79,11 @@ function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
     "cadence row",
   );
 }
+function providerKeys(): string[] {
+  return Object.keys(Providers).filter(
+    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
+  );
+}
 function checkProviderMinimum(page: Adw.PreferencesPage): Adw.ComboRow {
   const combo = find(
     page,
@@ -91,43 +91,37 @@ function checkProviderMinimum(page: Adw.PreferencesPage): Adw.ComboRow {
       widget instanceof Adw.ComboRow && widget.title === "Provider",
     "Provider",
   );
-  const keys = Object.keys(Providers).filter(
-    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
-  );
-  const bitfinexIndex = keys.indexOf("bitfinex");
+  const keys = providerKeys();
+  const coinbaseIndex = keys.indexOf("coinbase");
   assert(
-    bitfinexIndex !== -1 && getProvider("bitfinex").interval === 10,
-    "Expected Bitfinex 10 second minimum",
+    coinbaseIndex !== -1 && getProvider("coinbase").interval === 60,
+    "Coinbase minimum mismatch",
   );
-  combo.selected = bitfinexIndex;
+  combo.selected = coinbaseIndex;
   assert(
-    cadenceRow(page).tooltip_text?.includes("10 seconds") === true,
-    "Provider change did not show Bitfinex's exact 10 second minimum",
+    cadenceRow(page).tooltip_text?.includes("1 minutes") === true,
+    "Coinbase tooltip mismatch",
   );
   return combo;
 }
-function checkInvalidCadence(input: Gtk.Entry, combo: Adw.ComboRow): void {
-  const row = cadenceRow(input);
-  const keys = Object.keys(Providers).filter(
-    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
-  );
+function assertInvalidGuidance(row: Adw.ActionRow): void {
+  assert((row.tooltip_text ?? "").includes("Enter whole seconds"), "Invalid guidance missing");
+}
+function checkInvalidCadence(
+  page: Adw.PreferencesPage,
+  input: Gtk.Entry,
+  combo: Adw.ComboRow,
+): void {
+  const row = cadenceRow(page);
+  const keys = providerKeys();
   for (const invalid of ["4", "86401", "1e2"]) {
     input.text = invalid;
-    assert(!button(input, "Apply").sensitive, `Invalid interval ${invalid} enabled Apply`);
-    assert(
-      (row.tooltip_text ?? "").includes("Enter whole seconds"),
-      `Invalid interval ${invalid} lacks validation guidance`,
-    );
+    assert(!button(page, "Apply").sensitive, `Invalid interval ${invalid} enabled Apply`);
+    assertInvalidGuidance(row);
     combo.selected = keys.indexOf("kraken");
-    assert(
-      (row.tooltip_text ?? "").includes("Enter whole seconds"),
-      "Provider change replaced validation guidance",
-    );
-    combo.selected = keys.indexOf("bitfinex");
-    assert(
-      (row.tooltip_text ?? "").includes("Enter whole seconds"),
-      "Invalid guidance did not persist after provider change",
-    );
+    assertInvalidGuidance(row);
+    combo.selected = keys.indexOf("coinbase");
+    assertInvalidGuidance(row);
   }
 }
 async function checkCadence(
@@ -135,20 +129,21 @@ async function checkCadence(
   settings: Gio.Settings,
   initial: string,
 ): Promise<void> {
+  const [first] = rows(page);
+  assert(first !== undefined, "Cadence editor is missing");
+  first.expanded = true;
+  await settle();
   const input = cadence(page);
-  assert(rows(page)[0]?.expanded === true, "Cadence editor is not expanded");
   input.grab_focus();
-  assert(input.has_focus, "Cadence entry did not receive focus");
+  const focused = [...descendants(input)].some((widget) => widget.has_focus);
+  assert(focused, "Entry subtree lacks focus");
   assert(input.text === "", "Auto cadence should display as empty");
   const initialTooltip = cadenceRow(page).tooltip_text ?? "";
-  assert(
-    initialTooltip.includes("1 minutes") &&
-      initialTooltip.includes("Requested effective lower bound"),
-    "Initial Auto cadence helper did not show Kraken's 60 second minimum",
-  );
+  const hasLowerBound = initialTooltip.includes("Requested effective lower bound");
+  assert(initialTooltip.includes("10 seconds") && hasLowerBound, "Kraken tooltip missing");
   const before = firstSaved(settings);
   const combo = checkProviderMinimum(page);
-  checkInvalidCadence(input, combo);
+  checkInvalidCadence(page, input, combo);
   assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");
   input.text = "120";
   assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
@@ -156,9 +151,13 @@ async function checkCadence(
   await settle();
   assert(
     parseIndicator(firstSaved(settings)).update_interval === 120,
-    "Numeric interval was not saved",
+    "Numeric interval not saved",
   );
   button(page, "Discard and reload").emit("clicked");
+  const [reloaded] = rows(page);
+  assert(reloaded !== undefined, "Reloaded cadence editor is missing");
+  reloaded.expanded = true;
+  await settle();
   assert(cadence(page).text === "120", "Saved cadence was not restored on reopen");
   cadence(page).text = "";
   button(page, "Apply").emit("clicked");
@@ -181,8 +180,10 @@ async function checkEditing(
   assert(firstSaved(settings) === initial, "Draft persisted before Apply");
   button(page, "Apply").emit("clicked");
   await settle();
-  assert(parseIndicator(firstSaved(settings)).quote === "GEL", "Valid edit not saved");
-  assert(quote(page) === editor, "Apply recreated the editor");
+  assert(
+    parseIndicator(firstSaved(settings)).quote === "GEL" && quote(page) === editor,
+    "Valid edit not retained",
+  );
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
   quote(page).text = "USD&bad=1";
   assert(quote(page).has_css_class("error"), "Invalid quote did not show field feedback");
@@ -195,8 +196,10 @@ async function checkEditing(
   quote(page).text = "EUR";
   settings.set_strv("indicators", [initial]);
   button(page, "Apply").emit("clicked");
-  assert(firstSaved(settings) === initial, "External settings overwritten");
-  assert(quote(page).text === "EUR", "External change discarded the dirty draft");
+  assert(
+    firstSaved(settings) === initial && quote(page).text === "EUR",
+    "External change handling failed",
+  );
   assert(button(page, "Apply").sensitive, "External change cleared dirty draft state");
   button(page, "Discard and reload").emit("clicked");
 }

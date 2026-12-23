@@ -128,8 +128,7 @@ msgstr ""
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
-"La plataforma devolvió datos no válidos. Esto puede ser temporal.manuales "
-"siguen disponibles"
+"La plataforma devolvió datos no válidos. Esto puede ser temporal."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."
