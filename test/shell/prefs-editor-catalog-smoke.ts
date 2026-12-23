@@ -70,14 +70,18 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
   );
   assert(editor instanceof Adw.ExpanderRow, "Catalog editor missing");
-  editor.expanded = true;
   const pair = deferred<unknown>();
   setCatalogFetcherForTests(() => pair.promise);
   editor.expanded = true;
   const base = baseEntry(editor);
   base.grab_focus();
   await settleCatalogPromises();
-  baseEntry(editor).text = "ETH";
+  const savedBefore = saved(settings);
+  const quote = find(
+    editor,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
   pair.resolve({
     error: [],
     result: {
@@ -86,13 +90,32 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
     },
   });
   await settleCatalogPromises();
+  quote.grab_focus();
+  await settleCatalogPromises();
+  const popover = find(
+    editor,
+    (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
+    "suggestions popover",
+  );
+  assert(popover.get_visible(), "Populated pair suggestions did not open");
+  const choices = [...descendants(popover)].filter(
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
+  );
+  const euro = choices.find((choice) => choice.label === "EUR");
+  assert(euro instanceof Gtk.Button, "Expected base-conditioned EUR suggestion missing");
+  euro.emit("clicked");
+  assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
+  assert(saved(settings) === savedBefore, "Suggestion selection persisted before Apply");
+  quote.text = "JPY";
+  assert(quote.text === "JPY", "Manual quote edit after selection was lost");
+  assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
   assert(
     [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
     "Separate market dropdowns were rendered",
   );
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
-  assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
+  assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
 }
 
 async function checkCexioEvidenceStatus(

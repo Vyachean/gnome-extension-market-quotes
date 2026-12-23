@@ -7,10 +7,13 @@ import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
 import { catalogCandidates } from "./catalog-candidates.js";
+import { attachSuggestionKeys, attachTextChanges } from "./inline-market-completion-keys.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
 import type { Translate } from "./indicator-editor.js";
 
 const BASE_DEBOUNCE_MS = 350;
+const MAX_SUGGESTIONS = 12;
+const SUGGESTIONS_HEIGHT = 240;
 type Field = "base" | "quote";
 interface CompletionField {
   readonly field: Field;
@@ -48,6 +51,12 @@ function cancel(context: CompletionContext): void {
   context.requestKey = undefined;
 }
 
+function selectSuggestion(state: CompletionField, value: string): void {
+  state.row.text = value;
+  state.dismissed = true;
+  state.popover.popdown();
+}
+
 function refresh(context: CompletionContext): void {
   for (const state of context.fields) {
     clearList(state.list);
@@ -60,11 +69,10 @@ function refresh(context: CompletionContext): void {
       state.row.text,
       context.options.base,
     );
-    for (const value of values) {
+    for (const value of values.slice(0, MAX_SUGGESTIONS)) {
       const item = new Gtk.Button({ halign: Gtk.Align.FILL, has_frame: false, label: value });
       item.connect("clicked", () => {
-        state.row.text = value;
-        state.popover.popdown();
+        selectSuggestion(state, value);
       });
       state.list.append(item);
     }
@@ -169,9 +177,23 @@ function createSuggestionsButton(context: CompletionContext, state: CompletionFi
 function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
   const popover = new Gtk.Popover({ autohide: true, has_arrow: false });
   const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE });
-  popover.set_child(list);
+  const scroller = new Gtk.ScrolledWindow({
+    max_content_height: SUGGESTIONS_HEIGHT,
+    min_content_height: 0,
+    propagate_natural_height: true,
+    vscrollbar_policy: Gtk.PolicyType.AUTOMATIC,
+  });
+  scroller.set_child(list);
+  popover.set_child(scroller);
   popover.set_parent(row);
-  const state: CompletionField = { dismissed: false, field, focused: false, list, popover, row };
+  const state: CompletionField = {
+    dismissed: false,
+    field,
+    focused: false,
+    list,
+    popover,
+    row,
+  };
   context.fields.push(state);
   popover.connect("closed", () => {
     if (state.focused) {
@@ -200,7 +222,22 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
     popover.popdown();
   });
   row.add_controller(focus);
-  row.connect("notify::text", () => {
+  attachSuggestionKeys(
+    row,
+    popover,
+    list,
+    show,
+    () => {
+      state.dismissed = true;
+    },
+    (index) => {
+      const child = list.get_row_at_index(index)?.get_child();
+      if (child instanceof Gtk.Button) {
+        child.emit("clicked");
+      }
+    },
+  );
+  attachTextChanges(row, () => {
     if (isDebouncedBaseRequest(context, field)) {
       context.catalog = undefined;
       cancel(context);

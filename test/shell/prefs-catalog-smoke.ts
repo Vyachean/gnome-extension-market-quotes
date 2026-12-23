@@ -43,6 +43,9 @@ async function checkCacheKeyCapabilities(catalogResponse: unknown): Promise<void
   });
   const pairOne = loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   const pairTwo = loadProviderCatalog("kraken", "ETH", new Gio.Cancellable());
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
   assert(pairFetchCount() === 1, "Pair catalogs across bases did not share a request");
   pairAcrossBases.resolve(catalogResponse);
   await Promise.all([pairOne, pairTwo]);
