@@ -5,6 +5,30 @@ import { notify } from "./poll-targets.js";
 
 const MAX_HISTORY = 2;
 
+function validateObservationDate(observedAt: Date | undefined, receivedDate: Date): void {
+  if (
+    observedAt !== undefined &&
+    observedAt.getTime() >
+      Date.UTC(receivedDate.getUTCFullYear(), receivedDate.getUTCMonth(), receivedDate.getUTCDate())
+  ) {
+    throw new Error("future source date");
+  }
+}
+
+function prependPrice(
+  date: Date,
+  value: number,
+  observedAt: Date | undefined,
+  previous: readonly PriceData[],
+): PriceData[] {
+  const current = observedAt === undefined ? { date, value } : { date, observedAt, value };
+  const isSameObservation =
+    observedAt !== undefined && previous[0]?.observedAt?.getTime() === observedAt.getTime();
+  return isSameObservation
+    ? [current, ...previous.slice(1)].slice(0, MAX_HISTORY)
+    : [current, ...previous].slice(0, MAX_HISTORY);
+}
+
 interface History {
   prices: PriceData[];
   error: Error | undefined;
@@ -103,9 +127,18 @@ export class QuoteHistory {
     receivedAt = date.getTime(),
   ): boolean {
     try {
-      const value = provider.parseData(data, target.ticker);
+      const observation = provider.parseObservation?.(data, target.ticker);
+      const value = observation?.value ?? provider.parseData(data, target.ticker);
+      const observedAt = observation?.observedAt;
+      validateObservationDate(observedAt, date);
       const previous = this.entries.get(target.key)?.prices ?? [];
-      const prices = [{ date, value }, ...previous].slice(0, MAX_HISTORY);
+      if (observedAt !== undefined && previous[0]?.observedAt !== undefined) {
+        const latest = previous[0].observedAt;
+        if (observedAt.getTime() < latest.getTime()) {
+          throw new Error("regressive source date");
+        }
+      }
+      const prices = prependPrice(date, value, observedAt, previous);
       this.entries.set(target.key, { error: undefined, prices, receivedAt, stale: false });
       this.replay(target);
       return true;

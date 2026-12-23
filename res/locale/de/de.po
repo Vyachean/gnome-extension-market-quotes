@@ -258,6 +258,9 @@ msgstr "Kurs ist veraltet"
 msgid "Rate"
 msgstr "Kurs"
 
+msgid "Reference rate date"
+msgstr "Datum des Referenzkurses"
+
 msgid "Refresh"
 msgstr "Aktualisieren"
 

@@ -236,6 +236,9 @@ msgstr ""
 msgid "Rate"
 msgstr ""
 
+msgid "Reference rate date"
+msgstr ""
+
 msgid "Refresh"
 msgstr ""
 

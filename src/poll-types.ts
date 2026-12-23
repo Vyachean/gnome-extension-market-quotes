@@ -2,6 +2,8 @@ import type { BaseProvider } from "./providers/index.js";
 
 export interface PriceData {
   readonly date: Date;
+  /** Provider source observation time; transport receipt remains in date. */
+  readonly observedAt?: Date;
   readonly value: number;
 }
 

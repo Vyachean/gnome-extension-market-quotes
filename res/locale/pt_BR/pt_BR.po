@@ -253,6 +253,9 @@ msgstr "A cotação está desatualizada"
 msgid "Rate"
 msgstr "Cotação"
 
+msgid "Reference rate date"
+msgstr "Data da taxa de referência"
+
 msgid "Refresh"
 msgstr "Atualizar"
 

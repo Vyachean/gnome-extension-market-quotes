@@ -6,6 +6,7 @@ import {
   setCatalogFetcherForTests,
 } from "../../src/prefs/provider-catalog.js";
 import { createCatalogSaver } from "../../src/prefs/provider-catalog-cache-io.js";
+import { catalogCandidates } from "../../src/prefs/catalog-candidates.js";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -67,6 +68,44 @@ async function checkColdWrite(cacheRoot: string): Promise<void> {
   );
 }
 
+async function checkFrankfurterCatalog(): Promise<void> {
+  setCatalogFetcherForTests(
+    () =>
+      Promise.resolve([
+        { base: "USD", date: "2026-12-22", quote: "XAU", rate: 0.0002 },
+        { base: "USD", date: "2026-12-23", quote: "GEL", rate: 2.58 },
+        { base: "USD", date: "2026-12-23", quote: "USD", rate: 1 },
+      ]),
+    false,
+    false,
+  );
+  const result = await loadProviderCatalog("frankfurter", "USD", new Gio.Cancellable());
+  assert(
+    result.catalog.kind === "base-quotes" && result.catalog.base === "USD",
+    "Frankfurter catalog lost its returned base identity",
+  );
+  const suggestions = catalogCandidates(result.catalog, "quote", "", "USD");
+  assert(suggestions.join(",") === "GEL,XAU", "Frankfurter quote suggestions were not sorted");
+  assert(
+    catalogCandidates(result.catalog, "quote", "", "EUR").length === 0,
+    "Frankfurter suggestions ignored the selected base",
+  );
+
+  setCatalogFetcherForTests(
+    () => Promise.resolve([{ base: "USD", date: "2026-02-30", quote: "GEL", rate: 2.58 }]),
+    false,
+    false,
+  );
+  let failedClosed = false;
+  try {
+    await loadProviderCatalog("frankfurter", "USD", new Gio.Cancellable());
+  } catch {
+    failedClosed = true;
+  }
+  assert(failedClosed, "Malformed Frankfurter response was accepted by the catalog loader");
+  setCatalogFetcherForTests(undefined);
+}
+
 export async function checkPersistentCatalogIo(): Promise<void> {
   const originalCacheHome = GLib.getenv("XDG_CACHE_HOME");
   const temp = `${GLib.get_user_cache_dir()}/market-quotes-test-${GLib.uuid_string_random()}`;
@@ -90,6 +129,7 @@ export async function checkPersistentCatalogIo(): Promise<void> {
       // Expected request to be rejected during its backoff window.
     }
     assert(failures === 1, "Failed catalog request was not backed off");
+    await checkFrankfurterCatalog();
     await checkColdWrite(cacheRoot);
     const cacheDir = `${cacheRoot}/market-quotes`;
     const target = `${temp}/target`;

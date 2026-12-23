@@ -68,6 +68,11 @@ export interface Options extends Ticker {
   update_interval?: number;
 }
 
+export interface QuoteObservation {
+  readonly value: number;
+  readonly observedAt: Date;
+}
+
 /** Stateless provider contract. Only validated values cross the price boundary. */
 interface ProviderDefinition {
   readonly apiName: string;
@@ -75,6 +80,7 @@ interface ProviderDefinition {
   readonly interval: number;
   readonly getUrl: (ticker: Ticker) => string;
   readonly getLast: (data: unknown, ticker: Ticker) => unknown;
+  readonly parseObservation?: (data: unknown, ticker: Ticker) => QuoteObservation;
   readonly getDefaultTicker?: () => Ticker;
   readonly getCatalog?: (base?: string) => string;
   readonly parseCatalog?: (data: unknown, base?: string) => ProviderSuggestions;
@@ -83,10 +89,14 @@ interface ProviderDefinition {
   readonly retired?: boolean;
 }
 
-export interface Api extends Omit<Required<ProviderDefinition>, "getCatalog" | "parseCatalog"> {
+export interface Api extends Omit<
+  Required<ProviderDefinition>,
+  "getCatalog" | "parseCatalog" | "parseObservation"
+> {
   readonly getLabel: (ticker: Ticker) => string;
   readonly getTicker: (options: Options) => Ticker;
   readonly parseData: (data: unknown, ticker: Ticker) => number;
+  readonly parseObservation?: ((data: unknown, ticker: Ticker) => QuoteObservation) | undefined;
   readonly loadCatalog: ((data: unknown, base?: string) => ProviderSuggestions) | undefined;
   readonly catalogUrl: ((base?: string) => string) | undefined;
   readonly catalogBaseConditioned: boolean;
@@ -98,6 +108,7 @@ function checkedTicker(ticker: Ticker): Ticker {
 
 export function defineProvider(definition: ProviderDefinition): Api {
   const getDefaultTicker = definition.getDefaultTicker ?? (() => ({ base: "BTC", quote: "USD" }));
+  const { parseObservation } = definition;
   return Object.freeze({
     apiDocs: definition.apiDocs,
     apiName: definition.apiName,
@@ -113,6 +124,17 @@ export function defineProvider(definition: ProviderDefinition): Api {
     loadCatalog: definition.parseCatalog,
     parseData: (data: unknown, ticker: Ticker): number =>
       positivePrice(definition.getLast(data, checkedTicker(ticker))),
+    parseObservation:
+      parseObservation === undefined
+        ? undefined
+        : (data: unknown, ticker: Ticker): QuoteObservation => {
+            const { observedAt, value: rawValue } = parseObservation(data, checkedTicker(ticker));
+            const value = positivePrice(rawValue);
+            if (!(observedAt instanceof Date) || !Number.isFinite(observedAt.getTime())) {
+              throw new TypeError("invalid observation date");
+            }
+            return { observedAt, value };
+          },
     retired: definition.retired ?? false,
   });
 }

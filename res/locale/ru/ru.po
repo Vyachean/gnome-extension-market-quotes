@@ -251,6 +251,9 @@ msgstr "Котировка устарела"
 msgid "Rate"
 msgstr "Курс"
 
+msgid "Reference rate date"
+msgstr "Дата справочного курса"
+
 msgid "Refresh"
 msgstr "Обновить"
 

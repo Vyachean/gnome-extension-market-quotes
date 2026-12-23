@@ -10,12 +10,10 @@ import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import type { MarketIndicator } from "../../src/market-indicator.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
-
+import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
 export const METRICS = {};
-
-// GNOME 51 renamed these states; the GIR package still exposes the old enum names.
 function readStateEnum(value: unknown): { active: number; inactive: number } {
   if (
     typeof value !== "object" ||
@@ -29,18 +27,24 @@ function readStateEnum(value: unknown): { active: number; inactive: number } {
   }
   return { active: value.ACTIVE, inactive: value.INACTIVE };
 }
-
 const states = readStateEnum(ExtensionState);
-
-function hasPriceUpdate(value: unknown): value is Pick<MarketIndicator, "onUpdatePriceData"> {
+function hasPriceUpdate(
+  value: unknown,
+): value is Pick<
+  MarketIndicator,
+  "onUpdatePriceData" | "onUpdateError" | "options" | "setOptions"
+> {
   return (
     typeof value === "object" &&
     value !== null &&
     "onUpdatePriceData" in value &&
-    typeof value.onUpdatePriceData === "function"
+    typeof value.onUpdatePriceData === "function" &&
+    "onUpdateError" in value &&
+    typeof value.onUpdateError === "function" &&
+    "options" in value &&
+    "setOptions" in value
   );
 }
-
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -49,7 +53,6 @@ function wait(milliseconds: number): Promise<void> {
     });
   });
 }
-
 async function until(predicate: () => boolean, description: string): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (predicate()) {
@@ -60,7 +63,6 @@ async function until(predicate: () => boolean, description: string): Promise<voi
   }
   throw new Error(`Timed out: ${description}`);
 }
-
 function state(): unknown {
   const extension: unknown = Main.extensionManager.lookup(UUID);
   if (typeof extension !== "object" || extension === null || !("state" in extension)) {
@@ -68,15 +70,12 @@ function state(): unknown {
   }
   return extension.state;
 }
-
 function indicators(): string[] {
   return Object.keys(Main.panel.statusArea).filter((key) => key.startsWith(PREFIX));
 }
-
 async function count(expected: number): Promise<void> {
   await until(() => indicators().length === expected, `expected ${expected} indicators`);
 }
-
 async function toggle(enabled: boolean): Promise<void> {
   const accepted = enabled
     ? Main.extensionManager.enableExtension(UUID)
@@ -84,11 +83,9 @@ async function toggle(enabled: boolean): Promise<void> {
   assert(accepted, "Extension manager rejected state change");
   await until(() => state() === (enabled ? states.active : states.inactive), "extension state");
 }
-
 function config(base: string, quote: string): string {
   return JSON.stringify({ api: "coinbase", base, format: "{b}/{q} {v}", quote });
 }
-
 function hasLabel(index: number, prefix: string): boolean {
   const button: unknown = Main.panel.statusArea[`${PREFIX}${index}`];
   if (!(button instanceof St.Widget)) {
@@ -102,7 +99,6 @@ function hasLabel(index: number, prefix: string): boolean {
     .get_children()
     .some((child) => child instanceof St.Label && child.text.startsWith(prefix));
 }
-
 async function checkCalculatorInput(base: St.Entry, quote: St.Entry): Promise<void> {
   base.text = "1.25";
   const previousQuote = quote.text;
@@ -137,16 +133,7 @@ async function checkRefreshMenu(): Promise<void> {
     .flatMap((item) => (item instanceof PopupMenu.PopupMenuItem ? [item.label.text] : []));
   assert(labels.includes("Refresh"), "Native menu has no Refresh action");
   assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
-  const entries = menu.box
-    .get_children()
-    .flatMap((item) =>
-      item instanceof PopupMenu.PopupBaseMenuItem
-        ? item.get_children().filter((child) => child instanceof St.Entry)
-        : [],
-    );
-  assert(entries.length === 2, "Calculator does not expose two native entries");
-  const [base, quote] = entries;
-  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator entries unavailable");
+  const [base, quote] = frankfurterSmoke.calculatorEntries(menu);
   menu.open();
   await wait(200);
   await checkPopupAlignments(wait);
@@ -154,6 +141,9 @@ async function checkRefreshMenu(): Promise<void> {
   base.text = "123456789012345678901234567890";
   await wait(200);
   const typedWidth = menu.actor.get_width();
+  quote.text = "123456.789";
+  await wait(200);
+  const largeQuoteWidth = menu.actor.get_width();
   const extension: unknown = Main.extensionManager.lookup(UUID).stateObj;
   assert(
     typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
@@ -169,13 +159,29 @@ async function checkRefreshMenu(): Promise<void> {
   );
   const indicator: unknown = collection.indicators[0];
   assert(hasPriceUpdate(indicator), "Indicator update unavailable");
-  indicator.onUpdatePriceData([{ date: new Date(), value: 123_456.789 }]);
-  await wait(200);
-  const updatedWidth = menu.actor.get_width();
-  assert(
-    Math.abs(initialWidth - typedWidth) <= 1 && Math.abs(initialWidth - updatedWidth) <= 1,
-    `Calculator popup widths changed: initial=${initialWidth}, typed=${typedWidth}, updated=${updatedWidth}`,
-  );
+  const indicatorButton = Main.panel.statusArea[`${PREFIX}0`];
+  assert(indicatorButton instanceof St.Widget, "Indicator panel button unavailable");
+  const originalApi = indicator.options.api;
+  const originalShowChange = indicator.options.show_change;
+  try {
+    indicator.options.api = "frankfurter";
+    indicator.options.show_change = true;
+    indicator.setOptions(indicator.options);
+    await frankfurterSmoke.checkFrankfurterIndicator(
+      indicator,
+      () => frankfurterSmoke.frankfurterStatus(menu.box),
+      () => frankfurterSmoke.panelStatus(indicatorButton),
+      base,
+      quote,
+      [initialWidth, typedWidth, largeQuoteWidth],
+      () => menu.actor.get_width(),
+      wait,
+    );
+  } finally {
+    indicator.options.api = originalApi;
+    indicator.options.show_change = originalShowChange;
+    indicator.setOptions(indicator.options);
+  }
   base.text = "1.25";
   assert(base.text === "1.25", "Base entry rejected typed text");
   assert(menu.isOpen, "Typing in calculator closed the popup");
@@ -184,7 +190,6 @@ async function checkRefreshMenu(): Promise<void> {
   await checkCalculatorInput(base, quote);
   menu.close();
 }
-
 async function checkConfig(settings: Gio.Settings, rows: readonly [string, string]): Promise<void> {
   const [first, second] = rows;
   settings.set_strv("indicators", [...rows]);
@@ -209,7 +214,6 @@ async function checkConfig(settings: Gio.Settings, rows: readonly [string, strin
   settings.set_strv("indicators", [...rows]);
   await count(2);
 }
-
 async function checkCycle(settings: Gio.Settings, valid: readonly [string, string]): Promise<void> {
   await toggle(false);
   await count(0);
@@ -222,7 +226,6 @@ async function checkCycle(settings: Gio.Settings, valid: readonly [string, strin
   settings.set_strv("indicators", [...valid]);
   await count(2);
 }
-
 async function checkLimit(settings: Gio.Settings, rows: readonly [string, string]): Promise<void> {
   const [first, second] = rows;
   const start = GLib.get_monotonic_time();
@@ -235,7 +238,6 @@ async function checkLimit(settings: Gio.Settings, rows: readonly [string, string
   settings.set_strv("indicators", [...rows]);
   await count(rows.length);
   const restored = GLib.get_monotonic_time();
-  // Report elapsed time, not CPU time; keep these observations out of pass/fail thresholds.
   print(
     `MARKET_QUOTES_CAPACITY_METRICS ${JSON.stringify({
       activateMicroseconds: populated - start,
@@ -244,7 +246,6 @@ async function checkLimit(settings: Gio.Settings, rows: readonly [string, string
     })}`,
   );
 }
-
 async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
   await toggle(false);
   await count(0);
@@ -262,7 +263,6 @@ async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
   assert(settings.get_strv("indicators")[0] === legacy, "Legacy settings overwritten");
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Malformed legacy row removed");
   assert(!settings.get_boolean("first-run"), "First-run completion not recorded");
-
   await toggle(false);
   settings.set_strv("indicators", []);
   settings.set_boolean("first-run", true);
@@ -271,7 +271,6 @@ async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
   assert(settings.get_strv("indicators").length === 0, "Explicit empty configuration overwritten");
   assert(!settings.get_boolean("first-run"), "Empty configuration did not finish first run");
 }
-
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });

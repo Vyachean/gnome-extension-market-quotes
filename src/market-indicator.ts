@@ -17,6 +17,7 @@ import {
 } from "./quick-calculator-view.js";
 
 const CENTER_ALIGNMENT = 0.5;
+const DATE_LENGTH = 10;
 
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
@@ -37,6 +38,7 @@ export class MarketIndicator implements Subscriber {
   private calculating = false;
   private providerLabel: string;
   private lastUpdate: Date | undefined;
+  private observedAt: Date | undefined;
   private stale = false;
   private lastError: unknown;
   private refreshState: "queued" | "cooldown" | "loading" | "offline" | "idle" = "idle";
@@ -189,6 +191,7 @@ export class MarketIndicator implements Subscriber {
     if (Number.isFinite(current.value) && current.value > 0) {
       this.calculatorRate = current.value;
       this.lastUpdate = current.date;
+      this.observedAt = current.observedAt;
       this.stale = false;
       this.lastError = undefined;
     } else {
@@ -207,6 +210,7 @@ export class MarketIndicator implements Subscriber {
 
   private clearValue(): void {
     this.lastUpdate = undefined;
+    this.observedAt = undefined;
     this.stale = false;
     this.lastError = undefined;
     this.displayStatus(symbols.refresh);
@@ -280,6 +284,9 @@ export class MarketIndicator implements Subscriber {
     }
     if (this.lastUpdate !== undefined) {
       text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
+    }
+    if (this.observedAt !== undefined) {
+      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toISOString().slice(0, DATE_LENGTH)}`;
     }
     if (this.stale) {
       text += `\n${this.extension.gettext("Quote is outdated")}`;

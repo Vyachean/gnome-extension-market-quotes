@@ -260,6 +260,9 @@ msgstr "La cotización está desactualizada"
 msgid "Rate"
 msgstr "Tipo"
 
+msgid "Reference rate date"
+msgstr "Fecha del tipo de referencia"
+
 msgid "Refresh"
 msgstr "Actualizar"
 
