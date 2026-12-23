@@ -1,0 +1,1 @@
+export const REQUEST_TIME_BUDGET_MS = 30_000;

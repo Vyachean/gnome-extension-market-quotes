@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { getProvider } from "../src/providers/index.js";
-import { collectTargets, effectiveCadence, nextUrl, sameTargets } from "../src/poll-targets.js";
+import {
+  collectTargets,
+  effectiveCadence,
+  nextUrl,
+  quoteAgeDeadlines,
+  sameTargets,
+} from "../src/poll-targets.js";
 import { QuoteHistory } from "../src/quote-history.js";
 import { RefreshQueue } from "../src/refresh-queue.js";
+import { REQUEST_TIME_BUDGET_MS } from "../src/poll-budget.js";
 import type { PriceData, Subscriber } from "../src/poll-types.js";
 
 function subscriber(quote: string, values: number[], errors: Error[], base = "BTC"): Subscriber {
@@ -176,6 +183,38 @@ await describe("per-indicator polling cadence", async () => {
     slowOnly.options.update_interval = 300;
     const slower = collectTargets(provider, [slowOnly]);
     assert.equal(slower[0]?.interval, 300_000);
+  });
+
+  await it("bounds quote age by effective cadence and unique URL contention", () => {
+    const provider = getProvider("coinbase");
+    const oneAuto = collectTargets(provider, [subscriber("USD", [], [])]);
+    const threeAuto = collectTargets(provider, [
+      subscriber("USD", [], []),
+      subscriber("GEL", [], [], "ETH"),
+      subscriber("EUR", [], [], "USD"),
+    ]);
+    const fast = subscriber("USD", [], []);
+    fast.options.update_interval = 5;
+    const daily = subscriber("EUR", [], [], "ETH");
+    daily.options.update_interval = 86_400;
+    const mixed = collectTargets(provider, [fast, daily]);
+    const minimum = provider.interval * 1000;
+    assert.equal(
+      quoteAgeDeadlines(oneAuto, minimum).get(oneAuto[0]?.url ?? ""),
+      minimum + minimum + REQUEST_TIME_BUDGET_MS,
+    );
+    assert.equal(
+      quoteAgeDeadlines(threeAuto, minimum).get(threeAuto[0]?.url ?? ""),
+      minimum + 3 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
+    assert.equal(
+      quoteAgeDeadlines(mixed, minimum).get(mixed[0]?.url ?? ""),
+      minimum + 2 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
+    assert.equal(
+      quoteAgeDeadlines(mixed, minimum).get(mixed[1]?.url ?? ""),
+      86_400_000 + 2 * (minimum + REQUEST_TIME_BUDGET_MS),
+    );
   });
 });
 

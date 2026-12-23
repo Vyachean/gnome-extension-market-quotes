@@ -4,6 +4,7 @@ import type { Subscriber, Target } from "./poll-types.js";
 import type { RefreshQueue } from "./refresh-queue.js";
 import type { QuoteHistory } from "./quote-history.js";
 import * as Intervals from "./intervals.js";
+import { REQUEST_TIME_BUDGET_MS } from "./poll-budget.js";
 
 /** Subscriber failures must not interrupt another indicator or the polling loop. */
 export function notify(subscriber: Subscriber, callback: () => void): void {
@@ -105,6 +106,15 @@ export function effectiveCadence(targets: readonly Target[]): Map<string, number
     cadence.set(target.url, Math.min(cadence.get(target.url) ?? Infinity, target.interval));
   }
   return cadence;
+}
+
+export function quoteAgeDeadlines(
+  targets: readonly Target[],
+  minimumInterval: number,
+): Map<string, number> {
+  const cadence = effectiveCadence(targets);
+  const contention = cadence.size * (minimumInterval + REQUEST_TIME_BUDGET_MS);
+  return new Map([...cadence].map(([url, value]) => [url, value + contention]));
 }
 
 export function configureTargets(
