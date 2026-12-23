@@ -6,6 +6,7 @@ import type { getJSON } from "../../src/http.js";
 import {
   expireProviderCatalogForTests,
   loadProviderCatalog,
+  readCachedProviderCatalog,
   setCatalogFetcherForTests,
 } from "../../src/prefs/provider-catalog.js";
 import { assert } from "./assert.js";
@@ -78,10 +79,16 @@ const catalogResponse = {
 };
 
 async function checkStaleFallback(): Promise<void> {
-  setCatalogFetcherForTests(() => Promise.reject(new Error("offline refresh")), true);
+  let refreshes = 0;
+  setCatalogFetcherForTests(() => {
+    refreshes += 1;
+    return Promise.reject(new Error("offline refresh"));
+  }, true);
   expireProviderCatalogForTests("kraken", "BTC");
   const stale = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(stale.stale, "Failed refresh did not expose the validated stale catalog");
+  await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
+  assert(refreshes === 1, "Repeated failed refresh was not backed off");
 }
 
 export async function checkCatalogRequestLifecycle(): Promise<void> {
@@ -115,6 +122,12 @@ export async function checkCatalogRequestLifecycle(): Promise<void> {
   assert(readFetchCount() === 1, "Shared request unexpectedly refetched");
   const cached = await loadProviderCatalog("kraken", "BTC", new Gio.Cancellable());
   assert(!cached.stale && readFetchCount() === 1, "Successful result was not cached");
+  setCatalogFetcherForTests(undefined);
+  const reopened = readCachedProviderCatalog("kraken", "BTC");
+  assert(
+    reopened !== undefined && !reopened.stale,
+    "Catalog did not survive a cold in-memory reopen",
+  );
 
   await checkStaleFallback();
   await checkCacheKeyCapabilities(catalogResponse);
