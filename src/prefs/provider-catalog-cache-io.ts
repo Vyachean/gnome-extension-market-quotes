@@ -52,6 +52,15 @@ function currentUid(): number {
   return new Gio.Credentials().get_unix_user();
 }
 
+function isNotFoundForDirectory(directory: Gio.File): boolean {
+  try {
+    queryInfo(directory);
+    return false;
+  } catch (error: unknown) {
+    return isNotFound(error);
+  }
+}
+
 function safeDirectory(directory: Gio.File, owner: number, privateLeaf: boolean): boolean {
   try {
     const info = queryInfo(directory);
@@ -117,10 +126,22 @@ function ensurePrivateDirectory(directory: Gio.File, owner: number, create: bool
       return false;
     }
   }
-  return (
-    GLib.mkdir(directory.get_path() ?? "", PRIVATE_DIRECTORY_MODE) === 0 &&
-    safeDirectory(directory, owner, true)
-  );
+  const parent = directory.get_parent();
+  const path = directory.get_path();
+  if (
+    parent === null ||
+    path === null ||
+    !safeDirectory(parent, owner, false) ||
+    !isNotFoundForDirectory(directory)
+  ) {
+    return false;
+  }
+  try {
+    GLib.mkdir_with_parents(path, PRIVATE_DIRECTORY_MODE);
+  } catch {
+    return false;
+  }
+  return safeDirectory(directory, owner, true);
 }
 
 function safeCacheFile(createDirectory = false): Gio.File | undefined {
