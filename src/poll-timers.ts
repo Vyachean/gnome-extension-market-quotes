@@ -41,8 +41,14 @@ export function checkAge(
   onExpire: () => void,
 ): number | undefined {
   timeoutRemove(previousSource);
-  const count = new Set(targets.map((target) => target.url)).size;
-  const maxAge = count * (interval + PollConstants.REQUEST_TIME_BUDGET_MS) + interval;
+  const perUrl = new Map<string, number>();
+  for (const target of targets) {
+    perUrl.set(target.url, Math.min(perUrl.get(target.url) ?? Infinity, target.interval));
+  }
+  const cadence = [...perUrl.values()];
+  const maxAge =
+    cadence.reduce((total, value) => total + value + PollConstants.REQUEST_TIME_BUDGET_MS, 0) +
+    Math.max(interval, ...cadence);
   const next = history.expire(targets, now, Date.now(), maxAge);
   return next === undefined
     ? undefined

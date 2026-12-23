@@ -11,6 +11,23 @@ export interface FailureState {
   readonly blockedError: Error | undefined;
 }
 
+export function currentFailureState(
+  failures: number,
+  blockedUntil: number,
+  rateLimitUntil: number,
+  serverBlockedUntil: number,
+  blockedError: Error | undefined,
+): FailureState {
+  return { blockedError, blockedUntil, failures, rateLimitUntil, serverBlockedUntil };
+}
+
+export function resetFailureState(
+  breaker: CircuitBreaker,
+): Pick<FailureState, "blockedError" | "blockedUntil" | "failures" | "rateLimitUntil"> {
+  breaker.recordSuccess();
+  return { blockedError: undefined, blockedUntil: 0, failures: 0, rateLimitUntil: 0 };
+}
+
 export function updateFailureState(
   error: unknown,
   state: FailureState,

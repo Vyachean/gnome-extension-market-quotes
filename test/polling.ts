@@ -128,6 +128,23 @@ await describe("poll targets", async () => {
   });
 });
 
+await describe("per-indicator polling cadence", async () => {
+  await it("uses the fastest interval for subscribers sharing a URL", () => {
+    const provider = getProvider("coinbase");
+    const fast = subscriber("USD", [], []);
+    fast.options.update_interval = 30;
+    const slow = subscriber("USD", [], []);
+    slow.options.update_interval = 600;
+    const shared = collectTargets(provider, [slow, fast]);
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0]?.interval, 60_000);
+    const slowOnly = subscriber("USD", [], []);
+    slowOnly.options.update_interval = 300;
+    const slower = collectTargets(provider, [slowOnly]);
+    assert.equal(slower[0]?.interval, 300_000);
+  });
+});
+
 await describe("refresh queue", async () => {
   await it("coalesces URLs and alternates queued work with ordinary polling", () => {
     const queue = new RefreshQueue();

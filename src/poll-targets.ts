@@ -3,6 +3,7 @@ import { toError } from "./api-service-utils.js";
 import type { Subscriber, Target } from "./poll-types.js";
 import type { RefreshQueue } from "./refresh-queue.js";
 import type { QuoteHistory } from "./quote-history.js";
+import * as Intervals from "./intervals.js";
 
 /** Subscriber failures must not interrupt another indicator or the polling loop. */
 export function notify(subscriber: Subscriber, callback: () => void): void {
@@ -33,9 +34,25 @@ export function collectTargets(
       const key = JSON.stringify([ticker.base, ticker.quote]);
       const existing = targets.get(key);
       if (existing === undefined) {
-        targets.set(key, { key, subscribers: [subscriber], ticker, url });
+        const minimum = provider.interval * Intervals.MILLISECONDS_PER_SECOND;
+        const requested = options.update_interval ?? provider.interval;
+        targets.set(key, {
+          interval: Math.max(minimum, requested * Intervals.MILLISECONDS_PER_SECOND),
+          key,
+          subscribers: [subscriber],
+          ticker,
+          url,
+        });
       } else {
         existing.subscribers.push(subscriber);
+        const requested = options.update_interval ?? provider.interval;
+        existing.interval = Math.min(
+          existing.interval,
+          Math.max(
+            provider.interval * Intervals.MILLISECONDS_PER_SECOND,
+            requested * Intervals.MILLISECONDS_PER_SECOND,
+          ),
+        );
       }
     } catch (error: unknown) {
       notify(subscriber, () => {
@@ -52,6 +69,8 @@ export function retainTargetState(
   queue: RefreshQueue,
   intents: Set<string>,
   attempts: Map<string, number>,
+  due: Map<string, number>,
+  completed: Map<string, number>,
 ): Set<string> {
   const urls = new Set(next.map((target) => target.url));
   history.retain(next);
@@ -66,6 +85,16 @@ export function retainTargetState(
       attempts.delete(url);
     }
   }
+  for (const url of due.keys()) {
+    if (!urls.has(url)) {
+      due.delete(url);
+    }
+  }
+  for (const url of completed.keys()) {
+    if (!urls.has(url)) {
+      completed.delete(url);
+    }
+  }
   return urls;
 }
 
@@ -76,12 +105,20 @@ export function configureTargets(
   queue: RefreshQueue,
   intents: Set<string>,
   attempts: Map<string, number>,
+  due: Map<string, number>,
+  completed: Map<string, number>,
   activeUrl: string | undefined,
   cancel: () => void,
   clearAge: () => void,
 ): Target[] {
   const next = collectTargets(provider, subscribers);
-  const urls = retainTargetState(next, history, queue, intents, attempts);
+  const urls = retainTargetState(next, history, queue, intents, attempts, due, completed);
+  for (const target of next) {
+    const last = completed.get(target.url);
+    if (last !== undefined) {
+      due.set(target.url, Math.max(due.get(target.url) ?? 0, last + target.interval));
+    }
+  }
   if (next.length === 0 || (activeUrl !== undefined && !urls.has(activeUrl))) {
     cancel();
   }
@@ -107,10 +144,15 @@ export function sameTargets(left: readonly Target[], right: readonly Target[]): 
 export function nextUrl(
   targets: readonly Target[],
   attempts: ReadonlyMap<string, number>,
+  due: ReadonlyMap<string, number> = new Map(),
+  now = Number.POSITIVE_INFINITY,
 ): string | undefined {
   let selected: string | undefined;
   let oldest = Number.POSITIVE_INFINITY;
   for (const { url } of targets) {
+    if ((due.get(url) ?? Number.NEGATIVE_INFINITY) > now) {
+      continue;
+    }
     const time = attempts.get(url) ?? Number.NEGATIVE_INFINITY;
     if (time < oldest) {
       selected = url;

@@ -1,6 +1,5 @@
 import GLib from "gi://GLib";
 
-export const MINIMUM_INTERVAL_SECONDS = 5;
 export const MILLISECONDS_PER_SECOND = 1000;
 const MICROSECONDS_PER_MILLISECOND = 1000;
 export const REQUEST_TIME_BUDGET_MS = 30_000;

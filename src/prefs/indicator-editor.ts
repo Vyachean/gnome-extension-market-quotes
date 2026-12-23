@@ -8,10 +8,10 @@ import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
 import { validateSymbol } from "../validation.js";
 import { attachInlineMarketCompletion } from "./inline-market-completion.js";
+import { cadenceEntry } from "./cadence-entry.js";
 
 export type Translate = (message: string) => string;
 const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
-
 export function wrapActions(...widgets: Gtk.Widget[]): Adw.WrapBox {
   const box = new Adw.WrapBox({
     child_spacing: 6,
@@ -36,18 +36,18 @@ interface EditorActions {
   readonly reset: () => void;
 }
 
-function button(label: string, callback: () => void): Gtk.Button {
-  const widget = new Gtk.Button({ label, valign: Gtk.Align.CENTER });
-  widget.connect("clicked", callback);
-  return widget;
-}
-
 function entry(title: string, value: string, changed: (text: string) => void): Adw.EntryRow {
   const row = new Adw.EntryRow({ text: value, title, use_markup: false });
   row.connect("notify::text", () => {
     changed(row.text);
   });
   return row;
+}
+
+function button(label: string, callback: () => void): Gtk.Button {
+  const widget = new Gtk.Button({ label, valign: Gtk.Align.CENTER });
+  widget.connect("clicked", callback);
+  return widget;
 }
 
 function providerRow(
@@ -134,6 +134,7 @@ function addFields(
   );
   row.add_row(baseEntry);
   row.add_row(quoteEntry);
+  row.add_row(cadenceEntry(options, changed, translate));
   const completion = attachInlineMarketCompletion(row, options, baseEntry, quoteEntry, translate);
   providerChanged.callback = completion.providerChanged;
   rowDisposers.set(row, completion.dispose);

@@ -12,6 +12,30 @@ The extension intentionally continues to use each provider's current public
 endpoint and existing provider key. A well-formed response can still represent
 a thin, delayed, manipulated, or otherwise incorrect market price.
 
+## Request pacing evidence
+
+These references document endpoint weights or broad limits, not a guaranteed
+per-client refresh cadence. The extension keeps a conservative per-provider
+minimum interval and shared single-flight scheduler; it does not derive a
+higher request rate from published ceilings. Unknown or tier/IP-dependent
+limits remain unspecified here rather than being converted into invented
+quotas. User intervals can only slow polling, and a 429 or `Retry-After`
+continues to impose the runtime cooldown.
+
+| Provider | Published request evidence for the configured endpoint | Pacing decision |
+| --- | --- | --- |
+| Binance Spot | Symbol price ticker request weight is 1; IP request-weight limits are dynamic and advertised in response headers. | Keep the configured 15-second provider minimum; no quota-derived acceleration. |
+| Bitso | Official API guide describes a public limit of 30 calls/minute. | Keep the configured 10-second minimum, below that documented ceiling for one extension instance. |
+| KuCoin | Level 1 ticker endpoint public weight is 2; quota is pooled and tier-dependent. | Keep the configured 15-second minimum. |
+| MEXC Spot | Symbol price ticker request weight is 1; request limits are separately enforced. | Keep the configured 10-second minimum. |
+| Other active adapters | Reviewed references describe limits that vary by endpoint, IP, tier, or do not state a stable numeric quota. | Keep the configured provider minimum (10, 15, or 60 seconds); do not infer a numeric quota. |
+
+The interval is a delay between completed requests for one provider loop, so
+multiple distinct URLs are serialized and share that delay. The existing HTTP
+host rolling budget remains an additional limit. See the official provider
+links in the active adapter table for current contract details; published
+limits can change independently of this audit.
+
 ## Active adapters
 
 | Key / endpoint | Accepted price and identity evidence | Source time / status, access and limits |

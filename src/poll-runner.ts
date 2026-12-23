@@ -11,6 +11,8 @@ export interface PollRunner {
   ) => Promise<unknown>;
   readonly targets: () => readonly Target[];
   readonly attempts: Map<string, number>;
+  readonly due: Map<string, number>;
+  readonly completed: Map<string, number>;
   readonly queue: RefreshQueue;
   readonly now: () => number;
   readonly deadlines: () => readonly number[];
@@ -37,13 +39,14 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       runner.setNextAllowed(now + runner.interval);
       return;
     }
-    const url = runner.queue.take(nextUrl(runner.targets(), runner.attempts));
+    const url = runner.queue.take(nextUrl(runner.targets(), runner.attempts, runner.due, now));
     if (url === undefined) {
       return;
     }
     runner.attempts.set(url, now);
     runner.setActiveUrl(url);
     runner.setNextAllowed(now + runner.interval);
+    const target = runner.targets().find((candidate) => candidate.url === url);
     startUpdates(runner.targets(), url);
     if (runner.cancellable() !== cancellable) {
       return;
@@ -60,7 +63,10 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
     } finally {
       if (runner.cancellable() === cancellable) {
         runner.setActiveUrl(undefined);
-        runner.setNextAllowed(runner.now() + runner.interval);
+        const completed = runner.now();
+        runner.setNextAllowed(completed + runner.interval);
+        runner.completed.set(url, completed);
+        runner.due.set(url, completed + (target?.interval ?? runner.interval));
       }
     }
   } finally {
