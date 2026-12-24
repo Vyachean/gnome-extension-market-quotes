@@ -1,4 +1,6 @@
 import Gtk from "gi://Gtk";
+import GLib from "gi://GLib";
+import type Adw from "gi://Adw";
 import Pango from "gi://Pango";
 import type { IndicatorOptions } from "../settings.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
@@ -6,6 +8,30 @@ import { catalogCandidates } from "./catalog-candidates.js";
 import type { SuggestionField } from "./inline-market-completion-ui.js";
 
 const MAX_SUGGESTIONS = 30;
+const POPOVER_DECORATION_ALLOWANCE = 8;
+const NO_SIZE_REQUEST = -1;
+
+export function clearPendingDebounce(debounce: number): void {
+  if (debounce !== 0) {
+    GLib.Source.remove(debounce);
+  }
+}
+
+export function constrainSuggestionPopover(popover: Gtk.Popover, row: Adw.EntryRow): void {
+  popover.set_size_request(
+    Math.max(1, row.get_width() - POPOVER_DECORATION_ALLOWANCE),
+    NO_SIZE_REQUEST,
+  );
+}
+
+export function clearSuggestionList(list: Gtk.ListBox): void {
+  let child = list.get_first_child();
+  while (child !== null) {
+    const next = child.get_next_sibling();
+    list.remove(child);
+    child = next;
+  }
+}
 
 export function refreshSuggestions(
   fields: readonly SuggestionField[],
@@ -28,7 +54,7 @@ export function refreshSuggestions(
         ellipsize: Pango.EllipsizeMode.END,
         halign: Gtk.Align.START,
         label: value,
-        max_width_chars: 32,
+        max_width_chars: 18,
         tooltip_text: value,
         xalign: 0,
       });

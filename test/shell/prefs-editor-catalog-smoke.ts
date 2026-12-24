@@ -116,7 +116,8 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   const popover = await openQuoteSuggestions(quote, settleCatalogPromises);
   const status = inlineStatus(popover, "inline catalog status");
   assert(
-    status.label.includes("Partial provider catalog"),
+    status.label === "Partial catalog" &&
+      status.tooltip_text?.includes("Partial provider catalog") === true,
     "Partial catalog status was not visible",
   );
   await checkQuoteKeyboard(quote, popover, settleCatalogPromises);
@@ -184,7 +185,8 @@ async function checkCexioEvidenceStatus(
   await waitFor(() => focusedInRow(quote), "CEX.IO quote entry did not receive focus");
   const status = inlineStatus(quote, "CEX.IO inline catalog status");
   assert(
-    status.tooltip_text?.includes("current trading status is unverified") === true &&
+    status.label === "No matches" &&
+      status.tooltip_text?.includes("current trading status is unverified") === true &&
       status.tooltip_text.includes("No matching suggestions"),
     "CEX.IO status was not marked unverified",
   );

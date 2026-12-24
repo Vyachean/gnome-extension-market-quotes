@@ -1,16 +1,24 @@
 import type Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import Pango from "gi://Pango";
-import GLib from "gi://GLib";
 import type { IndicatorOptions } from "../settings.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
-import { refreshSuggestions } from "./inline-market-completion-list.js";
+import {
+  clearSuggestionList,
+  constrainSuggestionPopover,
+  refreshSuggestions,
+} from "./inline-market-completion-list.js";
 import { attachFieldControls } from "./inline-market-completion-keys.js";
-import { baseQuoteStatus, pairCatalogStatus } from "./base-quote-status.js";
+import {
+  baseQuoteStatus,
+  compactSuggestionStatus,
+  pairCatalogStatus,
+} from "./base-quote-status.js";
 import type { Translate } from "./indicator-editor.js";
 
 const NO_SIZE_REQUEST = -1;
-const POPOVER_HORIZONTAL_PADDING = 16;
+const POPOVER_DECORATION_ALLOWANCE = 8;
+// Leave room for the native popover's CSS border and a small safety margin.
 
 export interface SuggestionField {
   focused: boolean;
@@ -49,6 +57,7 @@ export function createFieldPopover(row: Adw.EntryRow): {
     max_content_height: SUGGESTIONS_HEIGHT,
     min_content_height: 0,
     propagate_natural_height: true,
+    propagate_natural_width: false,
     vscrollbar_policy: Gtk.PolicyType.AUTOMATIC,
   });
   scroller.set_child(list);
@@ -58,8 +67,9 @@ export function createFieldPopover(row: Adw.EntryRow): {
   popover.set_child(content);
   popover.set_parent(row);
   const constrain = (): void => {
-    const width = Math.max(1, row.get_width());
-    content.set_size_request(Math.max(1, width - POPOVER_HORIZONTAL_PADDING), NO_SIZE_REQUEST);
+    const width = Math.max(1, row.get_width() - POPOVER_DECORATION_ALLOWANCE);
+    content.set_size_request(width, NO_SIZE_REQUEST);
+    scroller.set_size_request(width, NO_SIZE_REQUEST);
     popover.set_size_request(width, NO_SIZE_REQUEST);
   };
   row.connect("notify::width", constrain);
@@ -69,7 +79,7 @@ export function createFieldPopover(row: Adw.EntryRow): {
 
 export function setSuggestionStatus(fields: readonly SuggestionField[], message: string): void {
   for (const field of fields) {
-    field.status.label = message;
+    field.status.label = compactSuggestionStatus(message);
     field.status.set_tooltip_text(message);
   }
 }
@@ -118,9 +128,11 @@ export function noMatchStatus(fields: readonly SuggestionField[], translate: Tra
   for (const field of fields) {
     if (field.list.get_first_child() === null) {
       const emptyMessage = translate("No matching suggestions. Enter a value manually.");
-      const detail = `${field.status.tooltip_text ?? field.status.label} ${emptyMessage}`.trim();
-      field.status.label = emptyMessage;
-      field.status.set_tooltip_text(detail);
+      field.status.label = translate("No matches");
+      const detail = field.status.tooltip_text ?? "";
+      field.status.set_tooltip_text(
+        detail.includes(emptyMessage) ? detail : `${detail} ${emptyMessage}`.trim(),
+      );
     }
   }
 }
@@ -168,21 +180,6 @@ export function handleTextChange(
   }
 }
 
-export function clearPendingDebounce(debounce: number): void {
-  if (debounce !== 0) {
-    GLib.Source.remove(debounce);
-  }
-}
-
-export function clearSuggestionList(list: Gtk.ListBox): void {
-  let child = list.get_first_child();
-  while (child !== null) {
-    const next = child.get_next_sibling();
-    list.remove(child);
-    child = next;
-  }
-}
-
 export function renderCatalogResult(
   fields: readonly SuggestionField[],
   catalog: ProviderSuggestions,
@@ -203,7 +200,7 @@ export function renderCatalogResult(
       field.popover.get_parent() === field.row &&
       field.list.get_first_child() !== null
     ) {
-      field.popover.set_size_request(Math.max(1, field.row.get_width()), NO_SIZE_REQUEST);
+      constrainSuggestionPopover(field.popover, field.row);
       field.popover.popup();
     }
   }
@@ -265,7 +262,7 @@ export function showFieldSuggestions(
     field.row.get_mapped() &&
     field.popover.get_parent() === field.row
   ) {
-    field.popover.set_size_request(Math.max(1, field.row.get_width()), NO_SIZE_REQUEST);
+    constrainSuggestionPopover(field.popover, field.row);
     field.popover.popup();
   }
 }

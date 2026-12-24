@@ -7,14 +7,16 @@ import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
 import { resetSuggestionSelection } from "./inline-market-completion-keys.js";
-import { refreshSuggestions } from "./inline-market-completion-list.js";
+import {
+  clearPendingDebounce,
+  clearSuggestionList,
+  refreshSuggestions,
+} from "./inline-market-completion-list.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
 import {
   catalogRequestAvailable,
   createFieldPopover,
   attachFieldInteractions,
-  clearPendingDebounce,
-  clearSuggestionList,
   clearSuggestionPopovers,
   detachSuggestionFields,
   handleTextChange as handleFieldTextChange,

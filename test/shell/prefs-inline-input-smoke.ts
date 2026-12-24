@@ -238,14 +238,15 @@ export async function checkRealInlineInput(
       () => requestedUrl,
       () => requestedBase,
     );
-  } finally {
-    setCatalogFetcherForTests(undefined);
-    controller.close(fixtureWindow);
-    fixtureWindow.destroy();
-    settings.set_strv("indicators", originalSettings);
     assert(
-      JSON.stringify(settings.get_strv("indicators")) === JSON.stringify(originalSettings),
+      JSON.stringify(settings.get_strv("indicators")) === JSON.stringify([indicator]),
       "Real input fixture changed saved indicator bytes",
     );
+  } finally {
+    setCatalogFetcherForTests(undefined);
+    settings.set_strv("indicators", originalSettings);
+    // Destroying the window clears the close confirmation for the dirty fixture.
+    controller.close(fixtureWindow);
+    fixtureWindow.destroy();
   }
 }

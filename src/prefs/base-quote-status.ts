@@ -1,5 +1,23 @@
 import type { Translate } from "./indicator-editor.js";
 
+export function compactSuggestionStatus(message: string): string {
+  const known: readonly (readonly [string, string])[] = [
+    ["Loading market suggestions", "Loading…"],
+    ["Suggestions unavailable", "Suggestions unavailable"],
+    ["Base changed", "Base changed · reload suggestions"],
+    ["Showing stale exchange ticker target suggestions", "Cached · offline"],
+    ["Showing stale base-conditioned rate suggestions", "Cached · offline"],
+    ["Showing stale pair hints", "Cached · offline"],
+    ["Showing stale cached suggestions", "Cached · offline"],
+    ["Partial CoinGecko target suggestions", "Partial catalog"],
+    ["Pair hints loaded; current trading status is unverified", "Trading status unverified"],
+    ["Base-conditioned rate suggestions loaded", "Rate hints"],
+    ["Partial provider catalog loaded", "Partial catalog"],
+    ["Provider catalog loaded", "Catalog ready"],
+  ];
+  return known.find(([prefix]) => message.startsWith(prefix))?.[1] ?? message;
+}
+
 export function baseQuoteStatus(
   baseMatches: boolean,
   stale: boolean,

@@ -81,8 +81,10 @@ export async function checkOfflineCachedStatus(
     `Offline suggestions did not map/focus (${fieldDiagnostics(quote, popover)})`,
   );
   print("PREFS_OFFLINE_CACHE_STATUS_BEGIN");
+  const status = inlineStatus(quote, "cached inline catalog status");
   assert(
-    inlineStatus(quote, "cached inline catalog status").label.includes("stale cached suggestions"),
+    status.label === "Cached · offline" &&
+      status.tooltip_text?.includes("stale cached suggestions") === true,
     "Offline cached status was not shown",
   );
   print("PREFS_OFFLINE_CACHE_STATUS_OK");
