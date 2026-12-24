@@ -7,7 +7,7 @@ import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
-import { checkCadenceLocale } from "./prefs-cadence-locale.js";
+import { checkCadenceLocale, checkCadenceLocaleGeometry } from "./prefs-cadence-locale.js";
 import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
 const DOMAIN = "gnome-shell-market-quotes";
 const [directory, expected] = ARGV;
@@ -137,8 +137,15 @@ try {
   const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget, content));
   const collapsedContentWidth = content.get_width();
   editor.expanded = true;
-  await settleAllocation([window, formatEntry, apply, discard], content);
-  await settleAllocation([window, formatEntry, apply, discard], content);
+  const cadenceControls = widgets.filter(
+    (widget) =>
+      (widget instanceof Gtk.Entry && widget.placeholder_text === translate("Amount")) ||
+      (widget instanceof Adw.ActionRow && widget.title === translate("Update interval")) ||
+      (widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector"),
+  );
+  await settleAllocation([window, formatEntry, apply, discard, ...cadenceControls], content);
+  await settleAllocation([window, formatEntry, apply, discard, ...cadenceControls], content);
+  checkCadenceLocaleGeometry(widgets, translate, content, window);
   const allocatedWidth = formatEntry.get_width();
   assert(
     allocatedWidth > 0 && apply.get_width() > 0 && discard.get_width() > 0,
