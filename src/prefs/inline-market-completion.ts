@@ -169,6 +169,18 @@ function activateSuggestions(context: CompletionContext, state: CompletionField)
     state.popover.popup();
   }
 }
+function showSuggestions(context: CompletionContext, state: CompletionField): void {
+  showFieldSuggestions(
+    context.fields,
+    state,
+    context.catalog,
+    context.catalogStale,
+    context.options,
+    context.translate,
+    () => !context.disposed && !state.dismissed && state.focused,
+    prepareMappedField(state, () => context.disposed),
+  );
+}
 function attachField(
   context: CompletionContext,
   row: Adw.EntryRow,
@@ -183,26 +195,19 @@ function attachField(
     popover,
     row,
     status,
+    suggestionsActionLabel: context.translate("Show market suggestions"),
+    suggestionsButton: new Gtk.Button(),
   };
   context.fields.push(state);
   const show = (): void => {
-    showFieldSuggestions(
-      context.fields,
-      state,
-      context.catalog,
-      context.catalogStale,
-      context.options,
-      context.translate,
-      () => !context.disposed && !state.dismissed && state.focused,
-      prepareMappedField(state, () => context.disposed),
-    );
+    showSuggestions(context, state);
   };
-  attachFieldInteractions(
+  state.suggestionsButton = attachFieldInteractions(
     row,
     popover,
     list,
     show,
-    context.translate("Show market suggestions"),
+    state.suggestionsActionLabel,
     () => {
       activateSuggestions(context, state);
     },

@@ -194,9 +194,6 @@ msgstr ""
 msgid "No valid rate; conversion unavailable"
 msgstr ""
 
-msgid "Offline suggestions from the last validated catalog."
-msgstr ""
-
 msgid "Offline; refresh will resume when connected"
 msgstr ""
 

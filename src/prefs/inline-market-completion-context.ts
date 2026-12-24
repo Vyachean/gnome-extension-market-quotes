@@ -14,6 +14,8 @@ export interface CompletionField {
   readonly status: Gtk.Label;
   readonly popover: Gtk.Popover;
   readonly row: Adw.EntryRow;
+  suggestionsButton: Gtk.Button;
+  readonly suggestionsActionLabel: string;
   focused: boolean;
   dismissed: boolean;
 }

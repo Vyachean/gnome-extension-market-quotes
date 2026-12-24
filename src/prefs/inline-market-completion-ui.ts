@@ -24,6 +24,8 @@ export interface SuggestionField {
   readonly status: Gtk.Label;
   readonly popover: Gtk.Popover;
   readonly row: Adw.EntryRow;
+  suggestionsButton: Gtk.Button;
+  readonly suggestionsActionLabel: string;
 }
 const SUGGESTIONS_HEIGHT = 240;
 export function createFieldPopover(row: Adw.EntryRow): {
@@ -76,6 +78,7 @@ export function setSuggestionStatus(
   for (const field of fields) {
     field.status.label = compact;
     field.status.set_tooltip_text(message);
+    field.suggestionsButton.set_tooltip_text(`${field.suggestionsActionLabel}: ${message}`);
   }
 }
 export function setLoadingStatus(fields: readonly SuggestionField[], translate: Translate): void {
@@ -140,8 +143,6 @@ export function noMatchStatus(fields: readonly SuggestionField[], translate: Tra
           ? catalogDetail
           : `${catalogDetail} ${emptyMessage}`.trim(),
       );
-    } else {
-      // The catalog status is re-rendered by the caller before this refresh.
     }
   }
 }
@@ -195,9 +196,6 @@ export function renderCatalogResult(
   refreshSuggestions(fields, catalog, options);
   showCatalogStatus(fields, catalog, stale, options.base, translate);
   for (const field of fields) {
-    field.row.set_tooltip_text(
-      stale ? translate("Offline suggestions from the last validated catalog.") : "",
-    );
     if (
       field.focused &&
       !field.dismissed &&
@@ -216,6 +214,7 @@ export function detachSuggestionFields(
     readonly status: Gtk.Label;
     readonly popover: Gtk.Popover;
     readonly row: Adw.EntryRow;
+    readonly suggestionsButton: Gtk.Button;
   }[],
   clearTooltip: boolean,
 ): void {
@@ -225,6 +224,7 @@ export function detachSuggestionFields(
     }
     clearSuggestionList(field.list);
     field.status.label = "";
+    field.suggestionsButton.set_tooltip_text("");
     field.popover.popdown();
     if (!clearTooltip) {
       field.popover.unparent();
@@ -236,15 +236,16 @@ export function clearSuggestionPopovers(
     readonly list: Gtk.ListBox;
     readonly status: Gtk.Label;
     readonly popover: Gtk.Popover;
+    readonly suggestionsButton: Gtk.Button;
   }[],
 ): void {
   for (const field of fields) {
     clearSuggestionList(field.list);
     field.status.label = "";
+    field.suggestionsButton.set_tooltip_text("");
     field.popover.popdown();
   }
 }
-
 export function showFieldSuggestions(
   fields: readonly SuggestionField[],
   field: SuggestionField,
@@ -278,7 +279,6 @@ export function prepareMappedField(field: SuggestionField, isDisposed: () => boo
     }
   };
 }
-
 export function attachFieldInteractions(
   row: Adw.EntryRow,
   popover: Gtk.Popover,

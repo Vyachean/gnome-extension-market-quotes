@@ -103,8 +103,19 @@ export async function checkOfflineCachedStatus(
   );
   assert(
     (status.tooltip_text ?? "").includes("stale cached suggestions") &&
-      (quote.get_tooltip_text() ?? "").includes("Offline suggestions"),
+      [...descendants(quote)].some(
+        (widget) =>
+          widget instanceof Gtk.Button &&
+          (widget.get_tooltip_text() ?? "").includes("stale cached suggestions"),
+      ),
     "Re-filtering to a cached match discarded offline details",
+  );
+  quote.text = "INVALID/PAIR";
+  await waitFor(() => quote.has_css_class("error"), "Invalid symbol feedback did not render");
+  assert(
+    (quote.get_tooltip_text() ?? "").includes("Use letters, numbers") &&
+      (status.tooltip_text ?? "").includes("stale cached suggestions"),
+    "Catalog status overwrote invalid-symbol validation feedback",
   );
   print("PREFS_OFFLINE_CACHE_STATUS_OK");
   setCatalogFetcherForTests(undefined);

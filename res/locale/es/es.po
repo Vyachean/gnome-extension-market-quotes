@@ -200,9 +200,6 @@ msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
 msgid "No valid rate; conversion unavailable"
 msgstr "No hay un tipo válido; conversión no disponible"
 
-msgid "Offline suggestions from the last validated catalog."
-msgstr "Sugerencias sin conexión del último catálogo validado."
-
 msgid "Offline; refresh will resume when connected"
 msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
 

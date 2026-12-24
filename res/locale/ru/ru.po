@@ -191,9 +191,6 @@ msgstr "Подходящих подсказок нет. Введите знач�
 msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
 
-msgid "Offline suggestions from the last validated catalog."
-msgstr "Офлайн-предложения из последнего проверенного каталога."
-
 msgid "Offline; refresh will resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
 
