@@ -101,6 +101,17 @@ await describe("shared URL cadence", async () => {
       targets.map((target) => target.interval),
       [600_000, 60_000],
     );
+    assert.equal(
+      targets[0]?.interval,
+      600_000,
+      "The slow row keeps its own requested interval for row-level guidance",
+    );
+    const sharedUrl = targets[0].url;
+    assert.equal(
+      effectiveCadence(targets).get(sharedUrl),
+      60_000,
+      "The shared URL is served at the faster subscriber cadence",
+    );
   });
 });
 

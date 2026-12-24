@@ -41,6 +41,16 @@ function button(root: Gtk.Widget, label: string): Gtk.Button {
   );
 }
 
+function assertOnlyCadenceDropdown(editor: Gtk.Widget): void {
+  const dropdowns = [...descendants(editor)].filter(
+    (widget): widget is Gtk.DropDown => widget instanceof Gtk.DropDown,
+  );
+  assert(
+    dropdowns.length === 1 && dropdowns[0]?.get_name() === "cadence-unit-selector",
+    "Expected only the cadence unit dropdown; separate market dropdowns were rendered",
+  );
+}
+
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -132,10 +142,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
   quote.text = "JPY";
   assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
-  assert(
-    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
-    "Separate market dropdowns were rendered",
-  );
+  assertOnlyCadenceDropdown(editor);
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
   assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
@@ -235,10 +242,7 @@ async function checkRateBaseEdit(
   base.text = "ETH";
   lateRates.resolve({ data: { currency: "BTC", rates: { EUR: "0.9", USD: "1" } } });
   await settleCatalogPromises();
-  assert(
-    [...descendants(editor)].filter((widget) => widget instanceof Gtk.DropDown).length === 0,
-    "Late rate completion replaced suggestions for the changed base",
-  );
+  assertOnlyCadenceDropdown(editor);
   assert(quote.text === "JPY", "Late rate completion changed the manual quote");
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 13:35+0000\n"
+"POT-Creation-Date: 2026-12-24 17:46+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -25,6 +25,9 @@ msgstr "Активные рынки (JSON)"
 msgid "Add indicator"
 msgstr "Добавить индикатор"
 
+msgid "Allowed range: 5 s–24 h."
+msgstr "Допустимый диапазон: 5 с–24 ч."
+
 msgid "Amount"
 msgstr "Сумма"
 
@@ -39,9 +42,6 @@ msgstr "Примените изменения перед закрытием ил
 
 msgid "Asset Pairs (JSON)"
 msgstr "Валютные пары (JSON)"
-
-msgid "Auto"
-msgstr "Авто"
 
 msgid "Base"
 msgstr "Базовая валюта"
@@ -68,12 +68,18 @@ msgstr "Символ биткоина (₿)"
 msgid "Books (JSON)"
 msgstr "Книги заявок (JSON)"
 
+msgid "Cached · offline"
+msgstr "Кэш · офлайн"
+
 msgid "Cancel"
 msgstr "Отмена"
 
 msgid "Cannot apply changes. Check the indicator values and format."
 msgstr ""
 "Не удалось применить изменения. Проверьте значения и формат индикатора."
+
+msgid "Catalog ready"
+msgstr "Каталог готов"
 
 msgid "Catalog unavailable. Enter currencies manually and apply normally."
 msgstr ""
@@ -92,6 +98,9 @@ msgstr "Проверьте значения и формат индикатора
 msgid "Check the indicator values, format, and configuration size."
 msgstr "Проверьте значения индикатора, формат и размер конфигурации."
 
+msgid "Choose Default or a time unit."
+msgstr "Выберите значение по умолчанию или единицу времени."
+
 msgid "Coins List (JSON)"
 msgstr "Список монет (JSON)"
 
@@ -100,6 +109,9 @@ msgstr "Конфигурация"
 
 msgid "Configuration reloaded"
 msgstr "Конфигурация перезагружена"
+
+msgid "Default"
+msgstr "По умолчанию"
 
 msgid "Details"
 msgstr "Подробности"
@@ -110,20 +122,14 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
-msgid "Empty means Auto"
-msgstr "Пустое значение означает автоматический режим"
-
-msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-msgstr ""
-"Введите целое число секунд от 5 до 86400 или оставьте поле пустым для "
-"автоматического режима."
+msgid "Enter a whole number in the selected unit."
+msgstr "Введите целое число в выбранной единице измерения."
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
 
 msgid "Exchange returned invalid data. This may be temporary."
-msgstr ""
-"Биржа вернула некорректные данные. Возможно, это временная проблема."
+msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
 
 msgid ""
 "Extra saved indicators are inactive. Remove entries and apply to reveal them."
@@ -164,6 +170,9 @@ msgstr "Загрузка рыночных подсказок… Значение
 msgid "Loading provider markets…"
 msgstr "Загрузка рынков поставщика…"
 
+msgid "Loading…"
+msgstr "Загрузка…"
+
 msgid "Manual value"
 msgstr "Ручное значение"
 
@@ -184,6 +193,9 @@ msgstr "Переместить вниз"
 
 msgid "Move up"
 msgstr "Переместить вверх"
+
+msgid "No matches"
+msgstr "Нет совпадений"
 
 msgid "No matching suggestions. Enter a value manually."
 msgstr "Подходящих подсказок нет. Введите значение вручную."
@@ -210,6 +222,9 @@ msgstr ""
 "Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно "
 "вводить вручную"
 
+msgid "Partial catalog"
+msgstr "Неполный каталог"
+
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
 "Загружен неполный каталог поставщика; валюты по-прежнему можно вводить "
@@ -230,6 +245,11 @@ msgstr "Поставщик больше не поддерживается. Вы�
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
 
+msgid "Requested"
+msgstr "Запрошено"
+msgid "Row request after provider minimum"
+msgstr "Запрос строки после минимума провайдера"
+
 msgid "Provider minimum"
 msgstr "Минимум провайдера:"
 
@@ -247,6 +267,9 @@ msgstr "Котировка устарела"
 
 msgid "Rate"
 msgstr "Курс"
+
+msgid "Rate hints"
+msgstr "Подсказки курсов"
 
 msgid "Reference rate date"
 msgstr "Дата справочного курса"
@@ -268,9 +291,6 @@ msgstr "Удалить"
 
 msgid "Remove inactive entries"
 msgstr "Удалить неактивные записи"
-
-msgid "Requested effective lower bound"
-msgstr "Запрошенная эффективная нижняя граница:"
 
 msgid "Reset"
 msgstr "Сбросить"
@@ -348,8 +368,14 @@ msgstr ""
 "Эти исходные записи сохранены. Удалите их явно, чтобы устранить превышение "
 "лимита конфигурации."
 
+msgid "Trading status unverified"
+msgstr "Статус торгов не проверен"
+
 msgid "Unable to connect to exchange. Check your internet connection."
 msgstr "Не удалось подключиться к бирже. Проверьте подключение к интернету."
+
+msgid "Unavailable"
+msgstr "Недоступно"
 
 msgid "Unknown error"
 msgstr "Неизвестная ошибка"
@@ -360,9 +386,11 @@ msgstr "Несохранённые изменения"
 msgid "Update interval"
 msgstr "Интервал обновления"
 
-msgid "Update interval in seconds; empty means Auto"
-msgstr ""
-"Интервал обновления в секундах; пустое поле означает автоматический режим"
+msgid "Update interval amount"
+msgstr "Значение интервала обновления"
+
+msgid "Update interval unit"
+msgstr "Единица интервала обновления"
 
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
@@ -376,6 +404,12 @@ msgstr ""
 
 msgid "Using the last known rate; quote is outdated"
 msgstr "Используется последний известный курс; котировка устарела"
+
+msgid "d"
+msgstr "д"
+
+msgid "days"
+msgstr "дней"
 
 msgid "formatted in moscow time"
 msgstr "значение в формате Moscow Time"
@@ -404,8 +438,14 @@ msgstr "значение по умолчанию, делённое на "
 msgid "formatted value with defaults, multiplied by "
 msgstr "значение по умолчанию, умноженное на "
 
+msgid "h"
+msgstr "ч"
+
 msgid "hours"
 msgstr "часов"
+
+msgid "min"
+msgstr "мин"
 
 msgid "minutes"
 msgstr "минут"
@@ -413,29 +453,26 @@ msgstr "минут"
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
 
+msgid "s"
+msgstr "с"
+
 msgid "seconds"
 msgstr "секунд"
 
-msgid "Loading…"
-msgstr "Загрузка…"
+#~ msgid "effective lower bound"
+#~ msgstr "эффективная нижняя граница"
 
-msgid "Unavailable"
-msgstr "Недоступно"
+#~ msgid "Auto"
+#~ msgstr "Авто"
 
-msgid "Cached · offline"
-msgstr "Кэш · офлайн"
+#~ msgid "Empty means Auto"
+#~ msgstr "Пустое значение означает автоматический режим"
 
-msgid "Partial catalog"
-msgstr "Неполный каталог"
+#~ msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+#~ msgstr ""
+#~ "Введите целое число секунд от 5 до 86400 или оставьте поле пустым для "
+#~ "автоматического режима."
 
-msgid "Rate hints"
-msgstr "Подсказки курсов"
-
-msgid "Trading status unverified"
-msgstr "Статус торгов не проверен"
-
-msgid "Catalog ready"
-msgstr "Каталог готов"
-
-msgid "No matches"
-msgstr "Нет совпадений"
+#~ msgid "Update interval in seconds; empty means Auto"
+#~ msgstr ""
+#~ "Интервал обновления в секундах; пустое поле означает автоматический режим"

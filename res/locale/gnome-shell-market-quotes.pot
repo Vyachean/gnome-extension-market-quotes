@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:08+0000\n"
+"POT-Creation-Date: 2026-12-24 17:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,6 +26,9 @@ msgstr ""
 msgid "Add indicator"
 msgstr ""
 
+msgid "Allowed range: 5 s–24 h."
+msgstr ""
+
 msgid "Amount"
 msgstr ""
 
@@ -39,9 +42,6 @@ msgid "Apply your changes before closing, or discard them."
 msgstr ""
 
 msgid "Asset Pairs (JSON)"
-msgstr ""
-
-msgid "Auto"
 msgstr ""
 
 msgid "Base"
@@ -94,6 +94,9 @@ msgstr ""
 msgid "Check the indicator values, format, and configuration size."
 msgstr ""
 
+msgid "Choose Default or a time unit."
+msgstr ""
+
 msgid "Coins List (JSON)"
 msgstr ""
 
@@ -101,6 +104,9 @@ msgid "Configuration"
 msgstr ""
 
 msgid "Configuration reloaded"
+msgstr ""
+
+msgid "Default"
 msgstr ""
 
 msgid "Details"
@@ -112,10 +118,7 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
-msgid "Empty means Auto"
-msgstr ""
-
-msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+msgid "Enter a whole number in the selected unit."
 msgstr ""
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
@@ -230,6 +233,11 @@ msgstr ""
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr ""
 
+msgid "Requested"
+msgstr ""
+msgid "Row request after provider minimum"
+msgstr ""
+
 msgid "Provider minimum"
 msgstr ""
 
@@ -270,9 +278,6 @@ msgid "Remove"
 msgstr ""
 
 msgid "Remove inactive entries"
-msgstr ""
-
-msgid "Requested effective lower bound"
 msgstr ""
 
 msgid "Reset"
@@ -354,7 +359,10 @@ msgstr ""
 msgid "Update interval"
 msgstr ""
 
-msgid "Update interval in seconds; empty means Auto"
+msgid "Update interval amount"
+msgstr ""
+
+msgid "Update interval unit"
 msgstr ""
 
 msgid "Use documented placeholders and a format that produces visible output."
@@ -365,6 +373,12 @@ msgid ""
 msgstr ""
 
 msgid "Using the last known rate; quote is outdated"
+msgstr ""
+
+msgid "d"
+msgstr ""
+
+msgid "days"
 msgstr ""
 
 msgid "formatted in moscow time"
@@ -394,13 +408,22 @@ msgstr ""
 msgid "formatted value with defaults, multiplied by "
 msgstr ""
 
+msgid "h"
+msgstr ""
+
 msgid "hours"
+msgstr ""
+
+msgid "min"
 msgstr ""
 
 msgid "minutes"
 msgstr ""
 
 msgid "raw value without additional formatting"
+msgstr ""
+
+msgid "s"
 msgstr ""
 
 msgid "seconds"

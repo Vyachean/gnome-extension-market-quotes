@@ -78,8 +78,16 @@ function cadence(page: Gtk.Widget): Gtk.Entry {
   return find(
     page,
     (widget): widget is Gtk.Entry =>
-      widget instanceof Gtk.Entry && widget.placeholder_text === "Auto",
-    "cadence seconds entry",
+      widget instanceof Gtk.Entry && widget.placeholder_text === "Amount",
+    "cadence amount entry",
+  );
+}
+function cadenceUnit(page: Gtk.Widget): Gtk.DropDown {
+  return find(
+    page,
+    (widget): widget is Gtk.DropDown =>
+      widget instanceof Gtk.DropDown && widget.get_model()?.get_n_items() === 5,
+    "cadence unit dropdown",
   );
 }
 function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
@@ -89,6 +97,12 @@ function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
       widget instanceof Adw.ActionRow && widget.title === "Update interval",
     "cadence row",
   );
+}
+function cadenceText(page: Gtk.Widget): string {
+  return cadence(page).text;
+}
+function cadenceInputEnabled(input: Gtk.Entry): boolean {
+  return input.get_sensitive() && input.get_editable();
 }
 function providerKeys(): string[] {
   return Object.keys(Providers).filter(
@@ -109,14 +123,15 @@ function checkProviderMinimum(page: Adw.PreferencesPage): Adw.ComboRow {
     "Coinbase minimum mismatch",
   );
   combo.selected = coinbaseIndex;
-  assert(
-    cadenceRow(page).tooltip_text?.includes("1 minutes") === true,
-    "Coinbase tooltip mismatch",
-  );
+  assert((cadenceRow(page).subtitle ?? "").includes("1 min"), "Coinbase visible default mismatch");
   return combo;
 }
 function assertInvalidGuidance(row: Adw.ActionRow): void {
-  assert((row.tooltip_text ?? "").includes("Enter whole seconds"), "Invalid guidance missing");
+  const guidance = row.tooltip_text ?? "";
+  assert(
+    guidance.includes("Enter a whole number") && guidance.includes("5 s–24 h"),
+    "Invalid guidance missing the allowed range",
+  );
 }
 function checkInvalidCadence(
   page: Adw.PreferencesPage,
@@ -125,7 +140,8 @@ function checkInvalidCadence(
 ): void {
   const row = cadenceRow(page);
   const keys = providerKeys();
-  for (const invalid of ["4", "86401", "1e2"]) {
+  cadenceUnit(page).selected = 1;
+  for (const invalid of ["4", "86401", "1e2", "", "1.5"]) {
     input.text = invalid;
     assert(!button(page, "Apply").sensitive, `Invalid interval ${invalid} enabled Apply`);
     assertInvalidGuidance(row);
@@ -135,17 +151,41 @@ function checkInvalidCadence(
     assertInvalidGuidance(row);
   }
 }
-async function checkCadence(
+async function checkExactRestoration(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
-  initial: string,
 ): Promise<void> {
-  const [first] = rows(page);
-  assert(first !== undefined, "Cadence editor is missing");
-  first.expanded = true;
-  await settle();
-  const input = cadence(page);
-  input.grab_focus();
+  const samples = [
+    { amount: "90", seconds: 90, unit: 1 },
+    { amount: "1", seconds: 3600, unit: 3 },
+    { amount: "1", seconds: 86_400, unit: 4 },
+  ];
+  // Each reload recreates the GTK editor, so these checks must remain sequential.
+  for (const sample of samples) {
+    cadenceUnit(page).selected = sample.unit;
+    cadence(page).text = sample.amount;
+    assert(button(page, "Apply").sensitive, `${sample.seconds}s cadence was invalid`);
+    button(page, "Apply").emit("clicked");
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each Apply and reload replaces this editor.
+    await settle();
+    assert(
+      parseIndicator(firstSaved(settings)).update_interval === sample.seconds,
+      `${sample.seconds}s cadence was not applied`,
+    );
+    button(page, "Discard and reload").emit("clicked");
+    const [sampleRow] = rows(page);
+    assert(sampleRow !== undefined, "Reloaded cadence sample editor is missing");
+    sampleRow.expanded = true;
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+    assert(cadence(page).text === sample.amount, `${sample.seconds}s amount was rounded`);
+    assert(
+      cadenceUnit(page).selected === sample.unit,
+      `${sample.seconds}s chose the wrong exact unit`,
+    );
+  }
+}
+async function checkCadenceFocus(page: Gtk.Widget, input: Gtk.Entry): Promise<void> {
   const window = input.get_root();
   const focusedInput = (): Gtk.Widget | undefined =>
     [...descendants(input)].find(
@@ -159,16 +199,77 @@ async function checkCadence(
     () =>
       `Cadence entry subtree lacks focus: windowActive=${window instanceof Gtk.Window && window.is_active}, windowMapped=${window?.get_mapped() ?? false}, inputFocus=${window?.get_focus()?.get_name() ?? "none"}, inputMapped=${input.get_mapped()}, entryHasFocus=${input.has_focus}, row=${cadenceRow(page).title}/${cadenceRow(page).subtitle}`,
   );
-  assert(input.text === "", "Auto cadence should display as empty");
-  const initialTooltip = cadenceRow(page).tooltip_text ?? "";
-  const hasLowerBound = initialTooltip.includes("Requested effective lower bound");
-  assert(initialTooltip.includes("10 seconds") && hasLowerBound, "Kraken tooltip missing");
-  const before = firstSaved(settings);
+}
+function checkCadenceConversion(
+  page: Gtk.Widget,
+  input: Gtk.Entry,
+  settings: Gio.Settings,
+  storedBefore: string,
+): void {
+  cadenceUnit(page).selected = 1;
+  input.text = "90";
+  assert(button(page, "Apply").sensitive, "Valid 90-second cadence did not enable Apply");
+  cadenceUnit(page).selected = 2;
+  assert(cadenceText(page) === "", "Inexact unit change was rounded or reinterpreted");
+  assert(!button(page, "Apply").sensitive, "Inexact unit change enabled Apply");
+  assert(firstSaved(settings) === storedBefore, "Invalid unit conversion changed saved settings");
+  input.text = "2";
+  assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
+  cadenceUnit(page).selected = 1;
+  assert(cadenceText(page) === "120", "120 seconds did not convert exactly to seconds");
+  cadenceUnit(page).selected = 2;
+  assert(cadenceText(page) === "2", "120 seconds did not convert exactly to minutes");
+}
+function checkCadenceGuidance(row: Adw.ActionRow): void {
+  const tooltip = row.tooltip_text ?? "";
+  const subtitle = row.subtitle ?? "";
+  assert(
+    tooltip.includes("10 s") &&
+      tooltip.includes("Row request after provider minimum") &&
+      subtitle.includes("Default") &&
+      !subtitle.includes("Effective ≥") &&
+      !subtitle.includes("Minimum"),
+    "Kraken interval guidance has incorrect cadence semantics",
+  );
+}
+
+async function checkCadence(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  const [first] = rows(page);
+  assert(first !== undefined, "Cadence editor is missing");
+  first.expanded = true;
+  await settle();
+  const input = cadence(page);
+  assert(!input.sensitive, "Default cadence amount should be disabled");
+  assert(cadenceUnit(page).selected === 0, "Default cadence unit should be selected");
   const combo = checkProviderMinimum(page);
+  assert(!input.sensitive, "Provider switch enabled the Default amount");
+  assert((cadenceRow(page).subtitle ?? "").includes("1 min"), "Provider default did not update");
+  combo.selected = providerKeys().indexOf("kraken");
+  assert(
+    (cadenceRow(page).subtitle ?? "").includes("10 s"),
+    "Default did not follow provider switch",
+  );
+  cadenceUnit(page).selected = 1;
+  assert(cadenceInputEnabled(input), "Custom cadence amount should be editable");
+  input.grab_focus();
+  await checkCadenceFocus(page, input);
+  assert(cadenceText(page) === "10", "Choosing custom cadence did not show provider default");
+  checkCadenceGuidance(cadenceRow(page));
+  const before = firstSaved(settings);
   checkInvalidCadence(page, input, combo);
   assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");
-  input.text = "120";
-  assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
+  assert(cadenceInputEnabled(input), "Custom cadence amount should remain editable");
+  checkCadenceConversion(page, input, settings, before);
+  combo.selected = providerKeys().indexOf("kraken");
+  combo.selected = providerKeys().indexOf("coinbase");
+  assert(
+    cadenceText(page) === "2" && cadenceUnit(page).selected === 2,
+    "Custom cadence changed with provider",
+  );
   button(page, "Apply").emit("clicked");
   await settle();
   assert(
@@ -180,13 +281,22 @@ async function checkCadence(
   assert(reloaded !== undefined, "Reloaded cadence editor is missing");
   reloaded.expanded = true;
   await settle();
-  assert(cadence(page).text === "120", "Saved cadence was not restored on reopen");
-  cadence(page).text = "";
+  assert(cadence(page).text === "2", "Saved cadence was not restored on reopen");
+  assert(cadenceUnit(page).selected === 2, "Saved cadence unit was not restored");
+  await checkExactRestoration(page, settings);
+  const currentInput = cadence(page);
+  const beforeDefault = parseIndicator(firstSaved(settings)).update_interval;
+  cadenceUnit(page).selected = 0;
+  assert(!currentInput.sensitive, "Default draft left the amount enabled");
+  assert(
+    parseIndicator(firstSaved(settings)).update_interval === beforeDefault,
+    "Default draft saved early",
+  );
   button(page, "Apply").emit("clicked");
   await settle();
   assert(
     parseIndicator(firstSaved(settings)).update_interval === undefined,
-    "Auto did not remove optional interval",
+    "Default did not remove optional interval",
   );
   settings.set_strv("indicators", [initial]);
   button(page, "Discard and reload").emit("clicked");
