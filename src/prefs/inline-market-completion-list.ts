@@ -37,6 +37,7 @@ export function refreshSuggestions(
         focusable: false,
         halign: Gtk.Align.FILL,
         has_frame: false,
+        tooltip_text: value,
       });
       item.connect("clicked", () => {
         state.row.text = value;

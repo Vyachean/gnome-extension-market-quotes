@@ -6,7 +6,6 @@ import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import {
   checkOfflineCachedStatus,
-  fieldDiagnostics,
   focusedInRow,
   inlineStatus,
   waitFor,
@@ -183,15 +182,15 @@ async function checkCexioEvidenceStatus(
     "CEX.IO suggestions popover",
   );
   await waitFor(() => focusedInRow(quote), "CEX.IO quote entry did not receive focus");
-  await waitFor(
-    () => cexPopover.get_mapped(),
-    `CEX.IO suggestions did not map (${fieldDiagnostics(quote, cexPopover)})`,
-  );
   const status = inlineStatus(quote, "CEX.IO inline catalog status");
   assert(
-    status.label.includes("current trading status is unverified"),
+    status.tooltip_text?.includes("current trading status is unverified") === true &&
+      status.tooltip_text.includes("No matching suggestions"),
     "CEX.IO status was not marked unverified",
   );
+  assert(!cexPopover.get_visible(), "CEX.IO empty catalog opened an empty popup");
+  quote.text = "U";
+  await waitFor(() => cexPopover.get_visible(), "CEX.IO matched hint did not open");
   quote.text = "EUR";
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();
