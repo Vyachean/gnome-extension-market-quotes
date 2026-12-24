@@ -267,7 +267,7 @@ async function main(): Promise<void> {
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
   // oxlint-disable-next-line typescript/no-deprecated
-  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 330 });
+  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
   window.title = "Market Quotes Prefs Fixture";
   const page = new Adw.PreferencesPage({ title: "Indicators" });
   const controller = new PreferencesController(settings, (text) => text, page);

@@ -61,55 +61,68 @@ async function typeAndDismiss(field: Adw.EntryRow, popover: Gtk.Popover): Promis
     "--name",
     "Market Quotes Prefs Fixture",
   );
-  const windowId = windowSearch.trim();
-  assert(windowId.length > 0, "Visible preferences window not found by xdotool");
-  await xdotool(
-    "windowactivate",
-    "--sync",
-    windowId,
-    "key",
-    "ctrl+a",
-    "type",
-    "--clearmodifiers",
-    "LLL",
-    "key",
-    "BackSpace",
+  const windowIds = windowSearch
+    .trim()
+    .split(/\s+/u)
+    .filter((id) => /^\d+$/u.test(id));
+  assert(
+    windowIds.length === 1,
+    `Expected one visible preferences window, found ${windowIds.length}`,
   );
-  await waitFor(
-    () => field.text === "LL",
-    "Real typing and BackSpace did not edit the quote field",
-  );
-  assert(popover.get_visible(), "Typing closed matching suggestions");
+  const [windowId] = windowIds;
+  assert(windowId !== undefined, "Visible preferences window ID is missing");
+  await xdotool("windowfocus", "--sync", windowId);
+
+  const assertTypingState = async (expected: string): Promise<void> => {
+    await waitFor(
+      () => field.text === expected && popover.get_visible() && popover.get_mapped(),
+      `Typing did not preserve query ${expected} and mapped suggestions`,
+    );
+    assert(
+      field.get_root()?.get_focus() === text && text.has_focus,
+      `Root focus left editable Gtk.Text after query ${expected}`,
+    );
+  };
+  await assertTypingState("L");
+  await xdotool("type", "--clearmodifiers", "LL");
+  await assertTypingState("LLL");
+  await xdotool("key", "BackSpace");
+  await assertTypingState("LL");
   await xdotool("key", "Escape");
-  await waitFor(() => !popover.get_visible(), "Escape did not dismiss suggestions");
+  await waitFor(
+    () => field.text === "LL" && !popover.get_visible(),
+    "Escape did not dismiss suggestions with the query unchanged",
+  );
 }
 
-export async function checkRealInlineInput(
+function assertPopupGeometry(popover: Gtk.Popover, field: Adw.EntryRow, window: Gtk.Window): void {
+  const native = popover.get_native();
+  const surface = native?.get_surface();
+  assert(surface !== null && surface !== undefined, "Mapped popup has no native surface");
+  const content = popover.get_child();
+  assert(content !== null, "Popup content is missing");
+  assert(
+    popover.get_width() > 0 &&
+      popover.get_width() <= field.get_width() &&
+      content.get_width() <= field.get_width() &&
+      surface.get_width() <= field.get_width() &&
+      popover.get_width() <= window.get_width(),
+    `Popup geometry exceeds field/window: widget=${popover.get_width()}, content=${content.get_width()}, surface=${surface.get_width()}, field=${field.get_width()}, window=${window.get_width()}`,
+  );
+}
+
+async function runRealInputFixture(
   window: Gtk.Window,
-  page: Adw.PreferencesPage,
+  field: Adw.EntryRow,
+  longSymbol: string,
 ): Promise<void> {
-  const provider = find(
-    page,
-    (widget): widget is Adw.ComboRow =>
-      widget instanceof Adw.ComboRow && widget.title === "Provider",
-    "Provider",
-  );
-  const keys = Object.keys(Providers).filter(
-    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
-  );
-  provider.selected = keys.indexOf("coinbase");
-  const field = find(
-    page,
-    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
-    "Quote",
-  );
-  const longSymbol = "L".repeat(64);
-  setCatalogFetcherForTests(() =>
-    Promise.resolve({
-      data: { currency: "BTC", rates: { USD: "1", USDT: "1", [longSymbol]: "1" } },
-    }),
-  );
   field.text = "L";
+  const text = find(
+    field,
+    (widget): widget is Gtk.Text => widget instanceof Gtk.Text,
+    "editable Gtk.Text",
+  );
+  text.set_position(-1);
   field.grab_focus();
   const popover = find(
     field,
@@ -133,10 +146,60 @@ export async function checkRealInlineInput(
     "64-character matching fixture was not rendered",
   );
   assert(window.get_width() <= 360, `Fixture window is not narrow (${window.get_width()}px)`);
-  assert(
-    popover.get_width() > 0 && popover.get_width() <= field.get_width(),
-    `Popup width ${popover.get_width()} exceeds field ${field.get_width()}`,
-  );
+  assertPopupGeometry(popover, field, window);
   await typeAndDismiss(field, popover);
-  setCatalogFetcherForTests(undefined);
+  print("PREFS_INLINE_REAL_INPUT_OK");
+}
+
+export async function checkRealInlineInput(
+  window: Gtk.Window,
+  page: Adw.PreferencesPage,
+): Promise<void> {
+  const provider = find(
+    page,
+    (widget): widget is Adw.ComboRow =>
+      widget instanceof Adw.ComboRow && widget.title === "Provider",
+    "Provider",
+  );
+  const originalProvider = provider.selected;
+  const base = find(
+    page,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Base",
+    "base currency",
+  );
+  const originalBase = base.text;
+  const initialWidth = window.get_width();
+  const initialHeight = window.get_height();
+  const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
+  const originalSettings = settings.get_strv("indicators");
+  const keys = Object.keys(Providers).filter(
+    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
+  );
+  provider.selected = keys.indexOf("coinbase");
+  const field = find(
+    page,
+    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
+    "Quote",
+  );
+  const originalQuote = field.text;
+  const longSymbol = "L".repeat(64);
+  setCatalogFetcherForTests(() =>
+    Promise.resolve({
+      data: { currency: "BTC", rates: { USD: "1", USDT: "1", [longSymbol]: "1" } },
+    }),
+  );
+  try {
+    window.set_default_size(330, initialHeight);
+    await runRealInputFixture(window, field, longSymbol);
+  } finally {
+    setCatalogFetcherForTests(undefined);
+    field.text = originalQuote;
+    base.text = originalBase;
+    provider.selected = originalProvider;
+    window.set_default_size(initialWidth, initialHeight);
+    assert(
+      JSON.stringify(settings.get_strv("indicators")) === JSON.stringify(originalSettings),
+      "Real input fixture changed saved indicator bytes",
+    );
+  }
 }
