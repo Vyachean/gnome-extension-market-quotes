@@ -62,6 +62,7 @@ function cadenceUnit(selectedUnit: number, translate: Translate): Gtk.DropDown {
     translate("days"),
   ];
   const unit = Gtk.DropDown.new_from_strings(labels);
+  unit.set_name("cadence-unit-selector");
   unit.selected = selectedUnit;
   unit.set_tooltip_text(translate("Choose Default or a time unit."));
   unit.update_property([Gtk.AccessibleProperty.LABEL], [translate("Update interval unit")]);
