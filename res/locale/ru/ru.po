@@ -122,9 +122,6 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
-msgid "Effective ≥"
-msgstr "Эффективный интервал ≥"
-
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
 
@@ -191,9 +188,6 @@ msgstr "Поиск рынков недоступен. Введите валют�
 msgid "Market suggestions"
 msgstr "Предложения рынков"
 
-msgid "Minimum"
-msgstr "Минимум"
-
 msgid "Move down"
 msgstr "Переместить вниз"
 
@@ -251,6 +245,11 @@ msgstr "Поставщик больше не поддерживается. Вы�
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
 
+msgid "Requested"
+msgstr "Запрошено"
+msgid "Row request after provider minimum"
+msgstr "Запрос строки после минимума провайдера"
+
 msgid "Provider minimum"
 msgstr "Минимум провайдера:"
 
@@ -292,9 +291,6 @@ msgstr "Удалить"
 
 msgid "Remove inactive entries"
 msgstr "Удалить неактивные записи"
-
-msgid "Requested effective lower bound"
-msgstr "Запрошенная эффективная нижняя граница:"
 
 msgid "Reset"
 msgstr "Сбросить"

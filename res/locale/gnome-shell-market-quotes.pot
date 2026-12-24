@@ -118,9 +118,6 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
-msgid "Effective ≥"
-msgstr ""
-
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
@@ -185,9 +182,6 @@ msgstr ""
 msgid "Market suggestions"
 msgstr ""
 
-msgid "Minimum"
-msgstr ""
-
 msgid "Move down"
 msgstr ""
 
@@ -239,6 +233,11 @@ msgstr ""
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr ""
 
+msgid "Requested"
+msgstr ""
+msgid "Row request after provider minimum"
+msgstr ""
+
 msgid "Provider minimum"
 msgstr ""
 
@@ -279,9 +278,6 @@ msgid "Remove"
 msgstr ""
 
 msgid "Remove inactive entries"
-msgstr ""
-
-msgid "Requested effective lower bound"
 msgstr ""
 
 msgid "Reset"

@@ -125,9 +125,6 @@ msgstr "Verwerfen"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
-msgid "Effective ≥"
-msgstr "Effektiv ≥"
-
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
@@ -198,9 +195,6 @@ msgstr "Die Marktsuche ist nicht verfügbar. Geben Sie Währungen manuell ein."
 msgid "Market suggestions"
 msgstr "Marktvorschläge"
 
-msgid "Minimum"
-msgstr "Minimum"
-
 msgid "Move down"
 msgstr "Nach unten"
 
@@ -260,6 +254,11 @@ msgid "Provider is temporarily disabled due to repeated failures."
 msgstr ""
 "Der Anbieter wurde wegen wiederholter Fehler vorübergehend deaktiviert."
 
+msgid "Requested"
+msgstr "Angefordert"
+msgid "Row request after provider minimum"
+msgstr "Zeilenanforderung nach Anbieter-Mindestintervall"
+
 msgid "Provider minimum"
 msgstr "Mindestintervall des Anbieters:"
 
@@ -301,9 +300,6 @@ msgstr "Entfernen"
 
 msgid "Remove inactive entries"
 msgstr "Inaktive Einträge entfernen"
-
-msgid "Requested effective lower bound"
-msgstr "Angeforderte effektive Untergrenze:"
 
 msgid "Reset"
 msgstr "Zurücksetzen"

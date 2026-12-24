@@ -91,16 +91,18 @@ function cadenceTooltip(options: IndicatorOptions, translate: Translate): string
     return `${translate("Enter a whole number in the selected unit.")} ${translate("Allowed range: 5 s–24 h.")}`;
   }
   const minimum = getProvider(options.api).interval;
-  const effective = requested === undefined ? minimum : Math.max(minimum, requested);
-  return `${translate("Provider minimum")} ${exactDuration(minimum, translate)}. ${translate("Requested effective lower bound")} ${exactDuration(effective, translate)}. ${translate("Shared URLs use the fastest subscriber cadence and may be delayed by contention.")}`;
+  const rowRequest = requested === undefined ? minimum : Math.max(minimum, requested);
+  return `${translate("Provider minimum")} ${exactDuration(minimum, translate)}. ${translate("Row request after provider minimum")} ${exactDuration(rowRequest, translate)}. ${translate("Shared URLs use the fastest subscriber cadence and may be delayed by contention.")}`;
 }
 
 function cadenceSubtitle(options: IndicatorOptions, translate: Translate): string {
   const minimum = getProvider(options.api).interval;
   const requested = options.update_interval;
-  const effective =
-    requested === undefined || !Number.isFinite(requested) ? minimum : Math.max(minimum, requested);
-  return `${translate("Default")} ${exactDuration(minimum, translate)} · ${translate("Minimum")} ${exactDuration(minimum, translate)} · ${translate("Effective ≥")} ${exactDuration(effective, translate)}`;
+  const parts = [`${translate("Default")} ${exactDuration(minimum, translate)}`];
+  if (requested !== undefined && Number.isFinite(requested)) {
+    parts.push(`${translate("Requested")} ${exactDuration(requested, translate)}`);
+  }
+  return parts.join(" · ");
 }
 
 export function cadenceEntry(

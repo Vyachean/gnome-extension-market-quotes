@@ -220,6 +220,19 @@ function checkCadenceConversion(
   cadenceUnit(page).selected = 2;
   assert(cadenceText(page) === "2", "120 seconds did not convert exactly to minutes");
 }
+function checkCadenceGuidance(row: Adw.ActionRow): void {
+  const tooltip = row.tooltip_text ?? "";
+  const subtitle = row.subtitle ?? "";
+  assert(
+    tooltip.includes("10 s") &&
+      tooltip.includes("Row request after provider minimum") &&
+      subtitle.includes("Default") &&
+      !subtitle.includes("Effective ≥") &&
+      !subtitle.includes("Minimum"),
+    "Kraken interval guidance has incorrect cadence semantics",
+  );
+}
+
 async function checkCadence(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
@@ -245,9 +258,7 @@ async function checkCadence(
   input.grab_focus();
   await checkCadenceFocus(page, input);
   assert(cadenceText(page) === "10", "Choosing custom cadence did not show provider default");
-  const initialTooltip = cadenceRow(page).tooltip_text ?? "";
-  const hasLowerBound = (cadenceRow(page).subtitle ?? "").includes("Effective ≥");
-  assert(initialTooltip.includes("10 s") && hasLowerBound, "Kraken interval guidance missing");
+  checkCadenceGuidance(cadenceRow(page));
   const before = firstSaved(settings);
   checkInvalidCadence(page, input, combo);
   assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");

@@ -45,6 +45,11 @@ export function checkCadenceLocale(
     "Visible localized provider default missing",
   );
   assert(
+    !(cadenceRow.subtitle ?? "").includes(translate("Minimum")) &&
+      !(cadenceRow.subtitle ?? "").includes(translate("Effective ≥")),
+    "Cadence subtitle repeats the provider minimum or implies shared cadence",
+  );
+  assert(
     cadenceRow.tooltip_text?.includes(translate("Provider minimum")) === true &&
       cadenceRow.tooltip_text.includes(
         translate(

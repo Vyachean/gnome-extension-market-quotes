@@ -126,9 +126,6 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
-msgid "Effective ≥"
-msgstr "Efectivo ≥"
-
 msgid "Enter a whole number in the selected unit."
 msgstr "Introduce un número entero en la unidad seleccionada."
 
@@ -201,9 +198,6 @@ msgstr ""
 msgid "Market suggestions"
 msgstr "Sugerencias de mercado"
 
-msgid "Minimum"
-msgstr "Mínimo"
-
 msgid "Move down"
 msgstr "Mover hacia abajo"
 
@@ -261,6 +255,11 @@ msgstr "El proveedor ya no es compatible. Selecciona otro proveedor."
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "El proveedor está desactivado temporalmente por fallos repetidos."
 
+msgid "Requested"
+msgstr "Solicitado"
+msgid "Row request after provider minimum"
+msgstr "Solicitud de la fila tras el mínimo del proveedor"
+
 msgid "Provider minimum"
 msgstr "Mínimo del proveedor:"
 
@@ -302,9 +301,6 @@ msgstr "Eliminar"
 
 msgid "Remove inactive entries"
 msgstr "Eliminar entradas inactivas"
-
-msgid "Requested effective lower bound"
-msgstr "Límite inferior efectivo solicitado:"
 
 msgid "Reset"
 msgstr "Restablecer"
