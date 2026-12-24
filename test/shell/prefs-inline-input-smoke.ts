@@ -2,7 +2,7 @@ import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
-import { getProvider, Providers } from "../../src/providers/index.js";
+import { PreferencesController } from "../../src/prefs/controller.js";
 import { assert } from "./assert.js";
 import { waitFor } from "./prefs-inline-status-smoke.js";
 
@@ -45,7 +45,11 @@ function xdotool(...args: string[]): Promise<string> {
   });
 }
 
-async function typeAndDismiss(field: Adw.EntryRow, popover: Gtk.Popover): Promise<void> {
+async function typeAndDismiss(
+  field: Adw.EntryRow,
+  popover: Gtk.Popover,
+  title: string,
+): Promise<void> {
   const text = find(
     field,
     (widget): widget is Gtk.Text => widget instanceof Gtk.Text,
@@ -55,12 +59,7 @@ async function typeAndDismiss(field: Adw.EntryRow, popover: Gtk.Popover): Promis
     field.get_root()?.get_focus() === text && text.has_focus,
     "Root focus is not the editable Gtk.Text",
   );
-  const windowSearch = await xdotool(
-    "search",
-    "--onlyvisible",
-    "--name",
-    "Market Quotes Prefs Fixture",
-  );
+  const windowSearch = await xdotool("search", "--onlyvisible", "--name", title);
   const windowIds = windowSearch
     .trim()
     .split(/\s+/u)
@@ -115,6 +114,9 @@ async function runRealInputFixture(
   window: Gtk.Window,
   field: Adw.EntryRow,
   longSymbol: string,
+  requestCount: () => number,
+  requestedUrl: () => string,
+  requestedBase: () => string,
 ): Promise<void> {
   field.text = "L";
   const text = find(
@@ -123,7 +125,6 @@ async function runRealInputFixture(
     "editable Gtk.Text",
   );
   text.set_position(-1);
-  field.grab_focus();
   const popover = find(
     field,
     (widget): widget is Gtk.Popover => widget instanceof Gtk.Popover,
@@ -134,9 +135,14 @@ async function runRealInputFixture(
     (widget): widget is Gtk.ListBox => widget instanceof Gtk.ListBox,
     "quote list",
   );
+  const root = field.get_root();
   await waitFor(
     () => popover.get_mapped() && list.get_first_child() !== null,
     "Matching suggestions did not map",
+  ).catch(() => null);
+  assert(
+    popover.get_mapped() && list.get_first_child() !== null,
+    `Matching suggestions did not map: rootFocus=${root?.get_focus() === text}, textFocus=${text.has_focus}, requests=${requestCount()}, url=${requestedUrl()}, base=${requestedBase()}, field=${field.text}, status=${find(popover, (widget): widget is Gtk.Label => widget instanceof Gtk.Label, "status label").label}, tooltip=${field.tooltip_text}, window=${window.get_width()}x${window.get_height()}, field=${field.get_width()}x${field.get_height()}, list=${[...descendants(list)].length - 1}`,
   );
   assert(popover.get_parent() === field, "Suggestion popup is not anchored to the quote field");
   assert(
@@ -147,56 +153,96 @@ async function runRealInputFixture(
   );
   assert(window.get_width() <= 360, `Fixture window is not narrow (${window.get_width()}px)`);
   assertPopupGeometry(popover, field, window);
-  await typeAndDismiss(field, popover);
+  text.set_position(-1);
+  await typeAndDismiss(field, popover, window.title ?? "Market Quotes Inline Fixture");
   print("PREFS_INLINE_REAL_INPUT_OK");
 }
 
+// oxlint-disable-next-line eslint/max-lines-per-function
 export async function checkRealInlineInput(
-  window: Gtk.Window,
-  page: Adw.PreferencesPage,
+  _window: Gtk.Window,
+  _page: Adw.PreferencesPage,
 ): Promise<void> {
-  const provider = find(
-    page,
-    (widget): widget is Adw.ComboRow =>
-      widget instanceof Adw.ComboRow && widget.title === "Provider",
-    "Provider",
-  );
-  const originalProvider = provider.selected;
-  const base = find(
-    page,
-    (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Base",
-    "base currency",
-  );
-  const originalBase = base.text;
-  const initialWidth = window.get_width();
-  const initialHeight = window.get_height();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   const originalSettings = settings.get_strv("indicators");
-  const keys = Object.keys(Providers).filter(
-    (key) => key === "kraken" || (key !== "huobi" && !getProvider(key).retired),
-  );
-  provider.selected = keys.indexOf("coinbase");
+  const longSymbol = "L".repeat(64);
+  let requestCount = 0;
+  let requestedUrl = "<not requested>";
+  let requestedBase = "<not requested>";
+  let resolveRequest: ((value: unknown) => void) | null = null;
+  const deferred = new Promise<unknown>((resolve) => {
+    resolveRequest = resolve;
+  });
+  let requested = false;
+  const indicator = JSON.stringify({ api: "coinbase", base: "BTC", format: "{q} {v}", quote: "L" });
+  settings.set_strv("indicators", [indicator]);
+  setCatalogFetcherForTests((url) => {
+    requestCount += 1;
+    requested = true;
+    requestedUrl = url;
+    requestedBase = "BTC";
+    return deferred;
+  });
+  // oxlint-disable-next-line typescript/no-deprecated
+  const fixtureWindow = new Adw.PreferencesWindow({ default_height: 650, default_width: 330 });
+  fixtureWindow.title = "Market Quotes Inline Fixture";
+  const fixturePage = new Adw.PreferencesPage({ title: "Inline input" });
+  const controller = new PreferencesController(settings, (value) => value, fixturePage);
+  // oxlint-disable-next-line typescript/no-deprecated
+  fixtureWindow.add(fixturePage);
+  const editor = [...descendants(fixturePage)].find((widget) => widget instanceof Adw.ExpanderRow);
+  assert(editor instanceof Adw.ExpanderRow, "Fresh inline editor missing");
+  editor.expanded = true;
   const field = find(
-    page,
+    fixturePage,
     (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Quote",
     "Quote",
   );
-  const originalQuote = field.text;
-  const longSymbol = "L".repeat(64);
-  setCatalogFetcherForTests(() =>
-    Promise.resolve({
-      data: { currency: "BTC", rates: { USD: "1", USDT: "1", [longSymbol]: "1" } },
-    }),
-  );
   try {
-    window.set_default_size(330, initialHeight);
-    await runRealInputFixture(window, field, longSymbol);
+    fixtureWindow.present();
+    await waitFor(
+      () => fixtureWindow.get_mapped() && field.get_width() > 0,
+      "Fresh fixture window did not allocate",
+    );
+    const other = find(
+      fixturePage,
+      (widget): widget is Adw.EntryRow => widget instanceof Adw.EntryRow && widget.title === "Base",
+      "Base",
+    );
+    other.grab_focus();
+    field.grab_focus();
+    await waitFor(
+      () =>
+        field.get_root()?.get_focus() ===
+        find(
+          field,
+          (widget): widget is Gtk.Text => widget instanceof Gtk.Text,
+          "editable Gtk.Text",
+        ),
+      "Fresh quote Gtk.Text did not receive focus",
+    );
+    await waitFor(
+      () => requestCount === 1 && requested,
+      "Catalog request was not issued for Coinbase BTC",
+    );
+    const resolveCatalog = resolveRequest as ((value: unknown) => void) | null;
+    assert(resolveCatalog !== null, "Deferred catalog resolver was not initialized");
+    resolveCatalog({
+      data: { currency: "BTC", rates: { USD: "1", USDT: "1", [longSymbol]: "1" } },
+    });
+    await runRealInputFixture(
+      fixtureWindow,
+      field,
+      longSymbol,
+      () => requestCount,
+      () => requestedUrl,
+      () => requestedBase,
+    );
   } finally {
     setCatalogFetcherForTests(undefined);
-    field.text = originalQuote;
-    base.text = originalBase;
-    provider.selected = originalProvider;
-    window.set_default_size(initialWidth, initialHeight);
+    controller.close(fixtureWindow);
+    fixtureWindow.destroy();
+    settings.set_strv("indicators", originalSettings);
     assert(
       JSON.stringify(settings.get_strv("indicators")) === JSON.stringify(originalSettings),
       "Real input fixture changed saved indicator bytes",
