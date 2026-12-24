@@ -81,9 +81,41 @@ export async function checkOfflineCachedStatus(
     `Offline suggestions did not map/focus (${fieldDiagnostics(quote, popover)})`,
   );
   print("PREFS_OFFLINE_CACHE_STATUS_BEGIN");
+  const status = inlineStatus(quote, "cached inline catalog status");
   assert(
-    inlineStatus(quote, "cached inline catalog status").label.includes("stale cached suggestions"),
+    status.label === "Cached · offline" &&
+      (status.tooltip_text ?? "").includes("stale cached suggestions"),
     "Offline cached status was not shown",
+  );
+  quote.text = "NO_SUCH_MARKET";
+  await waitFor(
+    () => status.label === "No matches",
+    "Offline catalog no-match status did not render",
+  );
+  assert(
+    (status.tooltip_text ?? "").includes("stale cached suggestions"),
+    "No-match status discarded cached offline details",
+  );
+  quote.text = "EUR";
+  await waitFor(
+    () => status.label === "Cached · offline",
+    "Offline cached match status did not return",
+  );
+  assert(
+    (status.tooltip_text ?? "").includes("stale cached suggestions") &&
+      [...descendants(quote)].some(
+        (widget) =>
+          widget instanceof Gtk.Button &&
+          (widget.get_tooltip_text() ?? "").includes("stale cached suggestions"),
+      ),
+    "Re-filtering to a cached match discarded offline details",
+  );
+  quote.text = "INVALID/PAIR";
+  await waitFor(() => quote.has_css_class("error"), "Invalid symbol feedback did not render");
+  assert(
+    (quote.get_tooltip_text() ?? "").includes("Use letters, numbers") &&
+      (status.tooltip_text ?? "").includes("stale cached suggestions"),
+    "Catalog status overwrote invalid-symbol validation feedback",
   );
   print("PREFS_OFFLINE_CACHE_STATUS_OK");
   setCatalogFetcherForTests(undefined);

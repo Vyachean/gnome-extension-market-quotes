@@ -200,9 +200,6 @@ msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
 msgid "No valid rate; conversion unavailable"
 msgstr "No hay un tipo válido; conversión no disponible"
 
-msgid "Offline suggestions from the last validated catalog."
-msgstr "Sugerencias sin conexión del último catálogo validado."
-
 msgid "Offline; refresh will resume when connected"
 msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
 
@@ -425,3 +422,27 @@ msgstr "valor original sin formato adicional"
 
 msgid "seconds"
 msgstr "segundos"
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+msgid "Unavailable"
+msgstr "No disponible"
+
+msgid "Cached · offline"
+msgstr "En caché · sin conexión"
+
+msgid "Partial catalog"
+msgstr "Catálogo parcial"
+
+msgid "Rate hints"
+msgstr "Tipos orientativos"
+
+msgid "Trading status unverified"
+msgstr "Estado sin verificar"
+
+msgid "Catalog ready"
+msgstr "Catálogo listo"
+
+msgid "No matches"
+msgstr "Sin coincidencias"

@@ -191,9 +191,6 @@ msgstr "Подходящих подсказок нет. Введите знач�
 msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
 
-msgid "Offline suggestions from the last validated catalog."
-msgstr "Офлайн-предложения из последнего проверенного каталога."
-
 msgid "Offline; refresh will resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
 
@@ -418,3 +415,27 @@ msgstr "исходное значение без форматирования"
 
 msgid "seconds"
 msgstr "секунд"
+
+msgid "Loading…"
+msgstr "Загрузка…"
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "Cached · offline"
+msgstr "Кэш · офлайн"
+
+msgid "Partial catalog"
+msgstr "Неполный каталог"
+
+msgid "Rate hints"
+msgstr "Подсказки курсов"
+
+msgid "Trading status unverified"
+msgstr "Статус торгов не проверен"
+
+msgid "Catalog ready"
+msgstr "Каталог готов"
+
+msgid "No matches"
+msgstr "Нет совпадений"

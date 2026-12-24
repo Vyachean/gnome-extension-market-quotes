@@ -1,5 +1,31 @@
 import type { Translate } from "./indicator-editor.js";
 
+export function baseQuoteCompactStatus(
+  kind: "base-quotes" | "base-targets",
+  stale: boolean,
+  translate: Translate,
+): string {
+  if (stale) {
+    return translate("Cached · offline");
+  }
+  return kind === "base-targets" ? translate("Partial catalog") : translate("Rate hints");
+}
+
+export function pairCatalogCompactStatus(
+  currentTradingStatus: "unverified" | undefined,
+  exhaustive: boolean,
+  stale: boolean,
+  translate: Translate,
+): string {
+  if (currentTradingStatus === "unverified") {
+    return translate("Trading status unverified");
+  }
+  if (stale) {
+    return translate("Cached · offline");
+  }
+  return exhaustive ? translate("Catalog ready") : translate("Partial catalog");
+}
+
 export function baseQuoteStatus(
   baseMatches: boolean,
   stale: boolean,

@@ -1,15 +1,21 @@
 import type Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
-import GLib from "gi://GLib";
+import Pango from "gi://Pango";
 import type { IndicatorOptions } from "../settings.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
-import { catalogCandidates } from "./catalog-candidates.js";
+import {
+  clearSuggestionList,
+  constrainSuggestionPopover,
+  refreshSuggestions,
+} from "./inline-market-completion-list.js";
 import { attachFieldControls } from "./inline-market-completion-keys.js";
-import { baseQuoteStatus, pairCatalogStatus } from "./base-quote-status.js";
+import {
+  baseQuoteCompactStatus,
+  baseQuoteStatus,
+  pairCatalogCompactStatus,
+  pairCatalogStatus,
+} from "./base-quote-status.js";
 import type { Translate } from "./indicator-editor.js";
-
-const MAX_SUGGESTIONS = 30;
-
 export interface SuggestionField {
   focused: boolean;
   dismissed: boolean;
@@ -18,30 +24,36 @@ export interface SuggestionField {
   readonly status: Gtk.Label;
   readonly popover: Gtk.Popover;
   readonly row: Adw.EntryRow;
+  suggestionsButton: Gtk.Button;
+  readonly suggestionsActionLabel: string;
 }
-
 const SUGGESTIONS_HEIGHT = 240;
-
 export function createFieldPopover(row: Adw.EntryRow): {
   list: Gtk.ListBox;
   popover: Gtk.Popover;
   status: Gtk.Label;
 } {
-  const popover = new Gtk.Popover({ autohide: true, has_arrow: false });
+  // A completion popup must remain outside the focus chain. Autohide grabs focus.
+  const popover = new Gtk.Popover({ autohide: false, focusable: false, has_arrow: false });
   const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.SINGLE });
   const status = new Gtk.Label({
+    ellipsize: Pango.EllipsizeMode.END,
     halign: Gtk.Align.START,
     margin_bottom: 6,
     margin_end: 8,
     margin_start: 8,
     margin_top: 6,
-    wrap: true,
+    max_width_chars: 36,
+    single_line_mode: true,
+    wrap: false,
   });
   status.set_name("market-suggestions-status");
   const scroller = new Gtk.ScrolledWindow({
+    hscrollbar_policy: Gtk.PolicyType.NEVER,
     max_content_height: SUGGESTIONS_HEIGHT,
     min_content_height: 0,
     propagate_natural_height: true,
+    propagate_natural_width: false,
     vscrollbar_policy: Gtk.PolicyType.AUTOMATIC,
   });
   scroller.set_child(list);
@@ -50,22 +62,32 @@ export function createFieldPopover(row: Adw.EntryRow): {
   content.append(scroller);
   popover.set_child(content);
   popover.set_parent(row);
+  const constrain = (): void => {
+    constrainSuggestionPopover(popover, row);
+  };
+  row.connect("notify::width", constrain);
+  row.connect("map", constrain);
+  popover.connect("notify::visible", constrain);
   return { list, popover, status };
 }
-
-export function setSuggestionStatus(fields: readonly SuggestionField[], message: string): void {
+export function setSuggestionStatus(
+  fields: readonly SuggestionField[],
+  message: string,
+  compact: string,
+): void {
   for (const field of fields) {
-    field.status.label = message;
+    field.status.label = compact;
+    field.status.set_tooltip_text(message);
+    field.suggestionsButton.set_tooltip_text(`${field.suggestionsActionLabel}: ${message}`);
   }
 }
-
 export function setLoadingStatus(fields: readonly SuggestionField[], translate: Translate): void {
   setSuggestionStatus(
     fields,
     translate("Loading market suggestions… Manual entry is always available."),
+    translate("Loading…"),
   );
 }
-
 export function catalogRequestAvailable(
   fields: readonly SuggestionField[],
   disposed: boolean,
@@ -73,11 +95,14 @@ export function catalogRequestAvailable(
   translate: Translate,
 ): boolean {
   if (!disposed && !available) {
-    setSuggestionStatus(fields, translate("Suggestions unavailable; enter a value manually."));
+    setSuggestionStatus(
+      fields,
+      translate("Suggestions unavailable; enter a value manually."),
+      translate("Unavailable"),
+    );
   }
   return !disposed && available;
 }
-
 export function catalogStatus(
   fields: readonly SuggestionField[],
   catalog: ProviderSuggestions,
@@ -95,21 +120,35 @@ export function catalogStatus(
             translate,
           )
         : pairCatalogStatus(catalog.currentTradingStatus, catalog.exhaustive, stale, translate);
-    field.status.label = message;
+    const compact =
+      catalog.kind === "base-quotes" || catalog.kind === "base-targets"
+        ? baseQuoteCompactStatus(catalog.kind, stale, translate)
+        : pairCatalogCompactStatus(
+            catalog.currentTradingStatus,
+            catalog.exhaustive,
+            stale,
+            translate,
+          );
+    setSuggestionStatus([field], message, compact);
   }
 }
-
 export function noMatchStatus(fields: readonly SuggestionField[], translate: Translate): void {
   for (const field of fields) {
     if (field.list.get_first_child() === null) {
       const emptyMessage = translate("No matching suggestions. Enter a value manually.");
-      if (!field.status.label.includes(emptyMessage)) {
-        field.status.label = `${field.status.label} ${emptyMessage}`.trim();
-      }
+      field.status.label = translate("No matches");
+      const catalogDetail = field.status.tooltip_text ?? "";
+      field.status.set_tooltip_text(
+        catalogDetail.includes(emptyMessage)
+          ? catalogDetail
+          : `${catalogDetail} ${emptyMessage}`.trim(),
+      );
+      field.suggestionsButton.set_tooltip_text(
+        `${field.suggestionsActionLabel}: ${field.status.tooltip_text}`,
+      );
     }
   }
 }
-
 export function showCatalogStatus(
   fields: readonly SuggestionField[],
   catalog: ProviderSuggestions,
@@ -120,19 +159,6 @@ export function showCatalogStatus(
   catalogStatus(fields, catalog, stale, base, translate);
   noMatchStatus(fields, translate);
 }
-
-export function createSuggestionsButton(label: string, clicked: () => void): Gtk.Button {
-  const button = new Gtk.Button({
-    icon_name: "pan-down-symbolic",
-    tooltip_text: label,
-    valign: Gtk.Align.CENTER,
-  });
-  button.connect("clicked", () => {
-    clicked();
-  });
-  return button;
-}
-
 export function handleTextChange(
   debounced: boolean,
   invalidateBaseCatalog: () => void,
@@ -152,44 +178,6 @@ export function handleTextChange(
     request();
   }
 }
-
-export function clearPendingDebounce(debounce: number): void {
-  if (debounce !== 0) {
-    GLib.Source.remove(debounce);
-  }
-}
-
-export function clearSuggestionList(list: Gtk.ListBox): void {
-  let child = list.get_first_child();
-  while (child !== null) {
-    const next = child.get_next_sibling();
-    list.remove(child);
-    child = next;
-  }
-}
-
-export function refreshSuggestions(
-  fields: readonly SuggestionField[],
-  catalog: ProviderSuggestions | undefined,
-  options: Pick<IndicatorOptions, "base">,
-): void {
-  for (const state of fields) {
-    clearSuggestionList(state.list);
-    if (catalog === undefined) {
-      continue;
-    }
-    const values = catalogCandidates(catalog, state.field, state.row.text, options.base);
-    for (const value of values.slice(0, MAX_SUGGESTIONS)) {
-      const item = new Gtk.Button({ halign: Gtk.Align.FILL, has_frame: false, label: value });
-      item.connect("clicked", () => {
-        state.row.text = value;
-        state.popover.popdown();
-      });
-      state.list.append(item);
-    }
-  }
-}
-
 export function renderCatalogResult(
   fields: readonly SuggestionField[],
   catalog: ProviderSuggestions,
@@ -200,60 +188,62 @@ export function renderCatalogResult(
   refreshSuggestions(fields, catalog, options);
   showCatalogStatus(fields, catalog, stale, options.base, translate);
   for (const field of fields) {
-    field.row.set_tooltip_text(
-      stale ? translate("Offline suggestions from the last validated catalog.") : "",
-    );
     if (
       field.focused &&
       !field.dismissed &&
       field.row.get_mapped() &&
-      field.popover.get_parent() === field.row
+      field.popover.get_parent() === field.row &&
+      field.list.get_first_child() !== null
     ) {
+      constrainSuggestionPopover(field.popover, field.row);
       field.popover.popup();
     }
   }
 }
-
 export function detachSuggestionFields(
   fields: readonly {
     readonly list: Gtk.ListBox;
     readonly status: Gtk.Label;
     readonly popover: Gtk.Popover;
     readonly row: Adw.EntryRow;
+    readonly suggestionsButton: Gtk.Button;
+    readonly suggestionsActionLabel: string;
   }[],
   clearTooltip: boolean,
 ): void {
   for (const field of fields) {
-    if (clearTooltip) {
-      field.row.set_tooltip_text("");
-    }
     clearSuggestionList(field.list);
     field.status.label = "";
+    field.status.set_tooltip_text(null);
+    field.suggestionsButton.set_tooltip_text(field.suggestionsActionLabel);
     field.popover.popdown();
     if (!clearTooltip) {
       field.popover.unparent();
     }
   }
 }
-
 export function clearSuggestionPopovers(
   fields: readonly {
     readonly list: Gtk.ListBox;
     readonly status: Gtk.Label;
     readonly popover: Gtk.Popover;
+    readonly suggestionsButton: Gtk.Button;
+    readonly suggestionsActionLabel: string;
   }[],
 ): void {
   for (const field of fields) {
     clearSuggestionList(field.list);
     field.status.label = "";
+    field.status.set_tooltip_text(null);
+    field.suggestionsButton.set_tooltip_text(field.suggestionsActionLabel);
     field.popover.popdown();
   }
 }
-
 export function showFieldSuggestions(
   fields: readonly SuggestionField[],
   field: SuggestionField,
   catalog: ProviderSuggestions | undefined,
+  stale: boolean,
   options: Pick<IndicatorOptions, "base">,
   translate: Translate,
   canShow: () => boolean,
@@ -262,13 +252,18 @@ export function showFieldSuggestions(
   prepare();
   refreshSuggestions(fields, catalog, options);
   if (catalog !== undefined) {
-    noMatchStatus([field], translate);
+    showCatalogStatus(fields, catalog, stale, options.base, translate);
   }
-  if (canShow() && field.row.get_mapped() && field.popover.get_parent() === field.row) {
+  if (
+    canShow() &&
+    field.list.get_first_child() !== null &&
+    field.row.get_mapped() &&
+    field.popover.get_parent() === field.row
+  ) {
+    constrainSuggestionPopover(field.popover, field.row);
     field.popover.popup();
   }
 }
-
 export function prepareMappedField(field: SuggestionField, isDisposed: () => boolean): () => void {
   return () => {
     if (!isDisposed() && field.row.get_mapped() && field.popover.get_parent() === field.row) {
@@ -277,7 +272,6 @@ export function prepareMappedField(field: SuggestionField, isDisposed: () => boo
     }
   };
 }
-
 export function attachFieldInteractions(
   row: Adw.EntryRow,
   popover: Gtk.Popover,
@@ -289,12 +283,18 @@ export function attachFieldInteractions(
   dismiss: () => void,
   activate: (index: number) => void,
   changed: () => void,
-): void {
-  row.add_suffix(
-    createSuggestionsButton(label, () => {
-      enter();
-    }),
-  );
+): Gtk.Button {
+  const suggestionsButton = new Gtk.Button({
+    icon_name: "pan-down-symbolic",
+    tooltip_text: label,
+    valign: Gtk.Align.CENTER,
+  });
+  suggestionsButton.set_name("market-suggestions-button");
+  suggestionsButton.update_property([Gtk.AccessibleProperty.LABEL], [label]);
+  suggestionsButton.connect("clicked", enter);
+  row.add_suffix(suggestionsButton);
+  suggestionsButton.set_focusable(false);
   popover.connect("closed", dismiss);
   attachFieldControls(row, popover, list, show, enter, leave, dismiss, activate, changed);
+  return suggestionsButton;
 }

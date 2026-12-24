@@ -6,7 +6,6 @@ import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import {
   checkOfflineCachedStatus,
-  fieldDiagnostics,
   focusedInRow,
   inlineStatus,
   waitFor,
@@ -117,14 +116,15 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   const popover = await openQuoteSuggestions(quote, settleCatalogPromises);
   const status = inlineStatus(popover, "inline catalog status");
   assert(
-    status.label.includes("Partial provider catalog"),
+    status.label === "Partial catalog" &&
+      status.tooltip_text?.includes("Partial provider catalog") === true,
     "Partial catalog status was not visible",
   );
   await checkQuoteKeyboard(quote, popover, settleCatalogPromises);
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
   );
-  const euro = choices.find((choice) => choice.label === "EUR");
+  const euro = choices.find((choice) => choice.tooltip_text === "EUR");
   assert(euro instanceof Gtk.Button, "Expected base-conditioned EUR suggestion missing");
   euro.emit("clicked");
   assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
@@ -183,15 +183,16 @@ async function checkCexioEvidenceStatus(
     "CEX.IO suggestions popover",
   );
   await waitFor(() => focusedInRow(quote), "CEX.IO quote entry did not receive focus");
-  await waitFor(
-    () => cexPopover.get_mapped(),
-    `CEX.IO suggestions did not map (${fieldDiagnostics(quote, cexPopover)})`,
-  );
   const status = inlineStatus(quote, "CEX.IO inline catalog status");
   assert(
-    status.label.includes("current trading status is unverified"),
+    status.label === "No matches" &&
+      status.tooltip_text?.includes("current trading status is unverified") === true &&
+      status.tooltip_text.includes("No matching suggestions"),
     "CEX.IO status was not marked unverified",
   );
+  assert(!cexPopover.get_visible(), "CEX.IO empty catalog opened an empty popup");
+  quote.text = "U";
+  await waitFor(() => cexPopover.get_visible(), "CEX.IO matched hint did not open");
   quote.text = "EUR";
   button(page, "Apply").emit("clicked");
   await settleCatalogPromises();

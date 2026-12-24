@@ -1,3 +1,4 @@
+// oxlint-disable eslint/max-lines
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
@@ -13,7 +14,7 @@ import {
 } from "./prefs-catalog-smoke.js";
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 import { checkExplicitOverflowRemoval } from "./prefs-overflow-smoke.js";
-
+import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
@@ -43,6 +44,16 @@ function settle(): Promise<void> {
       return GLib.SOURCE_REMOVE;
     });
   });
+}
+async function waitFor(condition: () => boolean, message: () => string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+  }
+  assert(condition(), message());
 }
 function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
@@ -135,8 +146,19 @@ async function checkCadence(
   await settle();
   const input = cadence(page);
   input.grab_focus();
-  const focused = [...descendants(input)].some((widget) => widget.has_focus);
-  assert(focused, "Entry subtree lacks focus");
+  const window = input.get_root();
+  const focusedInput = (): Gtk.Widget | undefined =>
+    [...descendants(input)].find(
+      (widget) =>
+        (widget === input || widget instanceof Gtk.Text) &&
+        widget.has_focus &&
+        window?.get_focus() === widget,
+    );
+  await waitFor(
+    () => focusedInput() !== undefined,
+    () =>
+      `Cadence entry subtree lacks focus: windowActive=${window instanceof Gtk.Window && window.is_active}, windowMapped=${window?.get_mapped() ?? false}, inputFocus=${window?.get_focus()?.get_name() ?? "none"}, inputMapped=${input.get_mapped()}, entryHasFocus=${input.has_focus}, row=${cadenceRow(page).title}/${cadenceRow(page).subtitle}`,
+  );
   assert(input.text === "", "Auto cadence should display as empty");
   const initialTooltip = cadenceRow(page).tooltip_text ?? "";
   const hasLowerBound = initialTooltip.includes("Requested effective lower bound");
@@ -266,9 +288,9 @@ async function main(): Promise<void> {
   const initial = JSON.stringify({ api: "kraken", base: "BTC", format: "{q} {v}", quote: "USD" });
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
-
   // oxlint-disable-next-line typescript/no-deprecated
   const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
+  window.title = "Market Quotes Prefs Fixture";
   const page = new Adw.PreferencesPage({ title: "Indicators" });
   const controller = new PreferencesController(settings, (text) => text, page);
   // oxlint-disable-next-line typescript/no-deprecated
@@ -282,6 +304,7 @@ async function main(): Promise<void> {
     assert(first !== undefined, "Missing initial editor");
     first.expanded = true;
     await settle();
+    await checkRealInlineInput(window, page);
     await checkCatalogRequestLifecycle();
     checkBaseConditionedGtkChoices();
     checkCoinGeckoTargetGtkChoices();
@@ -296,5 +319,4 @@ async function main(): Promise<void> {
     window.destroy();
   }
 }
-
 await main();
