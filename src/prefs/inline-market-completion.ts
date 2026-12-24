@@ -7,6 +7,7 @@ import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
 import { validateSymbol } from "../validation.js";
 import { resetSuggestionSelection } from "./inline-market-completion-keys.js";
+import { refreshSuggestions } from "./inline-market-completion-list.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
 import {
   catalogRequestAvailable,
@@ -17,7 +18,6 @@ import {
   clearSuggestionPopovers,
   detachSuggestionFields,
   handleTextChange as handleFieldTextChange,
-  refreshSuggestions,
   setSuggestionStatus,
   setLoadingStatus,
   renderCatalogResult,
@@ -26,6 +26,7 @@ import {
 } from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
 const BASE_DEBOUNCE_MS = 350;
+const NO_SIZE_REQUEST = -1;
 type Field = "base" | "quote";
 interface CompletionField {
   readonly field: Field;
@@ -176,7 +177,10 @@ function activateSuggestions(context: CompletionContext, state: CompletionField)
   }
   request(context, context.options.base);
   refreshSuggestions(context.fields, context.catalog, context.options);
-  state.popover.popup();
+  if (state.list.get_first_child() !== null) {
+    state.popover.set_size_request(Math.max(1, state.row.get_width()), NO_SIZE_REQUEST);
+    state.popover.popup();
+  }
 }
 function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
   const { list, popover, status } = createFieldPopover(row);
@@ -214,11 +218,9 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       if (context.disposed || !state.focused) {
         return;
       }
-      if (state.popover.get_visible() && state.popover.has_focus) {
-        return;
-      }
       state.focused = false;
       state.dismissed = false;
+      state.popover.popdown();
     },
     () => {
       if (context.disposed) {

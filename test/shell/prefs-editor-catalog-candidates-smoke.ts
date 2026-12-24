@@ -11,9 +11,12 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   }
 }
 
-function focusIsInRow(row: Adw.EntryRow): boolean {
+function focusIsInRow(row: Adw.EntryRow, popover?: Gtk.Popover): boolean {
   const focus = row.get_root()?.get_focus();
-  return focus === row || (focus?.is_ancestor(row) ?? false);
+  const editable = focus === row || (focus?.is_ancestor(row) ?? false);
+  const inPopover =
+    popover !== undefined && (focus === popover || (focus?.is_ancestor(popover) ?? false));
+  return editable && !inPopover;
 }
 
 export async function checkQuoteKeyboard(
@@ -45,6 +48,11 @@ export async function checkQuoteKeyboard(
   assert(
     popover.get_visible(),
     `Down did not open quote suggestions (${fieldDiagnostics(quote, popover)})`,
+  );
+  assert(focusIsInRow(quote, popover), "Opening suggestions moved focus out of the editable row");
+  assert(
+    popover.get_width() <= quote.get_width(),
+    `Suggestions exceeded anchor width (${popover.get_width()} > ${quote.get_width()})`,
   );
   press(Gdk.KEY_Up);
   press(Gdk.KEY_Down);
@@ -86,7 +94,7 @@ async function selectBaseCandidate(
     `Base suggestions did not open (${fieldDiagnostics(base, popover)})`,
   );
   const choice = [...descendants(popover)].find(
-    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === value,
+    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.tooltip_text === value,
   );
   assert(choice instanceof Gtk.Button, `Expected base suggestion ${value} missing`);
   choice.emit("clicked");

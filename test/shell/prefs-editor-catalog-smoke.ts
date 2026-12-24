@@ -124,7 +124,7 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   const choices = [...descendants(popover)].filter(
     (widget): widget is Gtk.Button => widget instanceof Gtk.Button,
   );
-  const euro = choices.find((choice) => choice.label === "EUR");
+  const euro = choices.find((choice) => choice.tooltip_text === "EUR");
   assert(euro instanceof Gtk.Button, "Expected base-conditioned EUR suggestion missing");
   euro.emit("clicked");
   assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");

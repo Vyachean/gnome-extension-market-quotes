@@ -3,12 +3,12 @@ import Gtk from "gi://Gtk";
 import GLib from "gi://GLib";
 import type { IndicatorOptions } from "../settings.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
-import { catalogCandidates } from "./catalog-candidates.js";
+import { refreshSuggestions } from "./inline-market-completion-list.js";
 import { attachFieldControls } from "./inline-market-completion-keys.js";
 import { baseQuoteStatus, pairCatalogStatus } from "./base-quote-status.js";
 import type { Translate } from "./indicator-editor.js";
 
-const MAX_SUGGESTIONS = 30;
+const NO_SIZE_REQUEST = -1;
 
 export interface SuggestionField {
   focused: boolean;
@@ -27,7 +27,8 @@ export function createFieldPopover(row: Adw.EntryRow): {
   popover: Gtk.Popover;
   status: Gtk.Label;
 } {
-  const popover = new Gtk.Popover({ autohide: true, has_arrow: false });
+  // A completion popup must remain outside the focus chain. Autohide grabs focus.
+  const popover = new Gtk.Popover({ autohide: false, focusable: false, has_arrow: false });
   const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.SINGLE });
   const status = new Gtk.Label({
     halign: Gtk.Align.START,
@@ -35,10 +36,12 @@ export function createFieldPopover(row: Adw.EntryRow): {
     margin_end: 8,
     margin_start: 8,
     margin_top: 6,
+    max_width_chars: 36,
     wrap: true,
   });
   status.set_name("market-suggestions-status");
   const scroller = new Gtk.ScrolledWindow({
+    hscrollbar_policy: Gtk.PolicyType.NEVER,
     max_content_height: SUGGESTIONS_HEIGHT,
     min_content_height: 0,
     propagate_natural_height: true,
@@ -50,6 +53,10 @@ export function createFieldPopover(row: Adw.EntryRow): {
   content.append(scroller);
   popover.set_child(content);
   popover.set_parent(row);
+  popover.set_size_request(Math.max(1, row.get_width()), NO_SIZE_REQUEST);
+  row.connect("notify::width", () => {
+    popover.set_size_request(Math.max(1, row.get_width()), NO_SIZE_REQUEST);
+  });
   return { list, popover, status };
 }
 
@@ -168,28 +175,6 @@ export function clearSuggestionList(list: Gtk.ListBox): void {
   }
 }
 
-export function refreshSuggestions(
-  fields: readonly SuggestionField[],
-  catalog: ProviderSuggestions | undefined,
-  options: Pick<IndicatorOptions, "base">,
-): void {
-  for (const state of fields) {
-    clearSuggestionList(state.list);
-    if (catalog === undefined) {
-      continue;
-    }
-    const values = catalogCandidates(catalog, state.field, state.row.text, options.base);
-    for (const value of values.slice(0, MAX_SUGGESTIONS)) {
-      const item = new Gtk.Button({ halign: Gtk.Align.FILL, has_frame: false, label: value });
-      item.connect("clicked", () => {
-        state.row.text = value;
-        state.popover.popdown();
-      });
-      state.list.append(item);
-    }
-  }
-}
-
 export function renderCatalogResult(
   fields: readonly SuggestionField[],
   catalog: ProviderSuggestions,
@@ -207,8 +192,10 @@ export function renderCatalogResult(
       field.focused &&
       !field.dismissed &&
       field.row.get_mapped() &&
-      field.popover.get_parent() === field.row
+      field.popover.get_parent() === field.row &&
+      field.list.get_first_child() !== null
     ) {
+      field.popover.set_size_request(Math.max(1, field.row.get_width()), NO_SIZE_REQUEST);
       field.popover.popup();
     }
   }
@@ -264,7 +251,13 @@ export function showFieldSuggestions(
   if (catalog !== undefined) {
     noMatchStatus([field], translate);
   }
-  if (canShow() && field.row.get_mapped() && field.popover.get_parent() === field.row) {
+  if (
+    canShow() &&
+    field.list.get_first_child() !== null &&
+    field.row.get_mapped() &&
+    field.popover.get_parent() === field.row
+  ) {
+    field.popover.set_size_request(Math.max(1, field.row.get_width()), NO_SIZE_REQUEST);
     field.popover.popup();
   }
 }
@@ -295,6 +288,10 @@ export function attachFieldInteractions(
       enter();
     }),
   );
+  const suffix = row.get_last_child();
+  if (suffix instanceof Gtk.Button) {
+    suffix.set_focusable(false);
+  }
   popover.connect("closed", dismiss);
   attachFieldControls(row, popover, list, show, enter, leave, dismiss, activate, changed);
 }
