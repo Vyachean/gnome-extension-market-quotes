@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:30+0000\n"
+"POT-Creation-Date: 2026-12-24 17:46+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -24,6 +24,9 @@ msgstr "Активные рынки (JSON)"
 
 msgid "Add indicator"
 msgstr "Добавить индикатор"
+
+msgid "Allowed range: 5 s–24 h."
+msgstr "Допустимый диапазон: 5 с–24 ч."
 
 msgid "Amount"
 msgstr "Сумма"
@@ -119,6 +122,9 @@ msgstr "Отменить изменения"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
+msgid "Effective ≥"
+msgstr "Эффективный интервал ≥"
+
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
 
@@ -184,6 +190,9 @@ msgstr "Поиск рынков недоступен. Введите валют�
 
 msgid "Market suggestions"
 msgstr "Предложения рынков"
+
+msgid "Minimum"
+msgstr "Минимум"
 
 msgid "Move down"
 msgstr "Переместить вниз"
@@ -400,8 +409,11 @@ msgstr ""
 msgid "Using the last known rate; quote is outdated"
 msgstr "Используется последний известный курс; котировка устарела"
 
-msgid "effective lower bound"
-msgstr "эффективная нижняя граница"
+msgid "d"
+msgstr "д"
+
+msgid "days"
+msgstr "дней"
 
 msgid "formatted in moscow time"
 msgstr "значение в формате Moscow Time"
@@ -430,11 +442,29 @@ msgstr "значение по умолчанию, делённое на "
 msgid "formatted value with defaults, multiplied by "
 msgstr "значение по умолчанию, умноженное на "
 
+msgid "h"
+msgstr "ч"
+
+msgid "hours"
+msgstr "часов"
+
+msgid "min"
+msgstr "мин"
+
+msgid "minutes"
+msgstr "минут"
+
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
 
+msgid "s"
+msgstr "с"
+
 msgid "seconds"
 msgstr "секунд"
+
+#~ msgid "effective lower bound"
+#~ msgstr "эффективная нижняя граница"
 
 #~ msgid "Auto"
 #~ msgstr "Авто"
@@ -450,9 +480,3 @@ msgstr "секунд"
 #~ msgid "Update interval in seconds; empty means Auto"
 #~ msgstr ""
 #~ "Интервал обновления в секундах; пустое поле означает автоматический режим"
-
-#~ msgid "hours"
-#~ msgstr "часов"
-
-#~ msgid "minutes"
-#~ msgstr "минут"

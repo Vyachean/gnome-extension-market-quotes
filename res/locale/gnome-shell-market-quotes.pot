@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:30+0000\n"
+"POT-Creation-Date: 2026-12-24 17:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,6 +24,9 @@ msgid "Active Markets (JSON)"
 msgstr ""
 
 msgid "Add indicator"
+msgstr ""
+
+msgid "Allowed range: 5 s–24 h."
 msgstr ""
 
 msgid "Amount"
@@ -115,6 +118,9 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
+msgid "Effective ≥"
+msgstr ""
+
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
@@ -177,6 +183,9 @@ msgid "Market discovery is unavailable; enter currencies manually."
 msgstr ""
 
 msgid "Market suggestions"
+msgstr ""
+
+msgid "Minimum"
 msgstr ""
 
 msgid "Move down"
@@ -370,7 +379,10 @@ msgstr ""
 msgid "Using the last known rate; quote is outdated"
 msgstr ""
 
-msgid "effective lower bound"
+msgid "d"
+msgstr ""
+
+msgid "days"
 msgstr ""
 
 msgid "formatted in moscow time"
@@ -400,7 +412,22 @@ msgstr ""
 msgid "formatted value with defaults, multiplied by "
 msgstr ""
 
+msgid "h"
+msgstr ""
+
+msgid "hours"
+msgstr ""
+
+msgid "min"
+msgstr ""
+
+msgid "minutes"
+msgstr ""
+
 msgid "raw value without additional formatting"
+msgstr ""
+
+msgid "s"
 msgstr ""
 
 msgid "seconds"

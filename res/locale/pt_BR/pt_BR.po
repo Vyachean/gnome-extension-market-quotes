@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:30+0000\n"
+"POT-Creation-Date: 2026-12-24 17:46+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -23,6 +23,9 @@ msgstr "Mercados ativos (JSON)"
 
 msgid "Add indicator"
 msgstr "Adicionar indicador"
+
+msgid "Allowed range: 5 s–24 h."
+msgstr "Faixa permitida: 5 s–24 h."
 
 msgid "Amount"
 msgstr "Valor"
@@ -121,6 +124,9 @@ msgstr "Descartar"
 msgid "Discard and reload"
 msgstr "Descartar e recarregar"
 
+msgid "Effective ≥"
+msgstr "Efetivo ≥"
+
 msgid "Enter a whole number in the selected unit."
 msgstr "Digite um número inteiro na unidade selecionada."
 
@@ -189,6 +195,9 @@ msgstr "A busca de mercados está indisponível; informe as moedas manualmente."
 
 msgid "Market suggestions"
 msgstr "Sugestões de mercado"
+
+msgid "Minimum"
+msgstr "Mínimo"
 
 msgid "Move down"
 msgstr "Mover para baixo"
@@ -402,8 +411,11 @@ msgstr ""
 msgid "Using the last known rate; quote is outdated"
 msgstr "Usando a última cotação conhecida; cotação desatualizada"
 
-msgid "effective lower bound"
-msgstr "limite inferior efetivo"
+msgid "d"
+msgstr "d"
+
+msgid "days"
+msgstr "dias"
 
 msgid "formatted in moscow time"
 msgstr "formato Moscow Time"
@@ -432,11 +444,29 @@ msgstr "valor com formato padrão, dividido por "
 msgid "formatted value with defaults, multiplied by "
 msgstr "valor com formato padrão, multiplicado por "
 
+msgid "h"
+msgstr "h"
+
+msgid "hours"
+msgstr "horas"
+
+msgid "min"
+msgstr "min"
+
+msgid "minutes"
+msgstr "minutos"
+
 msgid "raw value without additional formatting"
 msgstr "valor original sem formatação adicional"
 
+msgid "s"
+msgstr "s"
+
 msgid "seconds"
 msgstr "segundos"
+
+#~ msgid "effective lower bound"
+#~ msgstr "limite inferior efetivo"
 
 #~ msgid "Auto"
 #~ msgstr "Auto"
@@ -450,9 +480,3 @@ msgstr "segundos"
 
 #~ msgid "Update interval in seconds; empty means Auto"
 #~ msgstr "Intervalo de atualização em segundos; vazio significa automático"
-
-#~ msgid "hours"
-#~ msgstr "horas"
-
-#~ msgid "minutes"
-#~ msgstr "minutos"

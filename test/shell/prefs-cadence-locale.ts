@@ -15,7 +15,18 @@ export function checkCadenceLocale(
       widget instanceof Adw.ActionRow && widget.title === translate("Update interval"),
   );
   assert(cadenceInput !== undefined, "Localized cadence amount entry missing");
+  const unit = widgets.find(
+    (widget): widget is Gtk.DropDown =>
+      widget instanceof Gtk.DropDown && widget.get_model()?.get_n_items() === 5,
+  );
   assert(cadenceRow !== undefined, "Localized cadence row missing");
+  assert(unit !== undefined, "Localized cadence unit selector missing");
+  const unitNames = ["Default", "seconds", "minutes", "hours", "days"];
+  for (const [index, name] of unitNames.entries()) {
+    const item = unit.get_model()?.get_item(index);
+    assert(item instanceof Gtk.StringObject, `Localized cadence unit ${name} missing`);
+    assert(item.string === translate(name), `Cadence unit ${name} was not localized`);
+  }
   assert(
     (cadenceRow.subtitle ?? "").includes(translate("Default")),
     "Visible localized provider default missing",
