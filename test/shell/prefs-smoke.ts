@@ -13,7 +13,7 @@ import {
 } from "./prefs-catalog-smoke.js";
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 import { checkExplicitOverflowRemoval } from "./prefs-overflow-smoke.js";
-
+import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
@@ -266,9 +266,9 @@ async function main(): Promise<void> {
   const initial = JSON.stringify({ api: "kraken", base: "BTC", format: "{q} {v}", quote: "USD" });
   settings.set_boolean("first-run", false);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
-
   // oxlint-disable-next-line typescript/no-deprecated
-  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
+  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 330 });
+  window.title = "Market Quotes Prefs Fixture";
   const page = new Adw.PreferencesPage({ title: "Indicators" });
   const controller = new PreferencesController(settings, (text) => text, page);
   // oxlint-disable-next-line typescript/no-deprecated
@@ -282,6 +282,7 @@ async function main(): Promise<void> {
     assert(first !== undefined, "Missing initial editor");
     first.expanded = true;
     await settle();
+    await checkRealInlineInput(window, page);
     await checkCatalogRequestLifecycle();
     checkBaseConditionedGtkChoices();
     checkCoinGeckoTargetGtkChoices();
@@ -296,5 +297,4 @@ async function main(): Promise<void> {
     window.destroy();
   }
 }
-
 await main();
