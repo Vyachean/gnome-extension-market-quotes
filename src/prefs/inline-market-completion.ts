@@ -28,6 +28,7 @@ import {
   prepareMappedField,
 } from "./inline-market-completion-ui.js";
 import {
+  clearCompletionDetails,
   showLoadedCatalogStatus,
   type CompletionContext,
   type CompletionField,
@@ -126,6 +127,7 @@ function handleTextChange(
       clearSuggestionList(item.list);
       resetSuggestionSelection(item.list);
     }
+    clearCompletionDetails(context);
     clearPendingDebounce(context.debounce);
     context.debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BASE_DEBOUNCE_MS, () => {
       context.debounce = 0;

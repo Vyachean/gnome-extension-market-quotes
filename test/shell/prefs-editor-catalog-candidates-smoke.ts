@@ -123,7 +123,7 @@ export async function openQuoteSuggestions(
 ): Promise<Gtk.Popover> {
   const popover = [...descendants(quote)].find((widget) => widget instanceof Gtk.Popover);
   const show = [...descendants(quote)].find(
-    (widget) => widget instanceof Gtk.Button && widget.tooltip_text === "Show market suggestions",
+    (widget) => widget instanceof Gtk.Button && widget.get_name() === "market-suggestions-button",
   );
   assert(popover instanceof Gtk.Popover, "Quote suggestions popover missing");
   assert(show instanceof Gtk.Button, "Quote suggestions action missing");

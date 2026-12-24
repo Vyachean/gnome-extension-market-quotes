@@ -143,6 +143,9 @@ export function noMatchStatus(fields: readonly SuggestionField[], translate: Tra
           ? catalogDetail
           : `${catalogDetail} ${emptyMessage}`.trim(),
       );
+      field.suggestionsButton.set_tooltip_text(
+        `${field.suggestionsActionLabel}: ${field.status.tooltip_text}`,
+      );
     }
   }
 }
@@ -155,17 +158,6 @@ export function showCatalogStatus(
 ): void {
   catalogStatus(fields, catalog, stale, base, translate);
   noMatchStatus(fields, translate);
-}
-export function createSuggestionsButton(label: string, clicked: () => void): Gtk.Button {
-  const button = new Gtk.Button({
-    icon_name: "pan-down-symbolic",
-    tooltip_text: label,
-    valign: Gtk.Align.CENTER,
-  });
-  button.connect("clicked", () => {
-    clicked();
-  });
-  return button;
 }
 export function handleTextChange(
   debounced: boolean,
@@ -215,16 +207,15 @@ export function detachSuggestionFields(
     readonly popover: Gtk.Popover;
     readonly row: Adw.EntryRow;
     readonly suggestionsButton: Gtk.Button;
+    readonly suggestionsActionLabel: string;
   }[],
   clearTooltip: boolean,
 ): void {
   for (const field of fields) {
-    if (clearTooltip) {
-      field.row.set_tooltip_text("");
-    }
     clearSuggestionList(field.list);
     field.status.label = "";
-    field.suggestionsButton.set_tooltip_text("");
+    field.status.set_tooltip_text(null);
+    field.suggestionsButton.set_tooltip_text(field.suggestionsActionLabel);
     field.popover.popdown();
     if (!clearTooltip) {
       field.popover.unparent();
@@ -237,12 +228,14 @@ export function clearSuggestionPopovers(
     readonly status: Gtk.Label;
     readonly popover: Gtk.Popover;
     readonly suggestionsButton: Gtk.Button;
+    readonly suggestionsActionLabel: string;
   }[],
 ): void {
   for (const field of fields) {
     clearSuggestionList(field.list);
     field.status.label = "";
-    field.suggestionsButton.set_tooltip_text("");
+    field.status.set_tooltip_text(null);
+    field.suggestionsButton.set_tooltip_text(field.suggestionsActionLabel);
     field.popover.popdown();
   }
 }
@@ -291,7 +284,14 @@ export function attachFieldInteractions(
   activate: (index: number) => void,
   changed: () => void,
 ): Gtk.Button {
-  const suggestionsButton = createSuggestionsButton(label, enter);
+  const suggestionsButton = new Gtk.Button({
+    icon_name: "pan-down-symbolic",
+    label,
+    tooltip_text: label,
+    valign: Gtk.Align.CENTER,
+  });
+  suggestionsButton.set_name("market-suggestions-button");
+  suggestionsButton.connect("clicked", enter);
   row.add_suffix(suggestionsButton);
   suggestionsButton.set_focusable(false);
   popover.connect("closed", dismiss);

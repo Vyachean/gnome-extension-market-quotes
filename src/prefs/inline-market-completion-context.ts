@@ -44,3 +44,11 @@ export function showLoadedCatalogStatus(context: CompletionContext): void {
     );
   }
 }
+
+export function clearCompletionDetails(context: CompletionContext): void {
+  for (const field of context.fields) {
+    field.status.label = "";
+    field.status.set_tooltip_text(null);
+    field.suggestionsButton.set_tooltip_text(field.suggestionsActionLabel);
+  }
+}
