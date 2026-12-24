@@ -249,6 +249,7 @@ export function showFieldSuggestions(
   fields: readonly SuggestionField[],
   field: SuggestionField,
   catalog: ProviderSuggestions | undefined,
+  stale: boolean,
   options: Pick<IndicatorOptions, "base">,
   translate: Translate,
   canShow: () => boolean,
@@ -257,7 +258,7 @@ export function showFieldSuggestions(
   prepare();
   refreshSuggestions(fields, catalog, options);
   if (catalog !== undefined) {
-    showCatalogStatus(fields, catalog, false, options.base, translate);
+    showCatalogStatus(fields, catalog, stale, options.base, translate);
   }
   if (
     canShow() &&
@@ -269,7 +270,6 @@ export function showFieldSuggestions(
     field.popover.popup();
   }
 }
-
 export function prepareMappedField(field: SuggestionField, isDisposed: () => boolean): () => void {
   return () => {
     if (!isDisposed() && field.row.get_mapped() && field.popover.get_parent() === field.row) {

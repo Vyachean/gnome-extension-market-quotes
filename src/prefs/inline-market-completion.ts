@@ -3,8 +3,8 @@ import GLib from "gi://GLib";
 import type Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import type { IndicatorOptions } from "../settings.js";
-import { getProvider } from "../providers/index.js";
 import type { ProviderSuggestions } from "../providers/base-provider.js";
+import { getProvider } from "../providers/index.js";
 import { validateSymbol } from "../validation.js";
 import { resetSuggestionSelection } from "./inline-market-completion-keys.js";
 import {
@@ -13,6 +13,7 @@ import {
   refreshSuggestions,
 } from "./inline-market-completion-list.js";
 import { loadProviderCatalog, readCachedProviderCatalog } from "./provider-catalog.js";
+import type { Translate } from "./indicator-editor.js";
 import {
   catalogRequestAvailable,
   createFieldPopover,
@@ -23,34 +24,16 @@ import {
   setSuggestionStatus,
   setLoadingStatus,
   renderCatalogResult,
-  showCatalogStatus,
   showFieldSuggestions,
   prepareMappedField,
 } from "./inline-market-completion-ui.js";
-import type { Translate } from "./indicator-editor.js";
+import {
+  showLoadedCatalogStatus,
+  type CompletionContext,
+  type CompletionField,
+  type CompletionFieldName,
+} from "./inline-market-completion-context.js";
 const BASE_DEBOUNCE_MS = 350;
-type Field = "base" | "quote";
-interface CompletionField {
-  readonly field: Field;
-  readonly list: Gtk.ListBox;
-  readonly status: Gtk.Label;
-  readonly popover: Gtk.Popover;
-  readonly row: Adw.EntryRow;
-  focused: boolean;
-  dismissed: boolean;
-}
-interface CompletionContext {
-  readonly fields: CompletionField[];
-  readonly options: IndicatorOptions;
-  readonly translate: Translate;
-  catalog: ProviderSuggestions | undefined;
-  catalogStale: boolean;
-  active: Gio.Cancellable | undefined;
-  generation: number;
-  debounce: number;
-  requestKey: string | undefined;
-  disposed: boolean;
-}
 function cancel(context: CompletionContext): void {
   context.generation += 1;
   context.active?.cancel();
@@ -110,12 +93,13 @@ function request(context: CompletionContext, requestedBase: string): void {
       showResult(result.catalog, result.stale);
     })
     .catch(() => {
-      if (valid())
+      if (valid()) {
         setSuggestionStatus(
           context.fields,
           context.translate("Suggestions unavailable; enter a value manually."),
           context.translate("Unavailable"),
         );
+      }
     })
     .finally(() => {
       if (context.active === cancellable) {
@@ -127,7 +111,7 @@ function request(context: CompletionContext, requestedBase: string): void {
 function handleTextChange(
   context: CompletionContext,
   state: CompletionField,
-  field: Field,
+  field: CompletionFieldName,
   show: () => void,
 ): void {
   if (context.disposed) {
@@ -155,15 +139,7 @@ function handleTextChange(
     invalidateBaseCatalog,
     () => {
       refreshSuggestions(context.fields, context.catalog, context.options);
-      if (context.catalog !== undefined) {
-        showCatalogStatus(
-          context.fields,
-          context.catalog,
-          context.catalogStale,
-          context.options.base,
-          context.translate,
-        );
-      }
+      showLoadedCatalogStatus(context);
     },
     state.focused,
     () => state.list.get_first_child() !== null,
@@ -183,6 +159,8 @@ function activateSuggestions(context: CompletionContext, state: CompletionField)
   state.dismissed = false;
   if (context.catalog === undefined) {
     setLoadingStatus(context.fields, context.translate);
+  } else {
+    showLoadedCatalogStatus(context);
   }
   request(context, context.options.base);
   refreshSuggestions(context.fields, context.catalog, context.options);
@@ -191,7 +169,11 @@ function activateSuggestions(context: CompletionContext, state: CompletionField)
     state.popover.popup();
   }
 }
-function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field): void {
+function attachField(
+  context: CompletionContext,
+  row: Adw.EntryRow,
+  field: CompletionFieldName,
+): void {
   const { list, popover, status } = createFieldPopover(row);
   const state: CompletionField = {
     dismissed: false,
@@ -208,6 +190,7 @@ function attachField(context: CompletionContext, row: Adw.EntryRow, field: Field
       context.fields,
       state,
       context.catalog,
+      context.catalogStale,
       context.options,
       context.translate,
       () => !context.disposed && !state.dismissed && state.focused,
@@ -287,6 +270,7 @@ export function attachInlineMarketCompletion(
       clearPendingDebounce(context.debounce);
       context.debounce = 0;
       context.catalog = undefined;
+      context.catalogStale = false;
       clearSuggestionPopovers(context.fields);
     }
   });
@@ -299,6 +283,7 @@ export function attachInlineMarketCompletion(
     },
     providerChanged: () => {
       context.catalog = undefined;
+      context.catalogStale = false;
       cancel(context);
       clearPendingDebounce(context.debounce);
       context.debounce = 0;

@@ -84,8 +84,27 @@ export async function checkOfflineCachedStatus(
   const status = inlineStatus(quote, "cached inline catalog status");
   assert(
     status.label === "Cached · offline" &&
-      status.tooltip_text?.includes("stale cached suggestions") === true,
+      (status.tooltip_text ?? "").includes("stale cached suggestions"),
     "Offline cached status was not shown",
+  );
+  quote.text = "NO_SUCH_MARKET";
+  await waitFor(
+    () => status.label === "No matches",
+    "Offline catalog no-match status did not render",
+  );
+  assert(
+    (status.tooltip_text ?? "").includes("stale cached suggestions"),
+    "No-match status discarded cached offline details",
+  );
+  quote.text = "EUR";
+  await waitFor(
+    () => status.label === "Cached · offline",
+    "Offline cached match status did not return",
+  );
+  assert(
+    (status.tooltip_text ?? "").includes("stale cached suggestions") &&
+      (quote.get_tooltip_text() ?? "").includes("Offline suggestions"),
+    "Re-filtering to a cached match discarded offline details",
   );
   print("PREFS_OFFLINE_CACHE_STATUS_OK");
   setCatalogFetcherForTests(undefined);
