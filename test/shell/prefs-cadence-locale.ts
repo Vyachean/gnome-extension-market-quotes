@@ -26,7 +26,20 @@ export function checkCadenceLocale(
     const item = unit.get_model()?.get_item(index);
     assert(item instanceof Gtk.StringObject, `Localized cadence unit ${name} missing`);
     assert(item.string === translate(name), `Cadence unit ${name} was not localized`);
+    assert(item.string !== name, `Cadence unit ${name} remained untranslated`);
   }
+  assert(
+    cadenceInput.get_width() > 0 && cadenceInput.get_width() <= 180,
+    "Localized cadence input geometry is too wide",
+  );
+  assert(
+    unit.get_width() > 0 && unit.get_width() <= 220,
+    "Localized cadence dropdown geometry is too wide",
+  );
+  assert(
+    cadenceRow.get_width() > cadenceInput.get_width() && cadenceRow.get_width() > unit.get_width(),
+    "Localized cadence controls exceed their row geometry",
+  );
   assert(
     (cadenceRow.subtitle ?? "").includes(translate("Default")),
     "Visible localized provider default missing",

@@ -123,7 +123,7 @@ function checkProviderMinimum(page: Adw.PreferencesPage): Adw.ComboRow {
     "Coinbase minimum mismatch",
   );
   combo.selected = coinbaseIndex;
-  assert((cadenceRow(page).subtitle ?? "").includes("60 s"), "Coinbase visible default mismatch");
+  assert((cadenceRow(page).subtitle ?? "").includes("1 min"), "Coinbase visible default mismatch");
   return combo;
 }
 function assertInvalidGuidance(row: Adw.ActionRow): void {
@@ -208,7 +208,7 @@ function checkCadenceConversion(
 ): void {
   cadenceUnit(page).selected = 1;
   input.text = "90";
-  assert(!button(page, "Apply").sensitive, "An inexact unit change became valid");
+  assert(button(page, "Apply").sensitive, "Valid 90-second cadence did not enable Apply");
   cadenceUnit(page).selected = 2;
   assert(cadenceText(page) === "", "Inexact unit change was rounded or reinterpreted");
   assert(!button(page, "Apply").sensitive, "Inexact unit change enabled Apply");
@@ -234,7 +234,7 @@ async function checkCadence(
   assert(cadenceUnit(page).selected === 0, "Default cadence unit should be selected");
   const combo = checkProviderMinimum(page);
   assert(!input.sensitive, "Provider switch enabled the Default amount");
-  assert((cadenceRow(page).subtitle ?? "").includes("60 s"), "Provider default did not update");
+  assert((cadenceRow(page).subtitle ?? "").includes("1 min"), "Provider default did not update");
   combo.selected = providerKeys().indexOf("kraken");
   assert(
     (cadenceRow(page).subtitle ?? "").includes("10 s"),
