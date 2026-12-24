@@ -1,3 +1,4 @@
+// oxlint-disable eslint/max-lines
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
@@ -43,6 +44,16 @@ function settle(): Promise<void> {
       return GLib.SOURCE_REMOVE;
     });
   });
+}
+async function waitFor(condition: () => boolean, message: () => string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+  }
+  assert(condition(), message());
 }
 function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
@@ -135,8 +146,19 @@ async function checkCadence(
   await settle();
   const input = cadence(page);
   input.grab_focus();
-  const focused = [...descendants(input)].some((widget) => widget.has_focus);
-  assert(focused, "Entry subtree lacks focus");
+  const window = input.get_root();
+  const focusedInput = (): Gtk.Widget | undefined =>
+    [...descendants(input)].find(
+      (widget) =>
+        (widget === input || widget instanceof Gtk.Text) &&
+        widget.has_focus &&
+        window?.get_focus() === widget,
+    );
+  await waitFor(
+    () => focusedInput() !== undefined,
+    () =>
+      `Cadence entry subtree lacks focus: windowActive=${window instanceof Gtk.Window && window.is_active}, windowMapped=${window?.get_mapped() ?? false}, inputFocus=${window?.get_focus()?.get_name() ?? "none"}, inputMapped=${input.get_mapped()}, entryHasFocus=${input.has_focus}, row=${cadenceRow(page).title}/${cadenceRow(page).subtitle}`,
+  );
   assert(input.text === "", "Auto cadence should display as empty");
   const initialTooltip = cadenceRow(page).tooltip_text ?? "";
   const hasLowerBound = initialTooltip.includes("Requested effective lower bound");

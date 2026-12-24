@@ -286,11 +286,11 @@ export function attachFieldInteractions(
 ): Gtk.Button {
   const suggestionsButton = new Gtk.Button({
     icon_name: "pan-down-symbolic",
-    label,
     tooltip_text: label,
     valign: Gtk.Align.CENTER,
   });
   suggestionsButton.set_name("market-suggestions-button");
+  suggestionsButton.update_property([Gtk.AccessibleProperty.LABEL], [label]);
   suggestionsButton.connect("clicked", enter);
   row.add_suffix(suggestionsButton);
   suggestionsButton.set_focusable(false);

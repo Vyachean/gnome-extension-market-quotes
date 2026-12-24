@@ -1,3 +1,4 @@
+// oxlint-disable eslint/max-lines
 import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
@@ -110,6 +111,19 @@ function assertPopupGeometry(popover: Gtk.Popover, field: Adw.EntryRow, window: 
   );
 }
 
+function assertCompactSuggestionsButton(field: Adw.EntryRow): void {
+  const button = find(
+    field,
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button && widget.get_name() === "market-suggestions-button",
+    "icon-only market suggestions button",
+  );
+  assert(
+    button.label === null && button.get_width() > 0 && button.get_width() <= 48,
+    `Suggestions button is not compact and icon-only: label=${button.label}, width=${button.get_width()}`,
+  );
+}
+
 async function runRealInputFixture(
   window: Gtk.Window,
   field: Adw.EntryRow,
@@ -145,6 +159,7 @@ async function runRealInputFixture(
     `Matching suggestions did not map: rootFocus=${root?.get_focus() === text}, textFocus=${text.has_focus}, requests=${requestCount()}, url=${requestedUrl()}, base=${requestedBase()}, field=${field.text}, status=${find(popover, (widget): widget is Gtk.Label => widget instanceof Gtk.Label, "status label").label}, tooltip=${field.tooltip_text}, window=${window.get_width()}x${window.get_height()}, field=${field.get_width()}x${field.get_height()}, list=${[...descendants(list)].length - 1}`,
   );
   assert(popover.get_parent() === field, "Suggestion popup is not anchored to the quote field");
+  assertCompactSuggestionsButton(field);
   assert(
     [...descendants(list)].some(
       (widget) => widget instanceof Gtk.Label && widget.label === longSymbol,
@@ -177,11 +192,27 @@ async function runRealInputFixture(
 
 // oxlint-disable-next-line eslint/max-lines-per-function
 export async function checkRealInlineInput(
-  _window: Gtk.Window,
+  window: Gtk.Window,
   _page: Adw.PreferencesPage,
 ): Promise<void> {
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   const originalSettings = settings.get_strv("indicators");
+  const originalWindowSearch = await xdotool(
+    "search",
+    "--onlyvisible",
+    "--name",
+    window.title ?? "",
+  );
+  const originalWindowIds = originalWindowSearch
+    .trim()
+    .split(/\s+/u)
+    .filter((id) => /^\d+$/u.test(id));
+  assert(
+    originalWindowIds.length === 1,
+    `Expected one original mapped window, found ${originalWindowIds.length}`,
+  );
+  const [originalWindowId] = originalWindowIds;
+  assert(originalWindowId !== undefined, "Original mapped window ID is missing");
   const longSymbol = "L".repeat(64);
   let requestCount = 0;
   let requestedUrl = "<not requested>";
@@ -265,5 +296,10 @@ export async function checkRealInlineInput(
     // Destroying the window clears the close confirmation for the dirty fixture.
     controller.close(fixtureWindow);
     fixtureWindow.destroy();
+    await xdotool("windowfocus", "--sync", originalWindowId);
+    await waitFor(
+      () => window.is_active && window.get_mapped() && window.get_root()?.get_focus() !== null,
+      "Original preferences window did not regain root focus after fixture teardown",
+    );
   }
 }
