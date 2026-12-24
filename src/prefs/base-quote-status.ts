@@ -1,21 +1,29 @@
 import type { Translate } from "./indicator-editor.js";
 
-export function compactSuggestionStatus(message: string): string {
-  const known: readonly (readonly [string, string])[] = [
-    ["Loading market suggestions", "Loading…"],
-    ["Suggestions unavailable", "Suggestions unavailable"],
-    ["Base changed", "Base changed · reload suggestions"],
-    ["Showing stale exchange ticker target suggestions", "Cached · offline"],
-    ["Showing stale base-conditioned rate suggestions", "Cached · offline"],
-    ["Showing stale pair hints", "Cached · offline"],
-    ["Showing stale cached suggestions", "Cached · offline"],
-    ["Partial CoinGecko target suggestions", "Partial catalog"],
-    ["Pair hints loaded; current trading status is unverified", "Trading status unverified"],
-    ["Base-conditioned rate suggestions loaded", "Rate hints"],
-    ["Partial provider catalog loaded", "Partial catalog"],
-    ["Provider catalog loaded", "Catalog ready"],
-  ];
-  return known.find(([prefix]) => message.startsWith(prefix))?.[1] ?? message;
+export function baseQuoteCompactStatus(
+  kind: "base-quotes" | "base-targets",
+  stale: boolean,
+  translate: Translate,
+): string {
+  if (stale) {
+    return translate("Cached · offline");
+  }
+  return kind === "base-targets" ? translate("Partial catalog") : translate("Rate hints");
+}
+
+export function pairCatalogCompactStatus(
+  currentTradingStatus: "unverified" | undefined,
+  exhaustive: boolean,
+  stale: boolean,
+  translate: Translate,
+): string {
+  if (currentTradingStatus === "unverified") {
+    return translate("Trading status unverified");
+  }
+  if (stale) {
+    return translate("Cached · offline");
+  }
+  return exhaustive ? translate("Catalog ready") : translate("Partial catalog");
 }
 
 export function baseQuoteStatus(

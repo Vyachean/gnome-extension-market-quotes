@@ -9,6 +9,7 @@ import type { SuggestionField } from "./inline-market-completion-ui.js";
 
 const MAX_SUGGESTIONS = 30;
 const POPOVER_DECORATION_ALLOWANCE = 8;
+const CONTENT_DECORATION_ALLOWANCE = 16;
 const NO_SIZE_REQUEST = -1;
 
 export function clearPendingDebounce(debounce: number): void {
@@ -18,10 +19,19 @@ export function clearPendingDebounce(debounce: number): void {
 }
 
 export function constrainSuggestionPopover(popover: Gtk.Popover, row: Adw.EntryRow): void {
-  popover.set_size_request(
-    Math.max(1, row.get_width() - POPOVER_DECORATION_ALLOWANCE),
-    NO_SIZE_REQUEST,
-  );
+  const content = popover.get_child();
+  if (!(content instanceof Gtk.Box)) {
+    return;
+  }
+  const scroller = content.get_last_child();
+  if (!(scroller instanceof Gtk.ScrolledWindow)) {
+    return;
+  }
+  const widgetWidth = Math.max(1, row.get_width() - POPOVER_DECORATION_ALLOWANCE);
+  const innerWidth = Math.max(1, widgetWidth - CONTENT_DECORATION_ALLOWANCE);
+  popover.set_size_request(widgetWidth, NO_SIZE_REQUEST);
+  content.set_size_request(innerWidth, NO_SIZE_REQUEST);
+  scroller.set_size_request(innerWidth, NO_SIZE_REQUEST);
 }
 
 export function clearSuggestionList(list: Gtk.ListBox): void {

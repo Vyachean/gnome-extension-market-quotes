@@ -418,3 +418,27 @@ msgstr "исходное значение без форматирования"
 
 msgid "seconds"
 msgstr "секунд"
+
+msgid "Loading…"
+msgstr "Загрузка…"
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "Cached · offline"
+msgstr "Кэш · офлайн"
+
+msgid "Partial catalog"
+msgstr "Неполный каталог"
+
+msgid "Rate hints"
+msgstr "Подсказки курсов"
+
+msgid "Trading status unverified"
+msgstr "Статус торгов не проверен"
+
+msgid "Catalog ready"
+msgstr "Каталог готов"
+
+msgid "No matches"
+msgstr "Нет совпадений"

@@ -23,12 +23,12 @@ import {
   setSuggestionStatus,
   setLoadingStatus,
   renderCatalogResult,
+  showCatalogStatus,
   showFieldSuggestions,
   prepareMappedField,
 } from "./inline-market-completion-ui.js";
 import type { Translate } from "./indicator-editor.js";
 const BASE_DEBOUNCE_MS = 350;
-const NO_SIZE_REQUEST = -1;
 type Field = "base" | "quote";
 interface CompletionField {
   readonly field: Field;
@@ -44,13 +44,13 @@ interface CompletionContext {
   readonly options: IndicatorOptions;
   readonly translate: Translate;
   catalog: ProviderSuggestions | undefined;
+  catalogStale: boolean;
   active: Gio.Cancellable | undefined;
   generation: number;
   debounce: number;
   requestKey: string | undefined;
   disposed: boolean;
 }
-
 function cancel(context: CompletionContext): void {
   context.generation += 1;
   context.active?.cancel();
@@ -81,6 +81,7 @@ function request(context: CompletionContext, requestedBase: string): void {
   setSuggestionStatus(
     context.fields,
     context.translate("Loading market suggestions… Manual entry is always available."),
+    context.translate("Loading…"),
   );
   const requestGeneration = context.generation;
   const valid = (): boolean =>
@@ -93,6 +94,7 @@ function request(context: CompletionContext, requestedBase: string): void {
       return;
     }
     context.catalog = catalog;
+    context.catalogStale = stale;
     renderCatalogResult(context.fields, catalog, stale, context.options, context.translate);
   };
   const cancellable = new Gio.Cancellable();
@@ -108,17 +110,12 @@ function request(context: CompletionContext, requestedBase: string): void {
       showResult(result.catalog, result.stale);
     })
     .catch(() => {
-      if (valid()) {
+      if (valid())
         setSuggestionStatus(
           context.fields,
           context.translate("Suggestions unavailable; enter a value manually."),
+          context.translate("Unavailable"),
         );
-        for (const state of context.fields) {
-          state.row.set_tooltip_text(
-            context.translate("Suggestions unavailable; enter a value manually."),
-          );
-        }
-      }
     })
     .finally(() => {
       if (context.active === cancellable) {
@@ -139,6 +136,7 @@ function handleTextChange(
   const debounced = field === "base" && getProvider(context.options.api).catalogBaseConditioned;
   const invalidateBaseCatalog = (): void => {
     context.catalog = undefined;
+    context.catalogStale = false;
     cancel(context);
     for (const item of context.fields) {
       clearSuggestionList(item.list);
@@ -157,6 +155,15 @@ function handleTextChange(
     invalidateBaseCatalog,
     () => {
       refreshSuggestions(context.fields, context.catalog, context.options);
+      if (context.catalog !== undefined) {
+        showCatalogStatus(
+          context.fields,
+          context.catalog,
+          context.catalogStale,
+          context.options.base,
+          context.translate,
+        );
+      }
     },
     state.focused,
     () => state.list.get_first_child() !== null,
@@ -180,7 +187,7 @@ function activateSuggestions(context: CompletionContext, state: CompletionField)
   request(context, context.options.base);
   refreshSuggestions(context.fields, context.catalog, context.options);
   if (state.list.get_first_child() !== null) {
-    state.popover.set_size_request(Math.max(1, state.row.get_width()), NO_SIZE_REQUEST);
+    prepareMappedField(state, () => context.disposed)();
     state.popover.popup();
   }
 }
@@ -259,6 +266,7 @@ export function attachInlineMarketCompletion(
   const context: CompletionContext = {
     active: undefined,
     catalog: undefined,
+    catalogStale: false,
     debounce: 0,
     disposed: false,
     fields: [],

@@ -417,3 +417,27 @@ msgstr "valor original sem formatação adicional"
 
 msgid "seconds"
 msgstr "segundos"
+
+msgid "Loading…"
+msgstr "Carregando…"
+
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "Cached · offline"
+msgstr "Em cache · offline"
+
+msgid "Partial catalog"
+msgstr "Catálogo parcial"
+
+msgid "Rate hints"
+msgstr "Referências de câmbio"
+
+msgid "Trading status unverified"
+msgstr "Status de negociação não verificado"
+
+msgid "Catalog ready"
+msgstr "Catálogo pronto"
+
+msgid "No matches"
+msgstr "Sem resultados"

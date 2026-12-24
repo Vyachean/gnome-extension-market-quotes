@@ -426,3 +426,27 @@ msgstr "Unformatierter Ausgangswert"
 
 msgid "seconds"
 msgstr "Sekunden"
+
+msgid "Loading…"
+msgstr "Lädt…"
+
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
+
+msgid "Cached · offline"
+msgstr "Zwischengespeichert · offline"
+
+msgid "Partial catalog"
+msgstr "Teilweiser Katalog"
+
+msgid "Rate hints"
+msgstr "Kurs Hinweise"
+
+msgid "Trading status unverified"
+msgstr "Handelsstatus ungeprüft"
+
+msgid "Catalog ready"
+msgstr "Katalog bereit"
+
+msgid "No matches"
+msgstr "Keine Treffer"

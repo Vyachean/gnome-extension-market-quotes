@@ -153,6 +153,23 @@ async function runRealInputFixture(
   );
   assert(window.get_width() <= 360, `Fixture window is not narrow (${window.get_width()}px)`);
   assertPopupGeometry(popover, field, window);
+  field.text = "ZZZ";
+  await waitFor(() => list.get_first_child() === null, "No-match query did not filter suggestions");
+  assert(
+    find(popover, (widget): widget is Gtk.Label => widget instanceof Gtk.Label, "status label")
+      .label === "No matches",
+    "No-match query did not show compact status",
+  );
+  field.text = "L";
+  await waitFor(
+    () => list.get_first_child() !== null,
+    "Matching query did not restore suggestions",
+  );
+  assert(
+    find(popover, (widget): widget is Gtk.Label => widget instanceof Gtk.Label, "status label")
+      .label !== "No matches",
+    "No-match status remained after matching suggestions returned",
+  );
   text.set_position(-1);
   await typeAndDismiss(field, popover, window.title ?? "Market Quotes Inline Fixture");
   print("PREFS_INLINE_REAL_INPUT_OK");
