@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 13:35+0000\n"
+"POT-Creation-Date: 2026-12-24 16:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -67,10 +67,16 @@ msgstr ""
 msgid "Books (JSON)"
 msgstr ""
 
+msgid "Cached · offline"
+msgstr ""
+
 msgid "Cancel"
 msgstr ""
 
 msgid "Cannot apply changes. Check the indicator values and format."
+msgstr ""
+
+msgid "Catalog ready"
 msgstr ""
 
 msgid "Catalog unavailable. Enter currencies manually and apply normally."
@@ -155,6 +161,9 @@ msgstr ""
 msgid "Loading provider markets…"
 msgstr ""
 
+msgid "Loading…"
+msgstr ""
+
 msgid "Manual value"
 msgstr ""
 
@@ -174,6 +183,9 @@ msgid "Move down"
 msgstr ""
 
 msgid "Move up"
+msgstr ""
+
+msgid "No matches"
 msgstr ""
 
 msgid "No matching suggestions. Enter a value manually."
@@ -198,6 +210,9 @@ msgstr ""
 
 msgid ""
 "Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr ""
+
+msgid "Partial catalog"
 msgstr ""
 
 msgid "Partial provider catalog loaded; manual values remain supported"
@@ -234,6 +249,9 @@ msgid "Quote is outdated"
 msgstr ""
 
 msgid "Rate"
+msgstr ""
+
+msgid "Rate hints"
 msgstr ""
 
 msgid "Reference rate date"
@@ -321,7 +339,13 @@ msgid ""
 "configuration limit."
 msgstr ""
 
+msgid "Trading status unverified"
+msgstr ""
+
 msgid "Unable to connect to exchange. Check your internet connection."
+msgstr ""
+
+msgid "Unavailable"
 msgstr ""
 
 msgid "Unknown error"
