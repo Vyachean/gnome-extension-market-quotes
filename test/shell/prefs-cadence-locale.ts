@@ -8,14 +8,18 @@ export function checkCadenceLocale(
 ): void {
   const cadenceInput = widgets.find(
     (widget): widget is Gtk.Entry =>
-      widget instanceof Gtk.Entry && widget.placeholder_text === translate("Auto"),
+      widget instanceof Gtk.Entry && widget.placeholder_text === translate("Amount"),
   );
   const cadenceRow = widgets.find(
     (widget): widget is Adw.ActionRow =>
       widget instanceof Adw.ActionRow && widget.title === translate("Update interval"),
   );
-  assert(cadenceInput !== undefined, "Localized cadence Auto entry missing");
+  assert(cadenceInput !== undefined, "Localized cadence amount entry missing");
   assert(cadenceRow !== undefined, "Localized cadence row missing");
+  assert(
+    (cadenceRow.subtitle ?? "").includes(translate("Default")),
+    "Visible localized provider default missing",
+  );
   assert(
     cadenceRow.tooltip_text?.includes(translate("Provider minimum")) === true &&
       cadenceRow.tooltip_text.includes(

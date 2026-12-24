@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 13:35+0000\n"
+"POT-Creation-Date: 2026-12-24 17:30+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -40,9 +40,6 @@ msgstr ""
 msgid "Asset Pairs (JSON)"
 msgstr "Handelspaare (JSON)"
 
-msgid "Auto"
-msgstr "Auto"
-
 msgid "Base"
 msgstr "Basiswährung"
 
@@ -70,6 +67,9 @@ msgstr "Bitcoin-Symbol (₿)"
 msgid "Books (JSON)"
 msgstr "Orderbücher (JSON)"
 
+msgid "Cached · offline"
+msgstr "Zwischengespeichert · offline"
+
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -77,6 +77,9 @@ msgid "Cannot apply changes. Check the indicator values and format."
 msgstr ""
 "Änderungen konnten nicht angewendet werden. Prüfen Sie die Indikatorwerte "
 "und das Format."
+
+msgid "Catalog ready"
+msgstr "Katalog bereit"
 
 msgid "Catalog unavailable. Enter currencies manually and apply normally."
 msgstr ""
@@ -95,6 +98,9 @@ msgstr "Prüfen Sie die Indikatorwerte und das Format."
 msgid "Check the indicator values, format, and configuration size."
 msgstr "Prüfen Sie die Indikatorwerte, das Format und die Konfigurationsgröße."
 
+msgid "Choose Default or a time unit."
+msgstr "Standard oder eine Zeiteinheit auswählen."
+
 msgid "Coins List (JSON)"
 msgstr "Coin-Liste (JSON)"
 
@@ -103,6 +109,9 @@ msgstr "Konfiguration"
 
 msgid "Configuration reloaded"
 msgstr "Konfiguration neu geladen"
+
+msgid "Default"
+msgstr "Standard"
 
 msgid "Details"
 msgstr "Details"
@@ -113,12 +122,8 @@ msgstr "Verwerfen"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
-msgid "Empty means Auto"
-msgstr "Leer bedeutet Automatisch"
-
-msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-msgstr ""
-"Ganze Sekunden von 5 bis 86400 eingeben oder für Automatisch leer lassen."
+msgid "Enter a whole number in the selected unit."
+msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
@@ -169,6 +174,9 @@ msgstr ""
 msgid "Loading provider markets…"
 msgstr "Anbietermärkte werden geladen …"
 
+msgid "Loading…"
+msgstr "Lädt…"
+
 msgid "Manual value"
 msgstr "Manueller Wert"
 
@@ -189,6 +197,9 @@ msgstr "Nach unten"
 
 msgid "Move up"
 msgstr "Nach oben"
+
+msgid "No matches"
+msgstr "Keine Treffer"
 
 msgid "No matching suggestions. Enter a value manually."
 msgstr "Keine passenden Vorschläge. Geben Sie einen Wert manuell ein."
@@ -215,6 +226,9 @@ msgid ""
 msgstr ""
 "Teilweise CoinGecko-Zielvorschläge geladen; manuelle Werte sind weiterhin "
 "möglich"
+
+msgid "Partial catalog"
+msgstr "Teilweiser Katalog"
 
 msgid "Partial provider catalog loaded; manual values remain supported"
 msgstr ""
@@ -254,6 +268,9 @@ msgstr "Kurs ist veraltet"
 
 msgid "Rate"
 msgstr "Kurs"
+
+msgid "Rate hints"
+msgstr "Kurs Hinweise"
 
 msgid "Reference rate date"
 msgstr "Datum des Referenzkurses"
@@ -355,9 +372,15 @@ msgstr ""
 "Diese Rohdaten bleiben erhalten. Entfernen Sie sie ausdrücklich, um die "
 "Konfigurationsgrenze einzuhalten."
 
+msgid "Trading status unverified"
+msgstr "Handelsstatus ungeprüft"
+
 msgid "Unable to connect to exchange. Check your internet connection."
 msgstr ""
 "Verbindung zur Börse nicht möglich. Überprüfen Sie Ihre Internetverbindung."
+
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
 
 msgid "Unknown error"
 msgstr "Unbekannter Fehler"
@@ -368,8 +391,11 @@ msgstr "Ungespeicherte Änderungen"
 msgid "Update interval"
 msgstr "Aktualisierungsintervall"
 
-msgid "Update interval in seconds; empty means Auto"
-msgstr "Aktualisierungsintervall in Sekunden; leer bedeutet Automatisch"
+msgid "Update interval amount"
+msgstr "Wert des Aktualisierungsintervalls"
+
+msgid "Update interval unit"
+msgstr "Einheit des Aktualisierungsintervalls"
 
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
@@ -384,6 +410,9 @@ msgstr ""
 
 msgid "Using the last known rate; quote is outdated"
 msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
+
+msgid "effective lower bound"
+msgstr "effektive Untergrenze"
 
 msgid "formatted in moscow time"
 msgstr "als Moscow Time formatiert"
@@ -412,38 +441,27 @@ msgstr "Wert mit Standardeinstellungen, geteilt durch "
 msgid "formatted value with defaults, multiplied by "
 msgstr "Wert mit Standardeinstellungen, multipliziert mit "
 
-msgid "hours"
-msgstr "Stunden"
-
-msgid "minutes"
-msgstr "Minuten"
-
 msgid "raw value without additional formatting"
 msgstr "Unformatierter Ausgangswert"
 
 msgid "seconds"
 msgstr "Sekunden"
 
-msgid "Loading…"
-msgstr "Lädt…"
+#~ msgid "Auto"
+#~ msgstr "Auto"
 
-msgid "Unavailable"
-msgstr "Nicht verfügbar"
+#~ msgid "Empty means Auto"
+#~ msgstr "Leer bedeutet Automatisch"
 
-msgid "Cached · offline"
-msgstr "Zwischengespeichert · offline"
+#~ msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
+#~ msgstr ""
+#~ "Ganze Sekunden von 5 bis 86400 eingeben oder für Automatisch leer lassen."
 
-msgid "Partial catalog"
-msgstr "Teilweiser Katalog"
+#~ msgid "Update interval in seconds; empty means Auto"
+#~ msgstr "Aktualisierungsintervall in Sekunden; leer bedeutet Automatisch"
 
-msgid "Rate hints"
-msgstr "Kurs Hinweise"
+#~ msgid "hours"
+#~ msgstr "Stunden"
 
-msgid "Trading status unverified"
-msgstr "Handelsstatus ungeprüft"
-
-msgid "Catalog ready"
-msgstr "Katalog bereit"
-
-msgid "No matches"
-msgstr "Keine Treffer"
+#~ msgid "minutes"
+#~ msgstr "Minuten"
