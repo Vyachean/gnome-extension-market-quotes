@@ -10,6 +10,7 @@ import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
 import { checkOwnerCadence } from "./owner-cadence-smoke.js";
+import { readOwnerRows } from "./owner-rows.js";
 import { liveIndicator } from "./indicator-access.js";
 import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
@@ -250,7 +251,11 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     await checkConfig(settings, valid);
-    await checkOwnerCadence(settings, { count, hasLabel, live: liveIndicator, until });
+    await checkOwnerCadence(
+      settings,
+      { count, hasLabel, live: liveIndicator, until },
+      readOwnerRows(),
+    );
     await checkLimit(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles

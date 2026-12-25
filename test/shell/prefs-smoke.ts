@@ -459,6 +459,28 @@ function coinbaseRows(page: Adw.PreferencesPage): [Adw.ExpanderRow, Adw.Expander
   return [first, second];
 }
 
+/**
+ * Exports the exact GSettings rows after both owner edits, before any reset. The Shell test and the
+ * scheduler replay this artifact instead of regenerating the rows.
+ */
+function exportOwnerRows(settings: Gio.Settings): void {
+  const saved = settings.get_strv("indicators");
+  const [btcRaw, usdRaw] = saved;
+  assert(saved.length === 2 && btcRaw !== undefined && usdRaw !== undefined, "Owner rows missing");
+  assert(
+    savedInterval(settings, 0) === 3600 && savedInterval(settings, 1) === 21_600,
+    "Owner rows were not persisted before export",
+  );
+  const path = GLib.getenv("MARKET_QUOTES_OWNER_ROWS_FILE");
+  assert(path !== null && path !== "", "Owner rows artifact path missing");
+  print(`MARKET_QUOTES_OWNER_PREFS_PERSISTED_3600 ${btcRaw}`);
+  print(`MARKET_QUOTES_OWNER_PREFS_PERSISTED_21600 ${usdRaw}`);
+  assert(
+    GLib.file_set_contents(path, JSON.stringify([btcRaw, usdRaw])),
+    "Owner rows artifact was not written",
+  );
+}
+
 /** Unit first, then amount: an inexact unit change clears the amount, so the amount must come last. */
 async function enterCadence(row: Adw.ExpanderRow, amount: string, unit: number): Promise<void> {
   row.expanded = true;
@@ -487,6 +509,7 @@ async function checkOwnerCoinbaseCadence(
   await enterCadence(usd, "6", 2);
   await waitFor(() => savedInterval(settings, 1) === 21_600, "USD/GEL 6 h was not saved");
   assert(savedInterval(settings, 0) === 3600, "USD/GEL edit changed BTC/USD");
+  exportOwnerRows(settings);
 
   const reopened = openEditorPage(settings);
   const [reBtc, reUsd] = coinbaseRows(reopened.page);

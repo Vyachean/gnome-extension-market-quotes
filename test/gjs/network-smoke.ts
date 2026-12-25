@@ -8,7 +8,7 @@ import { checkCooldowns } from "./network-cooldown-smoke.js";
 import { checkPollingLifecycle } from "./network-poll-smoke.js";
 import { checkActualScheduling } from "./poll-scheduling-smoke.js";
 import { checkPollCadence } from "./poll-cadence-smoke.js";
-import { checkOwnerSlowUrls } from "./poll-owner-cadence-smoke.js";
+import { checkOwnerSlowUrls } from "../shell/owner-scheduler-smoke.js";
 import { checkRetryOfflineCadence } from "./poll-retry-offline-smoke.js";
 
 function assert(condition: boolean, message: string): void {
@@ -16,6 +16,24 @@ function assert(condition: boolean, message: string): void {
     throw new Error(message);
   }
 }
+
+/** Offline unit regression only; the GTK-to-Shell-to-scheduler proof uses the exported artifact. */
+const SYNTHETIC_OWNER_ROWS: [string, string] = [
+  JSON.stringify({
+    api: "coinbase",
+    base: "BTC",
+    format: "{b}/{q} {v}",
+    quote: "USD",
+    update_interval: 3600,
+  }),
+  JSON.stringify({
+    api: "coinbase",
+    base: "USD",
+    format: "{b}/{q} {v}",
+    quote: "GEL",
+    update_interval: 21_600,
+  }),
+];
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
@@ -114,7 +132,7 @@ try {
   await checkPollingLifecycle();
   await checkActualScheduling();
   await checkPollCadence();
-  await checkOwnerSlowUrls();
+  await checkOwnerSlowUrls(SYNTHETIC_OWNER_ROWS);
   await checkRetryOfflineCadence();
   assert(activeSourceCount() === 0, "Extension left GLib sources running");
   console.log("GJS_NETWORK_SMOKE_OK");
