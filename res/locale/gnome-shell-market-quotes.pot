@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:46+0000\n"
+"POT-Creation-Date: 2026-12-25 06:19+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -33,12 +33,6 @@ msgid "Amount"
 msgstr ""
 
 msgid "An unexpected error occurred while fetching price data."
-msgstr ""
-
-msgid "Apply"
-msgstr ""
-
-msgid "Apply your changes before closing, or discard them."
 msgstr ""
 
 msgid "Asset Pairs (JSON)"
@@ -70,28 +64,13 @@ msgstr ""
 msgid "Cached · offline"
 msgstr ""
 
-msgid "Cancel"
-msgstr ""
-
-msgid "Cannot apply changes. Check the indicator values and format."
-msgstr ""
-
 msgid "Catalog ready"
 msgstr ""
 
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr ""
-
-msgid "Changes applied"
-msgstr ""
-
-msgid "Changes are saved only when you apply them."
+msgid "Catalog unavailable. Enter currencies manually."
 msgstr ""
 
 msgid "Check the indicator values and format."
-msgstr ""
-
-msgid "Check the indicator values, format, and configuration size."
 msgstr ""
 
 msgid "Choose Default or a time unit."
@@ -100,19 +79,15 @@ msgstr ""
 msgid "Coins List (JSON)"
 msgstr ""
 
-msgid "Configuration"
-msgstr ""
-
-msgid "Configuration reloaded"
+msgid ""
+"Configuration exceeds the saved size limit. Remove an indicator or inactive "
+"entries."
 msgstr ""
 
 msgid "Default"
 msgstr ""
 
 msgid "Details"
-msgstr ""
-
-msgid "Discard"
 msgstr ""
 
 msgid "Discard and reload"
@@ -127,8 +102,7 @@ msgstr ""
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
 
-msgid ""
-"Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 
 msgid "Format"
@@ -197,6 +171,10 @@ msgstr ""
 msgid "No valid rate; conversion unavailable"
 msgstr ""
 
+msgid ""
+"Not saved: fix the highlighted values. Saved data is unchanged until then."
+msgstr ""
+
 msgid "Offline; refresh will resume when connected"
 msgstr ""
 
@@ -231,11 +209,6 @@ msgid "Provider is no longer supported. Select another provider."
 msgstr ""
 
 msgid "Provider is temporarily disabled due to repeated failures."
-msgstr ""
-
-msgid "Requested"
-msgstr ""
-msgid "Row request after provider minimum"
 msgstr ""
 
 msgid "Provider minimum"
@@ -280,19 +253,33 @@ msgstr ""
 msgid "Remove inactive entries"
 msgstr ""
 
+msgid "Requested"
+msgstr ""
+
 msgid "Reset"
 msgstr ""
 
 msgid "Reset invalid configuration"
 msgstr ""
 
+msgid "Row request after provider minimum"
+msgstr ""
+
 msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr ""
+
+msgid "Saved, but the first-run setting could not be updated."
 msgstr ""
 
 msgid "Settings"
 msgstr ""
 
-msgid "Settings changed elsewhere. Reload before applying changes."
+msgid "Settings are not writable."
+msgstr ""
+
+msgid ""
+"Settings changed elsewhere. Reload saved values to see them; your pending "
+"edits were not saved."
 msgstr ""
 
 msgid ""
@@ -351,9 +338,6 @@ msgid "Unavailable"
 msgstr ""
 
 msgid "Unknown error"
-msgstr ""
-
-msgid "Unsaved changes"
 msgstr ""
 
 msgid "Update interval"

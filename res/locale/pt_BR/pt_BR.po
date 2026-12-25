@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:46+0000\n"
+"POT-Creation-Date: 2026-12-25 06:19+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -32,12 +32,6 @@ msgstr "Valor"
 
 msgid "An unexpected error occurred while fetching price data."
 msgstr "Ocorreu um erro inesperado ao obter os preços."
-
-msgid "Apply"
-msgstr "Aplicar"
-
-msgid "Apply your changes before closing, or discard them."
-msgstr "Aplique as alterações antes de fechar ou descarte-as."
 
 msgid "Asset Pairs (JSON)"
 msgstr "Pares de ativos (JSON)"
@@ -72,33 +66,14 @@ msgstr "Livros de ofertas (JSON)"
 msgid "Cached · offline"
 msgstr "Em cache · offline"
 
-msgid "Cancel"
-msgstr "Cancelar"
-
-msgid "Cannot apply changes. Check the indicator values and format."
-msgstr ""
-"Não foi possível aplicar as alterações. Verifique os valores e o formato do "
-"indicador."
-
 msgid "Catalog ready"
 msgstr "Catálogo pronto"
 
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr ""
-"Catálogo indisponível. Informe as moedas manualmente e aplique normalmente."
-
-msgid "Changes applied"
-msgstr "Alterações aplicadas"
-
-msgid "Changes are saved only when you apply them."
-msgstr "As alterações só são salvas ao aplicá-las."
+msgid "Catalog unavailable. Enter currencies manually."
+msgstr "Catálogo indisponível. Digite as moedas manualmente."
 
 msgid "Check the indicator values and format."
 msgstr "Verifique os valores e o formato do indicador."
-
-msgid "Check the indicator values, format, and configuration size."
-msgstr ""
-"Verifique os valores do indicador, o formato e o tamanho da configuração."
 
 msgid "Choose Default or a time unit."
 msgstr "Escolha o padrão ou uma unidade de tempo."
@@ -106,20 +81,18 @@ msgstr "Escolha o padrão ou uma unidade de tempo."
 msgid "Coins List (JSON)"
 msgstr "Lista de moedas (JSON)"
 
-msgid "Configuration"
-msgstr "Configuração"
-
-msgid "Configuration reloaded"
-msgstr "Configuração recarregada"
+msgid ""
+"Configuration exceeds the saved size limit. Remove an indicator or inactive "
+"entries."
+msgstr ""
+"A configuração excede o limite de tamanho salvo. Remova um indicador ou entradas "
+"inativas."
 
 msgid "Default"
 msgstr "Padrão"
 
 msgid "Details"
 msgstr "Detalhes"
-
-msgid "Discard"
-msgstr "Descartar"
 
 msgid "Discard and reload"
 msgstr "Descartar e recarregar"
@@ -135,11 +108,9 @@ msgstr ""
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "A corretora retornou dados inválidos. Isso pode ser temporário."
 
-msgid ""
-"Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
-"Os indicadores salvos adicionais estão inativos. Remova entradas e aplique "
-"as alterações para exibi-los."
+"Indicadores salvos extras estão inativos. Remova entradas para revelá-los."
 
 msgid "Format"
 msgstr "Formato"
@@ -208,6 +179,12 @@ msgstr "Nenhuma sugestão correspondente. Insira um valor manualmente."
 msgid "No valid rate; conversion unavailable"
 msgstr "Sem cotação válida; conversão indisponível"
 
+msgid ""
+"Not saved: fix the highlighted values. Saved data is unchanged until then."
+msgstr ""
+"Não salvo: corrija os valores destacados. Os dados salvos permanecem inalterados "
+"até lá."
+
 msgid "Offline; refresh will resume when connected"
 msgstr "Sem conexão; a atualização será retomada quando houver conexão"
 
@@ -248,11 +225,6 @@ msgstr "O provedor não é mais compatível. Selecione outro provedor."
 
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "O provedor está temporariamente desativado devido a falhas repetidas."
-
-msgid "Requested"
-msgstr "Solicitado"
-msgid "Row request after provider minimum"
-msgstr "Solicitação da linha após o mínimo do provedor"
 
 msgid "Provider minimum"
 msgstr "Mínimo do provedor:"
@@ -296,22 +268,36 @@ msgstr "Remover"
 msgid "Remove inactive entries"
 msgstr "Remover entradas inativas"
 
+msgid "Requested"
+msgstr "Solicitado"
+
 msgid "Reset"
 msgstr "Redefinir"
 
 msgid "Reset invalid configuration"
 msgstr "Redefinir configuração inválida"
 
+msgid "Row request after provider minimum"
+msgstr "Solicitação da linha após o mínimo do provedor"
+
 msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr "Os dados salvos são preservados até que você os redefina ou remova."
+
+msgid "Saved, but the first-run setting could not be updated."
+msgstr "Salvo, mas não foi possível atualizar a configuração da primeira execução."
 
 msgid "Settings"
 msgstr "Configurações"
 
-msgid "Settings changed elsewhere. Reload before applying changes."
+msgid "Settings are not writable."
+msgstr "As configurações não podem ser gravadas."
+
+msgid ""
+"Settings changed elsewhere. Reload saved values to see them; your pending "
+"edits were not saved."
 msgstr ""
-"As configurações foram alteradas em outro lugar. Recarregue-as antes de "
-"aplicar as alterações."
+"As configurações foram alteradas em outro lugar. Recarregue os valores salvos para "
+"vê-los; as alterações pendentes não foram salvas."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -382,9 +368,6 @@ msgstr "Indisponível"
 
 msgid "Unknown error"
 msgstr "Erro desconhecido"
-
-msgid "Unsaved changes"
-msgstr "Alterações não salvas"
 
 msgid "Update interval"
 msgstr "Intervalo de atualização"
@@ -460,6 +443,59 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+#~ msgid "Apply"
+#~ msgstr "Aplicar"
+
+#~ msgid "Apply your changes before closing, or discard them."
+#~ msgstr "Aplique as alterações antes de fechar ou descarte-as."
+
+#~ msgid "Cancel"
+#~ msgstr "Cancelar"
+
+#~ msgid "Cannot apply changes. Check the indicator values and format."
+#~ msgstr ""
+#~ "Não foi possível aplicar as alterações. Verifique os valores e o formato "
+#~ "do indicador."
+
+#~ msgid "Catalog unavailable. Enter currencies manually and apply normally."
+#~ msgstr ""
+#~ "Catálogo indisponível. Informe as moedas manualmente e aplique "
+#~ "normalmente."
+
+#~ msgid "Changes applied"
+#~ msgstr "Alterações aplicadas"
+
+#~ msgid "Changes are saved only when you apply them."
+#~ msgstr "As alterações só são salvas ao aplicá-las."
+
+#~ msgid "Check the indicator values, format, and configuration size."
+#~ msgstr ""
+#~ "Verifique os valores do indicador, o formato e o tamanho da configuração."
+
+#~ msgid "Configuration"
+#~ msgstr "Configuração"
+
+#~ msgid "Configuration reloaded"
+#~ msgstr "Configuração recarregada"
+
+#~ msgid "Discard"
+#~ msgstr "Descartar"
+
+#~ msgid ""
+#~ "Extra saved indicators are inactive. Remove entries and apply to reveal "
+#~ "them."
+#~ msgstr ""
+#~ "Os indicadores salvos adicionais estão inativos. Remova entradas e "
+#~ "aplique as alterações para exibi-los."
+
+#~ msgid "Settings changed elsewhere. Reload before applying changes."
+#~ msgstr ""
+#~ "As configurações foram alteradas em outro lugar. Recarregue-as antes de "
+#~ "aplicar as alterações."
+
+#~ msgid "Unsaved changes"
+#~ msgstr "Alterações não salvas"
 
 #~ msgid "effective lower bound"
 #~ msgstr "limite inferior efetivo"

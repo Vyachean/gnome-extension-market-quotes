@@ -5,7 +5,13 @@ import { translateDocumentation } from "./documentation-labels.js";
 import { tooltipText } from "../format/format.js";
 import { getProvider, Providers } from "../providers/index.js";
 import { previewIndicator, type IndicatorOptions } from "../settings.js";
-import { MOVE_DOWN, MOVE_UP, type IndicatorDraft, type MoveDirection } from "./drafts.js";
+import {
+  MOVE_DOWN,
+  MOVE_UP,
+  type EditChanged,
+  type IndicatorDraft,
+  type MoveDirection,
+} from "./drafts.js";
 import { validateSymbol } from "../validation.js";
 import { attachInlineMarketCompletion } from "./inline-market-completion.js";
 import { cadenceEntry } from "./cadence-entry.js";
@@ -30,7 +36,7 @@ export function disposeIndicatorEditor(row: Adw.ExpanderRow): void {
 }
 
 interface EditorActions {
-  readonly changed: () => void;
+  readonly changed: EditChanged;
   readonly move: (offset: MoveDirection) => void;
   readonly remove: () => void;
   readonly reset: () => void;
@@ -53,7 +59,7 @@ function button(label: string, callback: () => void): Gtk.Button {
 function providerRow(
   options: IndicatorOptions,
   translate: Translate,
-  changed: () => void,
+  changed: EditChanged,
   providerChanged: (previous: string) => void,
 ): Adw.ComboRow {
   const keys = Object.keys(Providers).filter(
@@ -70,7 +76,7 @@ function providerRow(
       const previous = options.api;
       options.api = selected;
       providerChanged(previous);
-      changed();
+      changed(true);
     }
   });
   return row;
@@ -113,18 +119,18 @@ function setFieldFeedback(row: Adw.EntryRow, value: string, translate: Translate
 function addFields(
   row: Adw.ExpanderRow,
   options: IndicatorOptions,
-  changed: () => void,
+  changed: EditChanged,
   translate: Translate,
 ): void {
   const baseEntry = entry(translate("Base"), options.base, (text) => {
     options.base = text.trim();
     setFieldFeedback(baseEntry, options.base, translate);
-    changed();
+    changed(false);
   });
   const quoteEntry = entry(translate("Quote"), options.quote, (text) => {
     options.quote = text.trim();
     setFieldFeedback(quoteEntry, options.quote, translate);
-    changed();
+    changed(false);
   });
   const cadence = cadenceEntry(options, changed, translate);
   const providerChanged: { callback?: () => void } = {};
@@ -152,7 +158,7 @@ function addFields(
         translate("Use documented placeholders and a format that produces visible output."),
       );
     }
-    changed();
+    changed(false);
   });
   format.set_tooltip_text(tooltipText(translate));
   row.add_row(format);
@@ -162,7 +168,7 @@ function addFields(
   });
   show.connect("notify::active", () => {
     options.show_change = show.active;
-    changed();
+    changed(true);
   });
   row.add_row(show);
 }
@@ -247,11 +253,11 @@ export function indicatorEditor(
     }
   };
   help.add_suffix(links);
-  const changed = (): void => {
+  const changed: EditChanged = (immediate) => {
     updateLinks();
     draft.edited = true;
     updatePreview(row, preview, options, translate);
-    actions.changed();
+    actions.changed(immediate);
   };
   addFields(row, options, changed, translate);
   updatePreview(row, preview, options, translate);

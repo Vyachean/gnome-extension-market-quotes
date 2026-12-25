@@ -1,3 +1,4 @@
+// oxlint-disable eslint/max-lines
 import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
@@ -44,7 +45,7 @@ const window = new Adw.PreferencesWindow();
 // oxlint-disable-next-line typescript/no-deprecated
 window.add(page);
 const controller = new PreferencesController(settings, translate, page);
-window.connect("close-request", () => controller.close(window));
+window.connect("close-request", () => controller.close());
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
@@ -106,11 +107,7 @@ try {
   const widgets = [...descendants(page)];
   const content = window.get_child();
   assert(content !== null, "Preferences window content missing");
-  const apply = widgets.find(
-    (widget): widget is Gtk.Button =>
-      widget instanceof Gtk.Button && widget.label === translate("Apply"),
-  );
-  const discard = widgets.find(
+  const reload = widgets.find(
     (widget): widget is Gtk.Button =>
       widget instanceof Gtk.Button && widget.label === translate("Discard and reload"),
   );
@@ -120,21 +117,25 @@ try {
   );
   checkCadenceLocale(widgets, translate);
   const editor = widgets.find((widget) => widget instanceof Adw.ExpanderRow);
-  assert(apply !== undefined && discard !== undefined, "Translated draft controls missing");
+  assert(reload !== undefined, "Translated reload control missing");
   assert(formatEntry !== undefined && editor instanceof Adw.ExpanderRow, "Format editor missing");
-  const actionRow = widgets.find(
+  // The status row is the only draft surface: it reports pending invalid text and conflicts.
+  const statusRow = widgets.find(
     (widget): widget is Adw.ActionRow =>
-      widget instanceof Adw.ActionRow &&
-      widget.title === translate("Changes are saved only when you apply them."),
+      widget instanceof Adw.ActionRow && reload.is_ancestor(widget),
   );
-  assert(actionRow !== undefined, "Draft action row missing");
-  await settleAllocation([window, actionRow, apply, discard], content);
-  logDraftGeometry("collapsed", expected, content, window, [
-    { name: "action-row", widget: actionRow },
-    { name: "Apply", widget: apply },
-    { name: "Discard", widget: discard },
-  ]);
-  const collapsedBounds = [apply, discard].map((widget) => horizontalBounds(widget, content));
+  assert(statusRow !== undefined, "Status row missing");
+  formatEntry.text = "{unknown}";
+  await waitFor(
+    () =>
+      statusRow.visible &&
+      statusRow.title ===
+        translate("Not saved: fix the highlighted values. Saved data is unchanged until then."),
+    "Invalid format was not reported in the status row",
+  );
+  await settleAllocation([window, statusRow], content);
+  logDraftGeometry("collapsed", expected, content, window, [{ name: "status", widget: statusRow }]);
+  const collapsedBounds = [horizontalBounds(statusRow, content)];
   const collapsedContentWidth = content.get_width();
   editor.expanded = true;
   const cadenceControls = widgets.filter(
@@ -143,14 +144,11 @@ try {
       (widget instanceof Adw.ActionRow && widget.title === translate("Update interval")) ||
       (widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector"),
   );
-  await settleAllocation([window, formatEntry, apply, discard, ...cadenceControls], content);
-  await settleAllocation([window, formatEntry, apply, discard, ...cadenceControls], content);
+  await settleAllocation([window, formatEntry, statusRow, ...cadenceControls], content);
+  await settleAllocation([window, formatEntry, statusRow, ...cadenceControls], content);
   checkCadenceLocaleGeometry(widgets, translate, content, window);
   const allocatedWidth = formatEntry.get_width();
-  assert(
-    allocatedWidth > 0 && apply.get_width() > 0 && discard.get_width() > 0,
-    "Expanded controls are not allocated",
-  );
+  assert(allocatedWidth > 0 && statusRow.get_width() > 0, "Expanded controls are not allocated");
   const expandedWidth = window.get_width();
   const orderButtons = widgets.filter(
     (widget): widget is Gtk.Button =>
@@ -161,13 +159,11 @@ try {
   );
   assert(orderButtons.length === 3, "Translated indicator order buttons missing");
   logDraftGeometry("expanded", expected, content, window, [
-    { name: "action-row", widget: actionRow },
-    { name: "Apply", widget: apply },
-    { name: "Discard", widget: discard },
+    { name: "status", widget: statusRow },
     { name: "Format", widget: formatEntry },
     ...orderButtons.map((widget) => ({ name: widget.label ?? "Order-button", widget })),
   ]);
-  const bounds = [formatEntry, apply, discard, ...orderButtons].map((widget) =>
+  const bounds = [formatEntry, statusRow, ...orderButtons].map((widget) =>
     horizontalBounds(widget, content),
   );
   assert(
@@ -209,29 +205,21 @@ try {
   print(`LOCALE_FOCUS_CLEAN ${expected} ${focusLabels.join(",")}`);
   assert(sawFormat, "GTK tab traversal skipped format editor in clean state");
   formatEntry.text = "{q} {v}";
-  assert(apply.sensitive, "Valid format did not enable Apply");
-  assert(settings.get_strv("indicators")[0] === initial, "Format edit saved before Apply");
-  let sawApply = false;
-  let sawDiscard = false;
-  for (const direction of [Gtk.DirectionType.TAB_FORWARD, Gtk.DirectionType.TAB_BACKWARD]) {
-    for (let step = 0; step < 160 && !(sawApply && sawDiscard); step += 1) {
-      if (!window.child_focus(direction)) {
-        break;
-      }
-      const focus = window.get_focus();
-      if (focus === apply) {
-        sawApply = true;
-        focusLabels.push(`Apply:${apply.label}`);
-      } else if (focus === discard) {
-        sawDiscard = true;
-        focusLabels.push(`Discard:${discard.label}`);
-      } else if (focus !== null) {
-        focusLabels.push(labelFocus(focus));
-      }
-    }
-  }
-  print(`LOCALE_FOCUS_EDITED ${expected} ${focusLabels.join(",")}`);
-  assert(sawApply && sawDiscard, "GTK tab traversal skipped enabled Apply or Discard");
+  assert(
+    settings.get_strv("indicators")[0] === initial,
+    "Valid format was written before the quiet period",
+  );
+  await waitFor(() => {
+    const [raw] = settings.get_strv("indicators");
+    return raw !== undefined && parseIndicator(raw).format === "{q} {v}";
+  }, "Valid format was not saved after the quiet period");
+  assert(!statusRow.visible, "Saved format left a stale status row");
+  assert(settings.get_strv("indicators").length === 1, "Format save changed indicator count");
+  const [appliedRaw] = settings.get_strv("indicators");
+  assert(
+    appliedRaw !== undefined && parseIndicator(appliedRaw).format === "{q} {v}",
+    "Persisted format did not parse to the saved value",
+  );
   formatEntry.text = "{unknown}";
   assert(formatEntry.has_css_class("error"), "Invalid format has no field error state");
   assert(
@@ -239,56 +227,82 @@ try {
       translate("Use documented placeholders and a format that produces visible output."),
     "Invalid format feedback was not localized",
   );
-  assert(!apply.sensitive, "Invalid format enabled Apply");
-  formatEntry.text = "{q} {v}";
-  assert(apply.activate(), "Native GTK Apply activation failed");
-  await waitFor(() => {
-    const [raw] = settings.get_strv("indicators");
-    return raw !== undefined && parseIndicator(raw).format === "{q} {v}" && !apply.sensitive;
-  }, "Valid format Apply did not save");
-  assert(settings.get_strv("indicators").length === 1, "Apply changed indicator count");
-  const [appliedRaw] = settings.get_strv("indicators");
-  assert(
-    appliedRaw !== undefined && parseIndicator(appliedRaw).format === "{q} {v}",
-    "Persisted format did not parse to the applied value",
+  await waitFor(
+    () =>
+      statusRow.visible &&
+      statusRow.title ===
+        translate("Not saved: fix the highlighted values. Saved data is unchanged until then."),
+    "Invalid format status was not shown after the quiet period",
   );
-  formatEntry.text = "{bs} {v}";
-  assert(apply.sensitive, "Second valid draft did not enable Apply");
-  assert(discard.activate(), "Native GTK Discard activation failed");
+  assert(settings.get_strv("indicators")[0] === appliedRaw, "Invalid format was written");
+  // An external change while text is pending is reported, never overwritten, and offers a reload.
+  settings.set_strv("indicators", [initial]);
+  await waitFor(() => reload.visible, "External change did not offer the reload control");
+  assert(
+    statusRow.title ===
+      translate(
+        "Settings changed elsewhere. Reload saved values to see them; your pending edits were not saved.",
+      ),
+    "Conflict status was not localized",
+  );
+  let sawReload = false;
+  for (const direction of [Gtk.DirectionType.TAB_FORWARD, Gtk.DirectionType.TAB_BACKWARD]) {
+    for (let step = 0; step < 160 && !sawReload; step += 1) {
+      if (!window.child_focus(direction)) {
+        break;
+      }
+      const focus = window.get_focus();
+      if (focus === reload) {
+        sawReload = true;
+        focusLabels.push(`Reload:${reload.label}`);
+      } else if (focus !== null) {
+        focusLabels.push(labelFocus(focus));
+      }
+    }
+  }
+  print(`LOCALE_FOCUS_EDITED ${expected} ${focusLabels.join(",")}`);
+  assert(sawReload, "GTK tab traversal skipped the visible reload control");
+  assert(reload.activate(), "Native GTK reload activation failed");
   let reloadedFormat: Adw.EntryRow | undefined;
   await waitFor(() => {
     reloadedFormat = [...descendants(page)].find(
       (widget): widget is Adw.EntryRow =>
         widget instanceof Adw.EntryRow && widget.title === translate("Format"),
     );
-    return reloadedFormat?.text === "{q} {v}" && !apply.sensitive;
-  }, "Discard did not reload the applied format");
-  assert(settings.get_strv("indicators")[0] === appliedRaw, "Discard changed persisted settings");
+    return reloadedFormat?.text === parseIndicator(initial).format && !reload.visible;
+  }, "Reload did not restore the stored format");
+  assert(settings.get_strv("indicators")[0] === initial, "Reload changed persisted settings");
   settings.set_strv("indicators", [initial]);
   print(
-    `LOCALE_ASSERTIONS ${expected} valid-edit=ok invalid-feedback=localized apply-disabled=ok explicit-apply=ok restored=ok`,
+    `LOCALE_ASSERTIONS ${expected} valid-edit=autosaved invalid-feedback=localized invalid-status=localized conflict-status=localized reload=ok restored=ok`,
+  );
+  // The conflict reload replaces the editor, so the earlier `widgets` snapshot can hold a detached Format row.
+  const currentWidgets = [...descendants(page)];
+  const restoredFormat = currentWidgets.find(
+    (widget): widget is Adw.EntryRow =>
+      widget instanceof Adw.EntryRow && widget.title === translate("Format"),
+  );
+  assert(restoredFormat !== undefined, "Restored Format editor missing");
+  assert(
+    currentWidgets.some(
+      (widget) => widget instanceof Gtk.Button && widget.label === translate("Discard and reload"),
+    ),
+    "Translated reload button missing",
   );
   assert(
-    widgets.some((widget) => widget instanceof Gtk.Button && widget.label === translate("Apply")),
-    "Translated Apply button missing",
-  );
-  assert(
-    widgets.some((widget) => widget instanceof Adw.EntryRow && widget.title === translate("Quote")),
+    currentWidgets.some(
+      (widget) => widget instanceof Adw.EntryRow && widget.title === translate("Quote"),
+    ),
     "Translated Quote entry missing",
   );
   assert(
-    widgets.some(
+    currentWidgets.some(
       (widget) => widget instanceof Gtk.LinkButton && widget.label === translate("API Docs"),
     ),
     "Translated documentation link missing",
   );
   assert(
-    widgets.some(
-      (widget) =>
-        widget instanceof Adw.EntryRow &&
-        widget.title === translate("Format") &&
-        widget.tooltip_text?.includes(translate("Quote currency code")) === true,
-    ),
+    restoredFormat.tooltip_text?.includes(translate("Quote currency code")) === true,
     "Translated format tooltip missing",
   );
   print("MARKET_QUOTES_LOCALE_SMOKE_OK");

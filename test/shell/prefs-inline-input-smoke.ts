@@ -4,6 +4,7 @@ import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import { setCatalogFetcherForTests } from "../../src/prefs/provider-catalog.js";
 import { PreferencesController } from "../../src/prefs/controller.js";
+import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { waitFor } from "./prefs-inline-status-smoke.js";
 
@@ -50,6 +51,7 @@ async function typeAndDismiss(
   field: Adw.EntryRow,
   popover: Gtk.Popover,
   title: string,
+  settings: Gio.Settings,
 ): Promise<void> {
   const text = find(
     field,
@@ -83,16 +85,31 @@ async function typeAndDismiss(
       `Root focus left editable Gtk.Text after query ${expected}`,
     );
   };
-  await assertTypingState("L");
-  await xdotool("type", "--clearmodifiers", "LL");
-  await assertTypingState("LLL");
-  await xdotool("key", "BackSpace");
-  await assertTypingState("LL");
-  await xdotool("key", "Escape");
-  await waitFor(
-    () => field.text === "LL" && !popover.get_visible(),
-    "Escape did not dismiss suggestions with the query unchanged",
-  );
+  // Every keystroke is a text edit; the controller must coalesce the burst into one aggregate write.
+  let writes = 0;
+  const watcher = settings.connect("changed::indicators", () => {
+    writes += 1;
+  });
+  try {
+    await assertTypingState("L");
+    await xdotool("type", "--clearmodifiers", "LL");
+    await assertTypingState("LLL");
+    await xdotool("key", "BackSpace");
+    await assertTypingState("LL");
+    await xdotool("key", "Escape");
+    await waitFor(
+      () => field.text === "LL" && !popover.get_visible(),
+      "Escape did not dismiss suggestions with the query unchanged",
+    );
+    assert(text.get_position() === field.text.length, "Typing moved the caret");
+    await waitFor(
+      () => parseIndicator(settings.get_strv("indicators")[0] ?? "").quote === "LL",
+      "Typed quote was not saved after the quiet period",
+    );
+  } finally {
+    settings.disconnect(watcher);
+  }
+  assert(writes === 1, `Typing burst wrote ${writes} times; expected one debounced save`);
 }
 
 function assertPopupGeometry(popover: Gtk.Popover, field: Adw.EntryRow, window: Gtk.Window): void {
@@ -131,6 +148,7 @@ async function runRealInputFixture(
   requestCount: () => number,
   requestedUrl: () => string,
   requestedBase: () => string,
+  settings: Gio.Settings,
 ): Promise<void> {
   field.text = "L";
   const text = find(
@@ -186,7 +204,7 @@ async function runRealInputFixture(
     "No-match status remained after matching suggestions returned",
   );
   text.set_position(-1);
-  await typeAndDismiss(field, popover, window.title ?? "Market Quotes Inline Fixture");
+  await typeAndDismiss(field, popover, window.title ?? "Market Quotes Inline Fixture", settings);
   print("PREFS_INLINE_REAL_INPUT_OK");
 }
 
@@ -285,16 +303,19 @@ export async function checkRealInlineInput(
       () => requestCount,
       () => requestedUrl,
       () => requestedBase,
+      settings,
     );
+    const typed = parseIndicator(settings.get_strv("indicators")[0] ?? "");
+    assert(typed.quote === "LL", "Typed quote was not the saved value");
     assert(
-      JSON.stringify(settings.get_strv("indicators")) === JSON.stringify([indicator]),
-      "Real input fixture changed saved indicator bytes",
+      typed.api === "coinbase" && typed.base === "BTC" && typed.format === "{q} {v}",
+      "Typing changed fields other than the quote",
     );
   } finally {
     setCatalogFetcherForTests(undefined);
     settings.set_strv("indicators", originalSettings);
-    // Destroying the window clears the close confirmation for the dirty fixture.
-    controller.close(fixtureWindow);
+    // Closing flushes any valid pending edit before the fixture window is destroyed.
+    controller.close();
     fixtureWindow.destroy();
     await xdotool("windowfocus", "--sync", originalWindowId);
     await waitFor(
