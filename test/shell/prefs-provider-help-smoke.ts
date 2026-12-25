@@ -10,6 +10,7 @@ import {
   translateProviderClass,
   translateProviderClassDescription,
 } from "../../src/prefs/provider-class-labels.js";
+import { chosenCadenceUnit, convertCadenceAmount } from "../../src/prefs/cadence-utils.js";
 import { providerDataClass } from "../../src/prefs/provider-classification.js";
 import { getProvider, Providers } from "../../src/providers/index.js";
 import { parseIndicator } from "../../src/settings.js";
@@ -37,6 +38,10 @@ const ICON_TOLERANCE_PX = 1;
 const FORMAT_EXAMPLE = "{b}/{q} {v}";
 const FORMAT_EXAMPLE_VALUE = 1234.56;
 const TARGET_PROVIDER = "bitstamp";
+/** Real Tab presses allowed from the Format field before the Format help header must be focused. */
+const FORMAT_HELP_TAB_LIMIT = 20;
+/** Space kept above the Format help header when the screenshot scrolls it into view. */
+const CAPTURE_TOP_MARGIN_PX = 12;
 /** Unique X11 title so xdotool can find exactly this fixture window. */
 const FIXTURE_WINDOW_TITLE = "Market Quotes Provider Fixture";
 const KRAKEN = JSON.stringify({ api: "kraken", base: "BTC", format: "{q} {v}", quote: "USD" });
@@ -678,8 +683,46 @@ async function checkFormatHelpExpanded(
 }
 
 /**
- * Tabs to the focused disclosure control inside Format help, then activates that control through
- * GTK's native widget activation (the path Enter or Space takes) and verifies both toggles.
+ * The internal action row that carries the Format help title. Keyboard and pointer activation of the
+ * disclosure go through this row (GtkListBox row-activated), so it is the widget the tests drive.
+ */
+function formatHelpHeader(help: Adw.ExpanderRow): Adw.ActionRow {
+  return find(
+    help,
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow && widget.title === help.title,
+    "Format help header row",
+  );
+}
+
+/** True when the focus is the widget itself or lies inside it (GTK: `focus.is_ancestor(widget)`). */
+function isWithin(focus: Gtk.Widget | null, widget: Gtk.Widget): boolean {
+  return focus !== null && (focus === widget || focus.is_ancestor(widget));
+}
+
+/** Ancestry from the widget up to the window, e.g. "GtkText < AdwEntryRow < GtkListBox < ...". */
+function ancestry(widget: Gtk.Widget | null): string {
+  const chain: string[] = [];
+  for (let node = widget; node !== null; node = node.get_parent()) {
+    chain.push(`${node.constructor.name}#${node.get_name()}`);
+  }
+  return chain.join(" < ") || "none";
+}
+
+/** One-line focus state of the Format help header, logged after each real input. */
+function formatHelpState(
+  label: string,
+  window: Gtk.Window,
+  help: Adw.ExpanderRow,
+  header: Adw.ActionRow,
+): string {
+  const focus = window.get_focus();
+  return `PROVIDER_FORMAT_HELP ${label} focus=${focus === null ? "none" : focus.constructor.name} ancestry=${ancestry(focus)} headerMapped=${header.get_mapped()} headerFocused=${isWithin(focus, header)} expanded=${help.expanded}`;
+}
+
+/**
+ * Real X11 keyboard path: focuses the Format field, Tabs with xdotool until the mapped Format help header
+ * has focus, then presses Return to expand and Space to collapse, checking focus and state after each press.
  */
 async function checkFormatHelpKeyboard(
   help: Adw.ExpanderRow,
@@ -688,24 +731,99 @@ async function checkFormatHelpKeyboard(
 ): Promise<void> {
   help.expanded = false;
   await waitFor(() => !help.expanded, "Format help did not collapse");
+  // The provider popup is closed here, so the fixture window may take X11 focus again.
+  await focusFixtureWindow(window);
   formatEntry.grab_focus();
-  let disclosure: Gtk.Widget | null = null;
-  for (let step = 0; step < 120 && disclosure === null; step += 1) {
-    if (!window.child_focus(Gtk.DirectionType.TAB_FORWARD)) {
-      break;
-    }
-    const focus = window.get_focus();
-    if (focus !== null && (focus === help || focus.is_ancestor(help))) {
-      disclosure = focus;
-    }
+  await waitFor(
+    () => isWithin(window.get_focus(), formatEntry),
+    "Format field did not take keyboard focus",
+  );
+  const header = formatHelpHeader(help);
+  for (
+    let step = 0;
+    step < FORMAT_HELP_TAB_LIMIT && !isWithin(window.get_focus(), header);
+    step += 1
+  ) {
+    // Each Tab waits for GTK to move focus before the next, so the loop is inherently sequential.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await xdotool("key", "Tab");
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+    print(formatHelpState(`tab-${step}`, window, help, header));
   }
-  assert(disclosure !== null, "Collapsed Format help is not keyboard reachable");
-  assert(window.get_focus() === disclosure, "Format help disclosure lost focus before activation");
-  assert(disclosure.activate(), "Focused Format help disclosure does not respond to activation");
-  await waitFor(() => help.expanded, "Keyboard activation did not expand Format help");
-  assert(window.get_focus() === disclosure, "Format help disclosure lost focus after expanding");
-  assert(disclosure.activate(), "Focused Format help disclosure does not respond to collapse");
-  await waitFor(() => !help.expanded, "Keyboard activation did not collapse Format help");
+  assert(
+    header.get_mapped() && isWithin(window.get_focus(), header),
+    `Real Tab never focused the mapped Format help header: ${formatHelpState("tab-failed", window, help, header)}`,
+  );
+  await xdotool("key", "Return");
+  await waitFor(
+    () => help.expanded,
+    `Real Return did not expand Format help: ${formatHelpState("return-failed", window, help, header)}`,
+  );
+  await settle();
+  print(formatHelpState("return-expanded", window, help, header));
+  assert(
+    isWithin(window.get_focus(), header),
+    `Format help header lost focus after Return: ${formatHelpState("return-focus", window, help, header)}`,
+  );
+  await xdotool("key", "space");
+  await waitFor(
+    () => !help.expanded,
+    `Real Space did not collapse Format help: ${formatHelpState("space-failed", window, help, header)}`,
+  );
+  await settle();
+  print(formatHelpState("space-collapsed", window, help, header));
+  assert(
+    isWithin(window.get_focus(), header),
+    `Format help header lost focus after Space: ${formatHelpState("space-focus", window, help, header)}`,
+  );
+}
+
+/**
+ * Separate real pointer path: clicks the visible centre of the Format help header with xdotool, through the
+ * preferences window's own X11 surface, and verifies that the click expands and then collapses it.
+ */
+async function checkFormatHelpMouse(
+  help: Adw.ExpanderRow,
+  window: Gtk.Window,
+  locale: string,
+): Promise<void> {
+  const header = formatHelpHeader(help);
+  const native = window.get_native();
+  const surface = native?.get_surface();
+  assert(
+    native !== null && surface !== null && surface !== undefined,
+    "Preferences window has no native surface",
+  );
+  assert(surface instanceof GdkX11.X11Surface, "Preferences surface is not an X11 surface");
+  const xid = surface.get_xid();
+  const [ok, rect] = header.compute_bounds(window);
+  assert(ok && header.get_mapped(), "Format help header has no bounds in the preferences window");
+  const [transformX, transformY] = native.get_surface_transform();
+  const x = Math.round(rect.get_x() + rect.get_width() / 2 - transformX);
+  const y = Math.round(rect.get_y() + rect.get_height() / 2 - transformY);
+  const geometry = await xdotool("getwindowgeometry", "--shell", String(xid));
+  const size = x11Size(geometry);
+  print(
+    `PROVIDER_HELP_CLICK ${locale} xid=${xid} header=${rect.get_x()},${rect.get_y()} ${rect.get_width()}x${rect.get_height()} click=${x},${y} x11=${geometry.trim().replaceAll("\n", " ")}`,
+  );
+  assert(size !== undefined, `X11 geometry for preferences ${xid} is unreadable: ${geometry}`);
+  assert(
+    x >= 0 && y >= 0 && x < size.width && y < size.height,
+    `Format help header click ${x},${y} lies outside the ${size.width}x${size.height} preferences window`,
+  );
+  await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
+  await waitFor(
+    () => help.expanded,
+    `Real mouse click did not expand Format help: ${formatHelpState("click-failed", window, help, header)}`,
+  );
+  await settle();
+  await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
+  await waitFor(
+    () => !help.expanded,
+    `Real mouse click did not collapse Format help: ${formatHelpState("click-collapse-failed", window, help, header)}`,
+  );
+  print(formatHelpState("mouse-collapsed", window, help, header));
 }
 
 function cadenceAmount(root: Gtk.Widget, translate: Translate): Gtk.Entry {
@@ -777,6 +895,24 @@ function capturePreferences(window: Gtk.Window, path: string): void {
   const renderer = window.get_renderer();
   assert(node !== null && renderer !== null, "Preferences render node unavailable");
   const texture = renderer.render_texture(node, null);
+  const width = texture.get_width();
+  const height = texture.get_height();
+  assert(
+    width > 0 && height > 0 && width <= window.get_width() && height <= window.get_height(),
+    `Preferences capture ${width}x${height} is not bounded by the ${window.get_width()}x${window.get_height()} window`,
+  );
+  // Sample the downloaded pixels: a blank render has one colour everywhere.
+  const stride = width * 4;
+  const pixels = new Uint8Array(stride * height);
+  texture.download(pixels, stride);
+  let varied = false;
+  for (let offset = 4; offset + 2 < pixels.length && !varied; offset += 4 * 37) {
+    varied =
+      pixels[offset] !== pixels[0] ||
+      pixels[offset + 1] !== pixels[1] ||
+      pixels[offset + 2] !== pixels[2];
+  }
+  assert(varied, `Preferences capture ${path} is blank`);
   assert(texture.save_to_png(path), `Could not write expanded preferences capture ${path}`);
 }
 
@@ -835,6 +971,7 @@ async function checkInitialWindow(
   const help = checkFormatHelp(first, translate);
   await checkFormatHelpExpanded(help, content, translate);
   await checkFormatHelpKeyboard(help, formatEntry, window);
+  await checkFormatHelpMouse(help, window, locale);
   checkCadenceAndOrder(first, content, translate, locale, window);
   second.expanded = true;
   await settle();
@@ -847,6 +984,97 @@ async function checkInitialWindow(
   first.expanded = true;
   await settle();
   return cadenceAmount(first, translate).text;
+}
+
+/** The nearest scrolled ancestor of a widget: the preferences page's own scroller for the header. */
+function ancestorScroller(widget: Gtk.Widget): Gtk.ScrolledWindow {
+  for (let node = widget.get_parent(); node !== null; node = node.get_parent()) {
+    if (node instanceof Gtk.ScrolledWindow) {
+      return node;
+    }
+  }
+  throw new Error(`No scrolled ancestor for ${widget.constructor.name}`);
+}
+
+/**
+ * Verifies the reopened window's real default: the saved provider's default interval shown as the exact unit
+ * and amount, not merely equal to the first window's text.
+ */
+function checkReopenedDefault(
+  reopenedFirst: Adw.ExpanderRow,
+  settings: Gio.Settings,
+  translate: Translate,
+): void {
+  const [raw] = settings.get_strv("indicators");
+  assert(raw !== undefined, "Reopened window has no saved indicator");
+  const saved = parseIndicator(raw);
+  const { interval } = getProvider(saved.api);
+  const unit = find(
+    reopenedFirst,
+    (widget): widget is Gtk.DropDown =>
+      widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector",
+    "cadence unit",
+  );
+  const expectedUnit = chosenCadenceUnit(interval);
+  const expectedAmount = convertCadenceAmount(interval, expectedUnit);
+  assert(
+    unit.selected === expectedUnit,
+    `Reopened unit is index ${unit.selected}, not ${expectedUnit} for ${saved.api}`,
+  );
+  const amount = cadenceAmount(reopenedFirst, translate).text;
+  assert(
+    expectedAmount !== undefined && amount === expectedAmount && amount !== "",
+    `Reopened amount is "${amount}", not the ${saved.api} default ${expectedAmount ?? "none"}`,
+  );
+}
+
+/**
+ * Expands Format help in the reopened window and scrolls its page so the header and first example row are
+ * inside the bounded window, for the screenshot. Only the screenshot uses this; the mouse and keyboard paths
+ * have already exercised the real disclosure.
+ */
+async function expandFormatHelpForCapture(
+  reopenedFirst: Adw.ExpanderRow,
+  window: Gtk.Window,
+  translate: Translate,
+): Promise<void> {
+  const help = checkFormatHelp(reopenedFirst, translate);
+  help.expanded = true;
+  await waitFor(() => help.expanded, "Reopened Format help did not expand for the capture");
+  await settle();
+  const header = formatHelpHeader(help);
+  const example = find(
+    help,
+    (widget): widget is Adw.ActionRow =>
+      widget instanceof Adw.ActionRow && widget.title === translate("Example"),
+    "format example",
+  );
+  const scroller = ancestorScroller(header);
+  const adjustment = scroller.get_vadjustment();
+  const [ok, rect] = header.compute_bounds(scroller);
+  assert(ok && header.get_mapped(), "Reopened Format help header is not mapped for the capture");
+  const target = adjustment.get_value() + rect.get_y() - CAPTURE_TOP_MARGIN_PX;
+  const maximum = Math.max(
+    adjustment.get_lower(),
+    adjustment.get_upper() - adjustment.get_page_size(),
+  );
+  adjustment.set_value(Math.max(adjustment.get_lower(), Math.min(target, maximum)));
+  await settle();
+  await settle();
+  const visible = (widget: Gtk.Widget): boolean => {
+    const [inside, bounds] = widget.compute_bounds(window);
+    return (
+      inside &&
+      widget.get_mapped() &&
+      bounds.get_y() >= 0 &&
+      bounds.get_y() + bounds.get_height() <= window.get_height()
+    );
+  };
+  assert(visible(header), "Format help header is not visible in the captured window");
+  assert(visible(example), "Format help example row is not visible in the captured window");
+  print(
+    `PROVIDER_HELP_CAPTURE expanded=${help.expanded} header=${header.get_mapped()} example=${example.get_mapped()}`,
+  );
 }
 
 /** Checks a freshly mounted window: the saved provider default is still unstored and displayed correctly. */
@@ -871,11 +1099,13 @@ async function checkReopened(
     cadenceAmount(reopenedFirst, translate).text === shownAmount,
     "Reopen did not show the provider default",
   );
+  checkReopenedDefault(reopenedFirst, settings, translate);
   const [afterReopen] = settings.get_strv("indicators");
   assert(
     afterReopen !== undefined && !afterReopen.includes("update_interval"),
     "Reopen stored the default",
   );
+  await expandFormatHelpForCapture(reopenedFirst, reopened.window, translate);
   captureIfRequested(reopened.window, locale);
 }
 
