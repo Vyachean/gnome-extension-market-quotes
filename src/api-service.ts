@@ -70,9 +70,13 @@ export function requestRefresh(subscriber: Subscriber): void {
   }
 }
 
+/**
+ * Extension disable. Keeps same-process per-URL cadence and last quote so re-enable
+ * restores them without an early request; see PollLoop.suspend.
+ */
 export function destroy(): void {
   connectivity.stop();
   for (const loop of pollLoops) {
-    loop.destroy();
+    loop.suspend();
   }
 }

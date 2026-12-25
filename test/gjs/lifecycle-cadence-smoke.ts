@@ -1,169 +1,224 @@
 import { PollLoop } from "../../src/poll-loop.js";
 import { controlledTimer } from "../shell/controlled-timer.js";
 import { setPollTimerForTests } from "../../src/poll-timers.js";
+import type { Subscriber } from "../../src/poll-types.js";
 import { getProvider } from "../../src/providers/index.js";
 import { activeSourceCount } from "../../src/timeouts.js";
-import { subscriber } from "./poll-cadence-smoke.js";
+import { checkInFlightCancellation } from "./lifecycle-cadence-inflight.js";
+import {
+  assert,
+  BTC_INTERVAL_SECONDS,
+  currencyOf,
+  END_MS,
+  HOUR_MS,
+  LOCK_MS,
+  recorder,
+  RECONFIGURE_MS,
+  requestsFor,
+  responseFor,
+  runUntil,
+  STEP_MS,
+  UNLOCK_MS,
+  USD_GEL_INTERVAL_SECONDS,
+  USD_GEL_MS,
+  type Clock,
+  type PriceRecord,
+  type RequestRecord,
+} from "./cadence-regression-support.js";
 
 /*
- * Diagnostic for the owner report that Coinbase USD/GEL (6h) refreshes early
- * while BTC/USD (1h) is configured. Uses the production PollLoop with a
- * controlled clock and transport. The loop instance is reused across
+ * Regression for the owner report that Coinbase USD/GEL (6h) refreshed early after a
+ * GNOME extension disable/enable while BTC/USD (1h) was configured. Uses the production
+ * PollLoop with a controlled clock and transport. The loop instance is reused across
  * disable/enable exactly as the production module-level singleton is.
+ *
+ * This is controlled timing only. Native GNOME 51 lifecycle and real screen-lock
+ * behaviour are covered by the isolated shell integration, not by this file.
  */
 
-const HOUR_MS = 3_600_000;
-const USD_GEL_MS = 21_600_000;
-const BTC_INTERVAL_SECONDS = 3600;
-const USD_GEL_INTERVAL_SECONDS = 21_600;
-const LOCK_MS = HOUR_MS + 100_000;
-const UNLOCK_MS = LOCK_MS + 100_000;
-const END_MS = USD_GEL_MS + 60_000;
-const STEP_MS = 1000;
-
-interface RequestRecord {
-  at: number;
-  currency: string;
+interface RestoreOptions {
+  /** Cadence used by the USD/GEL row after re-enable. */
+  usdSeconds: number;
+  /** False removes the USD/GEL target while the extension is inactive. */
+  usd: boolean;
 }
 
-function assert(condition: boolean, message: string): void {
-  if (!condition) {
-    throw new Error(message);
+interface ScenarioOptions {
+  disable: boolean;
+  restore?: RestoreOptions;
+}
+
+interface Run {
+  requests: RequestRecord[];
+  prices: PriceRecord[];
+}
+
+const DEFAULT_RESTORE: RestoreOptions = { usd: true, usdSeconds: USD_GEL_INTERVAL_SECONDS };
+
+function pairs(clock: Clock, prices: PriceRecord[], restore: RestoreOptions): Subscriber[] {
+  const btc = recorder("BTC", "USD", BTC_INTERVAL_SECONDS, clock, prices);
+  if (!restore.usd) {
+    return [btc];
   }
+  return [btc, recorder("USD", "GEL", restore.usdSeconds, clock, prices)];
 }
 
-/** Drain queued microtasks; the poll loop continues through promise callbacks. */
-function settle(): Promise<void> {
-  let chain = Promise.resolve();
-  for (let index = 0; index < 20; index += 1) {
-    chain = chain.then(() => {
-      // Each link yields one microtask turn.
-    });
-  }
-  return chain;
-}
-
-function currencyOf(url: string): string {
-  return /[?&]currency=(?<currency>[^&]+)/u.exec(url)?.groups?.["currency"] ?? "";
-}
-
-function responseFor(currency: string): { data: unknown } {
-  if (currency === "USD") {
-    return { data: { currency: "USD", rates: { GEL: "2.7" } } };
-  }
-  return { data: { currency: "BTC", rates: { GEL: "100000", USD: "60000" } } };
-}
-
-/** Advance the virtual clock in fixed steps so each request carries its real virtual date. */
-async function runUntil(
-  timer: ReturnType<typeof controlledTimer>,
-  setNow: (time: number) => void,
-  from: number,
-  to: number,
-): Promise<void> {
-  let chain = Promise.resolve();
-  for (let time = from; time <= to; time += STEP_MS) {
-    chain = chain.then(async () => {
-      setNow(time);
-      timer.advanceTo(time);
-      await settle();
-    });
-  }
-  await chain;
-}
-
-type Scenario = "control-unchanged-settings" | "disable-enable";
-
-async function runScenario(scenario: Scenario): Promise<RequestRecord[]> {
-  let now = 0;
-  const timer = controlledTimer(() => now);
+async function runScenario(options: ScenarioOptions): Promise<Run> {
+  const clock: Clock = { now: 0 };
+  const timer = controlledTimer(() => clock.now);
   setPollTimerForTests(timer);
   const requests: RequestRecord[] = [];
+  const prices: PriceRecord[] = [];
   const loop = new PollLoop(
     getProvider("coinbase"),
     (url) => {
-      requests.push({ at: now, currency: currencyOf(url) });
-      return Promise.resolve(responseFor(currencyOf(url)));
+      const currency = currencyOf(url);
+      requests.push({ at: clock.now, currency });
+      return Promise.resolve(responseFor(currency));
     },
-    () => now,
+    () => clock.now,
   );
-  const btcUsd = subscriber("BTC", "USD", BTC_INTERVAL_SECONDS, () => {
-    // Values are not part of the cadence diagnostic.
-  });
-  const usdGel = subscriber("USD", "GEL", USD_GEL_INTERVAL_SECONDS, () => {
-    // Values are not part of the cadence diagnostic.
-  });
-  const settings = [btcUsd, usdGel];
+  const initial = pairs(clock, prices, DEFAULT_RESTORE);
   try {
-    loop.setSubscribers(settings, "cadence-diagnostic");
-    await runUntil(
-      timer,
-      (time) => {
-        now = time;
-      },
-      0,
-      LOCK_MS,
-    );
-    if (scenario === "disable-enable") {
-      // Mirrors extension disable: ApiService.destroy() -> PollLoop.destroy().
-      loop.destroy();
+    loop.setSubscribers(initial, "cadence-regression");
+    await runUntil(timer, clock, 0, RECONFIGURE_MS);
+    // Popup open/close and general reconfiguration re-deliver the same subscribers.
+    loop.setSubscribers(initial, "cadence-regression");
+    if (options.disable) {
+      await runUntil(timer, clock, RECONFIGURE_MS + STEP_MS, LOCK_MS);
+      // Mirrors production disable: actors are released, then ApiService.destroy -> PollLoop.suspend.
+      loop.suspend();
+      await runUntil(timer, clock, LOCK_MS + STEP_MS, UNLOCK_MS - STEP_MS);
+      clock.now = UNLOCK_MS;
+      // Mirrors enable: a new IndicatorCollection calls ApiService.setSubscribers with new subscribers.
+      loop.setSubscribers(
+        pairs(clock, prices, options.restore ?? DEFAULT_RESTORE),
+        "cadence-regression",
+      );
+      await runUntil(timer, clock, UNLOCK_MS, END_MS);
+    } else {
+      await runUntil(timer, clock, RECONFIGURE_MS + STEP_MS, END_MS);
     }
-    await runUntil(
-      timer,
-      (time) => {
-        now = time;
-      },
-      LOCK_MS + STEP_MS,
-      UNLOCK_MS - STEP_MS,
-    );
-    now = UNLOCK_MS;
-    // Mirrors extension enable with unchanged settings: IndicatorCollection -> setSubscribers.
-    loop.setSubscribers(settings, "cadence-diagnostic");
-    await runUntil(
-      timer,
-      (time) => {
-        now = time;
-      },
-      UNLOCK_MS,
-      END_MS,
-    );
   } finally {
     loop.destroy();
     setPollTimerForTests(undefined);
   }
-  assert(activeSourceCount() === 0, "Lifecycle diagnostic left GLib sources running");
-  return requests;
+  assert(activeSourceCount() === 0, "Lifecycle regression left GLib sources running");
+  return { prices, requests };
 }
 
-function usdInWindow(requests: RequestRecord[], from: number, to: number): number[] {
-  return requests
-    .filter(({ at, currency }) => currency === "USD" && at >= from && at < to)
-    .map(({ at }) => at);
+function btcAfter(run: Run): RequestRecord[] {
+  return requestsFor(run.requests, "BTC").filter((request) => request.at >= UNLOCK_MS);
+}
+
+function lastPriceBefore(prices: readonly PriceRecord[], base: string, time: number): PriceRecord {
+  const matching = prices.filter((price) => price.base === base && price.at < time);
+  const last = matching.at(-1);
+  assert(last !== undefined, `No ${base} quote was received before the lock window`);
+  return last;
+}
+
+/** Owner rows: BTC/USD 1h and USD/GEL 6h, disabled inside the window and restored promptly. */
+async function checkOwnerRestore(): Promise<void> {
+  const control = await runScenario({ disable: false });
+  const restored = await runScenario({ disable: true });
+  const [first, second] = requestsFor(control.requests, "USD");
+  assert(first !== undefined && second !== undefined, "Control did not issue two USD/GEL requests");
+  assert(
+    second.at === first.at + USD_GEL_MS,
+    `Control USD/GEL cadence drifted: ${first.at} then ${second.at}`,
+  );
+
+  assert(
+    restored.requests.every((request) => request.at < LOCK_MS || request.at >= UNLOCK_MS),
+    "Disabled extension issued a request",
+  );
+  assert(
+    restored.prices.every((price) => price.at <= LOCK_MS || price.at >= UNLOCK_MS),
+    "Disabled extension delivered a quote update",
+  );
+  assert(
+    JSON.stringify(restored.requests.filter((request) => request.at < LOCK_MS)) ===
+      JSON.stringify(control.requests.filter((request) => request.at < LOCK_MS)),
+    "Requests before the disable window diverged from the control",
+  );
+  assert(
+    JSON.stringify(restored.requests.filter((request) => request.at >= UNLOCK_MS)) ===
+      JSON.stringify(control.requests.filter((request) => request.at >= UNLOCK_MS)),
+    "Restored request sequence diverged from the uninterrupted control",
+  );
+  const restoredUsdEarly = requestsFor(restored.requests, "USD").filter(
+    (request) => request.at >= UNLOCK_MS && request.at < second.at,
+  );
+  assert(
+    restoredUsdEarly.length === 0,
+    `Disable/enable issued ${restoredUsdEarly.length} early USD/GEL requests`,
+  );
+  assert(
+    requestsFor(restored.requests, "USD").some((request) => request.at === second.at),
+    "USD/GEL was not requested at its original completion plus six hours",
+  );
+
+  for (const base of ["BTC", "USD"]) {
+    const before = lastPriceBefore(restored.prices, base, LOCK_MS);
+    const replay = restored.prices.find((price) => price.base === base && price.at === UNLOCK_MS);
+    assert(replay !== undefined, `${base} did not show its previous quote on re-enable`);
+    assert(
+      replay.value === before.value && replay.receivedAt === before.receivedAt,
+      `${base} replay did not preserve the original quote and receipt time`,
+    );
+  }
+}
+
+/** Overdue at re-enable under a changed cadence: the target is due now, from its last success. */
+async function checkChangedCadenceRestore(): Promise<void> {
+  const control = await runScenario({ disable: false });
+  const changed = await runScenario({
+    disable: true,
+    restore: { usd: true, usdSeconds: HOUR_MS / 1000 },
+  });
+  const [overdue, next] = requestsFor(changed.requests, "USD").filter(
+    (request) => request.at >= UNLOCK_MS,
+  );
+  assert(
+    overdue?.at === UNLOCK_MS,
+    "Overdue USD/GEL with changed cadence was not due at re-enable",
+  );
+  assert(
+    next?.at === UNLOCK_MS + HOUR_MS,
+    "Changed USD/GEL cadence was not applied from its last completion",
+  );
+  assert(
+    JSON.stringify(btcAfter(changed)) === JSON.stringify(btcAfter(control)),
+    "Changing USD/GEL cadence disturbed the BTC/USD cadence",
+  );
+}
+
+/** A target removed while inactive must not be requested or replayed. */
+async function checkRemovedTargetRestore(): Promise<void> {
+  const control = await runScenario({ disable: false });
+  const removed = await runScenario({ disable: true, restore: { usd: false, usdSeconds: 0 } });
+  assert(
+    requestsFor(removed.requests, "USD").every((request) => request.at < LOCK_MS),
+    "Removed USD/GEL target was requested after re-enable",
+  );
+  assert(
+    removed.prices.every((price) => price.base !== "USD" || price.at < LOCK_MS),
+    "Removed USD/GEL target replayed its previous quote",
+  );
+  assert(
+    JSON.stringify(btcAfter(removed)) === JSON.stringify(btcAfter(control)),
+    "Removing USD/GEL disturbed the BTC/USD cadence",
+  );
 }
 
 export async function checkLifecycleCadence(): Promise<void> {
-  const control = await runScenario("control-unchanged-settings");
-  const controlEarly = usdInWindow(control, 0, USD_GEL_MS);
-  assert(
-    controlEarly.length === 1,
-    `Unchanged settings produced ${controlEarly.length} early USD/GEL requests`,
-  );
-
-  const restart = await runScenario("disable-enable");
-  const restartEarly = usdInWindow(restart, UNLOCK_MS, USD_GEL_MS);
-  assert(
-    restartEarly.length > 0,
-    "Disable/enable did not issue an early USD/GEL request before its 6h deadline",
-  );
-  assert(
-    usdInWindow(restart, LOCK_MS, UNLOCK_MS).length === 0,
-    "Disabled extension requested USD/GEL during the lock window",
-  );
+  await checkOwnerRestore();
+  await checkChangedCadenceRestore();
+  await checkRemovedTargetRestore();
+  await checkInFlightCancellation();
   print(
-    `GJS_LIFECYCLE_CADENCE_DIAGNOSTIC_OK ${JSON.stringify({
-      controlUsdBeforeDeadline: controlEarly,
-      disableEnableRequests: restart.map(({ at, currency }) => ({ at, currency })),
-      disableEnableUsdBeforeDeadline: restartEarly,
+    `GJS_LIFECYCLE_CADENCE_OK ${JSON.stringify({
       lockMs: LOCK_MS,
       unlockMs: UNLOCK_MS,
       usdGelDeadlineMs: USD_GEL_MS,

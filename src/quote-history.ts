@@ -32,8 +32,14 @@ function prependPrice(
 interface History {
   prices: PriceData[];
   error: Error | undefined;
+  /** Identity guard: history is only reused for the same pair on the same request URL. */
+  url: string;
   receivedAt?: number;
   stale?: boolean;
+}
+
+function identityOf(target: Target): string {
+  return JSON.stringify([target.key, target.url]);
 }
 
 export class QuoteHistory {
@@ -44,16 +50,22 @@ export class QuoteHistory {
   }
 
   public retain(targets: readonly Target[]): void {
-    const keys = new Set(targets.map((target) => target.key));
-    for (const key of this.entries.keys()) {
-      if (!keys.has(key)) {
+    const identities = new Set(targets.map((target) => identityOf(target)));
+    for (const [key, entry] of this.entries) {
+      if (!identities.has(JSON.stringify([key, entry.url]))) {
         this.entries.delete(key);
       }
     }
   }
 
-  public replay(target: Target): void {
+  /** The entry for this pair, or undefined when it was recorded for another URL. */
+  private entryFor(target: Target): History | undefined {
     const entry = this.entries.get(target.key);
+    return entry?.url === target.url ? entry : undefined;
+  }
+
+  public replay(target: Target): void {
+    const entry = this.entryFor(target);
     if (entry === undefined) {
       return;
     }
@@ -86,7 +98,7 @@ export class QuoteHistory {
   ): number | undefined {
     let next: number | undefined;
     for (const target of targets) {
-      const entry = this.entries.get(target.key);
+      const entry = this.entryFor(target);
       const price = entry?.prices[0];
       if (entry?.receivedAt === undefined || price === undefined || entry.stale === true) {
         continue;
@@ -109,7 +121,7 @@ export class QuoteHistory {
   }
 
   public reportError(target: Target, error: Error): void {
-    const entry = this.entries.get(target.key) ?? { error: undefined, prices: [] };
+    const entry = this.entryFor(target) ?? { error: undefined, prices: [], url: target.url };
     entry.error = error;
     this.entries.set(target.key, entry);
     for (const subscriber of target.subscribers) {
@@ -131,7 +143,7 @@ export class QuoteHistory {
       const value = observation?.value ?? provider.parseData(data, target.ticker);
       const observedAt = observation?.observedAt;
       validateObservationDate(observedAt, date);
-      const previous = this.entries.get(target.key)?.prices ?? [];
+      const previous = this.entryFor(target)?.prices ?? [];
       if (observedAt !== undefined && previous[0]?.observedAt !== undefined) {
         const latest = previous[0].observedAt;
         if (observedAt.getTime() < latest.getTime()) {
@@ -139,7 +151,13 @@ export class QuoteHistory {
         }
       }
       const prices = prependPrice(date, value, observedAt, previous);
-      this.entries.set(target.key, { error: undefined, prices, receivedAt, stale: false });
+      this.entries.set(target.key, {
+        error: undefined,
+        prices,
+        receivedAt,
+        stale: false,
+        url: target.url,
+      });
       this.replay(target);
       return true;
     } catch (error: unknown) {

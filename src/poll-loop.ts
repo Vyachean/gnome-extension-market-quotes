@@ -76,15 +76,22 @@ export class PollLoop {
     this.cancellable = undefined;
     active?.cancel();
   }
-  public destroy(): void {
+  /** Extension disable: stop I/O and callbacks, keep same-process cadence and last quote. */
+  public suspend(): void {
     this.cancelRequest();
     this.ageTimer.clear();
     this.targets = [];
+    this.due.clear();
+    this.refreshQueue.clear();
+    this.refreshIntents.clear();
+  }
+
+  /** Forget all per-URL state, including cadence, history and attempts. */
+  public destroy(): void {
+    this.suspend();
     this.history.clear();
     this.attempts.clear();
-    this.due.clear();
     this.completed.clear();
-    this.refreshIntents.clear();
   }
   public setSubscribers(subscribers: readonly Subscriber[], userAgent: string): void {
     this.userAgent = userAgent;
