@@ -2,6 +2,7 @@ import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import { getProvider } from "../providers/index.js";
 import type { IndicatorOptions } from "../settings.js";
+import type { EditChanged } from "./drafts.js";
 import {
   CADENCE_UNITS,
   chosenCadenceUnit,
@@ -108,7 +109,7 @@ function cadenceSubtitle(options: IndicatorOptions, translate: Translate): strin
 
 export function cadenceEntry(
   options: IndicatorOptions,
-  changed: () => void,
+  changed: EditChanged,
   translate: Translate,
 ): { row: Adw.ActionRow; providerChanged: () => void } {
   const row = new Adw.ActionRow({
@@ -127,7 +128,7 @@ export function cadenceEntry(
     row.set_tooltip_text(cadenceTooltip(options, translate));
   };
   let changing = false;
-  const updateValue = (): void => {
+  const updateValue = (immediate: boolean): void => {
     if (changing) {
       return;
     }
@@ -145,9 +146,11 @@ export function cadenceEntry(
       }
     }
     updateFeedback();
-    changed();
+    changed(immediate);
   };
-  input.connect("changed", updateValue);
+  input.connect("changed", () => {
+    updateValue(false);
+  });
   unit.connect("notify::selected", () => {
     const previous = options.update_interval;
     changing = true;
@@ -162,7 +165,7 @@ export function cadenceEntry(
       input.text = convertCadenceAmount(current, unit.selected - 1) ?? "";
     }
     changing = false;
-    updateValue();
+    updateValue(true);
   });
   updateFeedback();
   return { providerChanged: updateFeedback, row };

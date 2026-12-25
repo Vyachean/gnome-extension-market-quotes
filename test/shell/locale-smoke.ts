@@ -44,7 +44,7 @@ const window = new Adw.PreferencesWindow();
 // oxlint-disable-next-line typescript/no-deprecated
 window.add(page);
 const controller = new PreferencesController(settings, translate, page);
-window.connect("close-request", () => controller.close(window));
+window.connect("close-request", () => controller.close());
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {

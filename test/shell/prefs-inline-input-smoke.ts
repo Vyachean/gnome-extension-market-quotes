@@ -293,8 +293,8 @@ export async function checkRealInlineInput(
   } finally {
     setCatalogFetcherForTests(undefined);
     settings.set_strv("indicators", originalSettings);
-    // Destroying the window clears the close confirmation for the dirty fixture.
-    controller.close(fixtureWindow);
+    // Closing flushes any valid pending edit before the fixture window is destroyed.
+    controller.close();
     fixtureWindow.destroy();
     await xdotool("windowfocus", "--sync", originalWindowId);
     await waitFor(

@@ -11,7 +11,7 @@ export default class MarketQuotesSettings extends ExtensionPreferences {
       title: this.gettext("Indicators"),
     });
     const controller = new PreferencesController(this.getSettings(), this.gettext.bind(this), page);
-    window.connect("close-request", () => controller.close(window));
+    window.connect("close-request", () => controller.close());
     // GNOME Shell 51 provides Adw.PreferencesWindow rather than PreferencesDialog.
     // oxlint-disable-next-line typescript/no-deprecated
     window.add(page);

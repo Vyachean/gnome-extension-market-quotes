@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:46+0000\n"
+"POT-Creation-Date: 2026-12-25 06:19+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -33,12 +33,6 @@ msgstr "Сумма"
 
 msgid "An unexpected error occurred while fetching price data."
 msgstr "При получении данных о цене произошла непредвиденная ошибка."
-
-msgid "Apply"
-msgstr "Применить"
-
-msgid "Apply your changes before closing, or discard them."
-msgstr "Примените изменения перед закрытием или отмените их."
 
 msgid "Asset Pairs (JSON)"
 msgstr "Валютные пары (JSON)"
@@ -71,32 +65,14 @@ msgstr "Книги заявок (JSON)"
 msgid "Cached · offline"
 msgstr "Кэш · офлайн"
 
-msgid "Cancel"
-msgstr "Отмена"
-
-msgid "Cannot apply changes. Check the indicator values and format."
-msgstr ""
-"Не удалось применить изменения. Проверьте значения и формат индикатора."
-
 msgid "Catalog ready"
 msgstr "Каталог готов"
 
-msgid "Catalog unavailable. Enter currencies manually and apply normally."
-msgstr ""
-"Каталог недоступен. Введите валюты вручную и примените изменения обычным "
-"способом."
-
-msgid "Changes applied"
-msgstr "Изменения применены"
-
-msgid "Changes are saved only when you apply them."
-msgstr "Изменения сохраняются только после применения."
+msgid "Catalog unavailable. Enter currencies manually."
+msgstr "Каталог недоступен. Введите валюты вручную."
 
 msgid "Check the indicator values and format."
 msgstr "Проверьте значения и формат индикатора."
-
-msgid "Check the indicator values, format, and configuration size."
-msgstr "Проверьте значения индикатора, формат и размер конфигурации."
 
 msgid "Choose Default or a time unit."
 msgstr "Выберите значение по умолчанию или единицу времени."
@@ -104,20 +80,18 @@ msgstr "Выберите значение по умолчанию или еди�
 msgid "Coins List (JSON)"
 msgstr "Список монет (JSON)"
 
-msgid "Configuration"
-msgstr "Конфигурация"
-
-msgid "Configuration reloaded"
-msgstr "Конфигурация перезагружена"
+msgid ""
+"Configuration exceeds the saved size limit. Remove an indicator or inactive "
+"entries."
+msgstr ""
+"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или неактивные "
+"записи."
 
 msgid "Default"
 msgstr "По умолчанию"
 
 msgid "Details"
 msgstr "Подробности"
-
-msgid "Discard"
-msgstr "Отменить изменения"
 
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
@@ -131,11 +105,10 @@ msgstr "Превышен лимит запросов к бирже. Данные
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
 
-msgid ""
-"Extra saved indicators are inactive. Remove entries and apply to reveal them."
+msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
-"Дополнительные сохранённые индикаторы неактивны. Удалите записи и примените "
-"изменения, чтобы увидеть их."
+"Дополнительные сохранённые индикаторы неактивны. Удалите записи, чтобы они "
+"отобразились."
 
 msgid "Format"
 msgstr "Формат"
@@ -203,6 +176,12 @@ msgstr "Подходящих подсказок нет. Введите знач�
 msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
 
+msgid ""
+"Not saved: fix the highlighted values. Saved data is unchanged until then."
+msgstr ""
+"Не сохранено: исправьте выделенные значения. Сохранённые данные до этого не "
+"меняются."
+
 msgid "Offline; refresh will resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
 
@@ -244,11 +223,6 @@ msgstr "Поставщик больше не поддерживается. Вы�
 
 msgid "Provider is temporarily disabled due to repeated failures."
 msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
-
-msgid "Requested"
-msgstr "Запрошено"
-msgid "Row request after provider minimum"
-msgstr "Запрос строки после минимума провайдера"
 
 msgid "Provider minimum"
 msgstr "Минимум провайдера:"
@@ -292,11 +266,17 @@ msgstr "Удалить"
 msgid "Remove inactive entries"
 msgstr "Удалить неактивные записи"
 
+msgid "Requested"
+msgstr "Запрошено"
+
 msgid "Reset"
 msgstr "Сбросить"
 
 msgid "Reset invalid configuration"
 msgstr "Сбросить некорректную конфигурацию"
+
+msgid "Row request after provider minimum"
+msgstr "Запрос строки после минимума провайдера"
 
 msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr ""
@@ -305,10 +285,15 @@ msgstr ""
 msgid "Settings"
 msgstr "Настройки"
 
-msgid "Settings changed elsewhere. Reload before applying changes."
+msgid "Settings are not writable."
+msgstr "Настройки невозможно записать."
+
+msgid ""
+"Settings changed elsewhere. Reload saved values to see them; your pending "
+"edits were not saved."
 msgstr ""
-"Настройки изменены в другом месте. Перезагрузите их перед применением "
-"изменений."
+"Настройки изменены в другом месте. Перезагрузите сохранённые значения, чтобы "
+"увидеть их; несохранённые изменения не сохранены."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -379,9 +364,6 @@ msgstr "Недоступно"
 
 msgid "Unknown error"
 msgstr "Неизвестная ошибка"
-
-msgid "Unsaved changes"
-msgstr "Несохранённые изменения"
 
 msgid "Update interval"
 msgstr "Интервал обновления"
@@ -458,6 +440,57 @@ msgstr "с"
 
 msgid "seconds"
 msgstr "секунд"
+
+#~ msgid "Apply"
+#~ msgstr "Применить"
+
+#~ msgid "Apply your changes before closing, or discard them."
+#~ msgstr "Примените изменения перед закрытием или отмените их."
+
+#~ msgid "Cancel"
+#~ msgstr "Отмена"
+
+#~ msgid "Cannot apply changes. Check the indicator values and format."
+#~ msgstr ""
+#~ "Не удалось применить изменения. Проверьте значения и формат индикатора."
+
+#~ msgid "Catalog unavailable. Enter currencies manually and apply normally."
+#~ msgstr ""
+#~ "Каталог недоступен. Введите валюты вручную и примените изменения обычным "
+#~ "способом."
+
+#~ msgid "Changes applied"
+#~ msgstr "Изменения применены"
+
+#~ msgid "Changes are saved only when you apply them."
+#~ msgstr "Изменения сохраняются только после применения."
+
+#~ msgid "Check the indicator values, format, and configuration size."
+#~ msgstr "Проверьте значения индикатора, формат и размер конфигурации."
+
+#~ msgid "Configuration"
+#~ msgstr "Конфигурация"
+
+#~ msgid "Configuration reloaded"
+#~ msgstr "Конфигурация перезагружена"
+
+#~ msgid "Discard"
+#~ msgstr "Отменить изменения"
+
+#~ msgid ""
+#~ "Extra saved indicators are inactive. Remove entries and apply to reveal "
+#~ "them."
+#~ msgstr ""
+#~ "Дополнительные сохранённые индикаторы неактивны. Удалите записи и "
+#~ "примените изменения, чтобы увидеть их."
+
+#~ msgid "Settings changed elsewhere. Reload before applying changes."
+#~ msgstr ""
+#~ "Настройки изменены в другом месте. Перезагрузите их перед применением "
+#~ "изменений."
+
+#~ msgid "Unsaved changes"
+#~ msgstr "Несохранённые изменения"
 
 #~ msgid "effective lower bound"
 #~ msgstr "эффективная нижняя граница"

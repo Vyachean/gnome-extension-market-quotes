@@ -1,151 +1,165 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
-import type { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
-import {
-  FIRST_RUN_KEY,
-  INDICATORS_KEY,
-  MAX_ACTIVE_INDICATORS,
-  configurationWithinLimit,
-} from "../settings.js";
-import { MAX_SETTINGS_LENGTH } from "../validation.js";
+import { INDICATORS_KEY, MAX_ACTIVE_INDICATORS } from "../settings.js";
 import {
   canApplyDrafts,
   loadDrafts,
   moveDraft,
   newDraft,
+  planSave,
   sameSettings,
-  serializeDrafts,
   type IndicatorDraft,
 } from "./drafts.js";
-import {
-  disposeIndicatorEditor,
-  indicatorEditor,
-  type Translate,
-  wrapActions,
-} from "./indicator-editor.js";
-type PreferencesWindow = Parameters<ExtensionPreferences["fillPreferencesWindow"]>[0];
-const boundedLength = (raws: readonly string[]): number =>
-  raws.reduce((n, raw) => n + (raw.length <= MAX_SETTINGS_LENGTH ? raw.length : 0), 0);
+import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
+import { overflowRow } from "./overflow-row.js";
+import { storageRefusal, storeIndicators } from "./settings-write.js";
+import { createCommitTimer } from "./commit-timer.js";
+
+/** Quiet period after the last text edit before a valid value is written. */
+const COMMIT_DEBOUNCE_MS = 400;
+
+function markRow(draft: IndicatorDraft, row: Adw.ExpanderRow, translate: Translate): void {
+  if (draft.edited && !canApplyDrafts([draft])) {
+    row.subtitle = translate(
+      "Not saved: fix the highlighted values. Saved data is unchanged until then.",
+    );
+  }
+}
+
+/**
+ * Saves valid edits reactively. Text entry is debounced; discrete changes, structural actions and
+ * close write immediately. Every write compares against the last known stored configuration first.
+ */
 export class PreferencesController {
   private readonly settings: Gio.Settings;
   private readonly translate: Translate;
   private readonly group: Adw.PreferencesGroup;
   private readonly status: Adw.ActionRow;
-  private readonly saveButton: Gtk.Button;
+  private readonly reloadButton: Gtk.Button;
   private readonly addButton: Gtk.Button;
   private readonly rows = new Map<IndicatorDraft, Adw.ExpanderRow>();
+  private readonly settingsSignal: number;
+  private readonly commitTimer = createCommitTimer(COMMIT_DEBOUNCE_MS, () => {
+    this.commit(false);
+  });
   private baseline: string[];
   private drafts: IndicatorDraft[];
   private overflow: string[];
-  private overflowLength = 0;
-  private dirty = false;
-  private confirming = false;
-  private removeOverflow = false;
   private overflowRow: Adw.ActionRow | undefined;
+  private writing = false;
+  private closed = false;
   public constructor(settings: Gio.Settings, translate: Translate, page: Adw.PreferencesPage) {
     this.settings = settings;
     this.translate = translate;
     this.baseline = settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
-    this.overflowLength = boundedLength(this.overflow);
-    const actions = new Adw.PreferencesGroup({ title: translate("Configuration") });
-    this.status = new Adw.ActionRow({
-      title: translate("Changes are saved only when you apply them."),
-      use_markup: false,
-    });
-    this.saveButton = new Gtk.Button({
-      label: translate("Apply"),
-      sensitive: false,
-      valign: Gtk.Align.CENTER,
-    });
-    this.saveButton.add_css_class("suggested-action");
-    this.saveButton.connect("clicked", this.save.bind(this));
-    const reload = new Gtk.Button({
+    this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
+    this.status = new Adw.ActionRow({ use_markup: false, visible: false });
+    this.reloadButton = new Gtk.Button({
       label: translate("Discard and reload"),
       valign: Gtk.Align.CENTER,
+      visible: false,
     });
-    reload.connect("clicked", this.reload.bind(this));
-    this.status.add_suffix(wrapActions(reload, this.saveButton));
-    actions.add(this.status);
-    page.add(actions);
-    this.group = new Adw.PreferencesGroup({ title: translate("Indicators") });
+    this.reloadButton.connect("clicked", () => {
+      this.reload();
+    });
+    this.status.add_suffix(this.reloadButton);
+    this.group.add(this.status);
     this.addButton = new Gtk.Button({
       icon_name: "list-add-symbolic",
       tooltip_text: translate("Add indicator"),
     });
     this.addButton.connect("clicked", () => {
-      if (!this.canAdd()) {
-        return;
+      if (this.canAdd()) {
+        const draft = newDraft();
+        this.structural(() => {
+          this.drafts.push(draft);
+        }, draft);
       }
-      const draft = newDraft();
-      this.drafts.push(draft);
-      this.markDirty();
-      this.render(draft);
     });
     this.group.set_header_suffix(this.addButton);
     page.add(this.group);
+    this.settingsSignal = settings.connect("changed::indicators", () => {
+      if (!this.writing && !this.closed) {
+        this.externalChanged(this.hasPendingEdits());
+      }
+    });
     this.render();
   }
-  private markDirty(): void {
-    this.dirty = true;
-    const valid = canApplyDrafts(this.drafts) && this.configurationWithinLimit();
-    this.saveButton.sensitive = valid;
-    this.status.subtitle = valid
-      ? this.translate("Unsaved changes")
-      : this.translate("Check the indicator values, format, and configuration size.");
+
+  private hasPendingEdits(): boolean {
+    return this.drafts.some((draft) => draft.edited);
   }
-  private configurationWithinLimit(): boolean {
-    try {
-      return configurationWithinLimit(
-        serializeDrafts(this.drafts),
-        this.removeOverflow ? 0 : this.overflowLength,
-      );
-    } catch {
-      return false;
-    }
-  }
+
   private canAdd(): boolean {
     return this.overflow.length === 0 && this.drafts.length < MAX_ACTIVE_INDICATORS;
   }
-  private renderOverflow(): void {
-    if (this.overflowRow !== undefined) {
-      this.group.remove(this.overflowRow);
-      this.overflowRow = undefined;
+
+  private setStatus(message: string | undefined, offerReload = false): void {
+    this.status.visible = message !== undefined;
+    this.status.title = message ?? "";
+    this.reloadButton.visible = offerReload;
+  }
+
+  /** Reports stored settings that differ from the baseline; reloads only when nothing is pending. */
+  private externalChanged(pending: boolean): boolean {
+    if (sameSettings(this.baseline, this.settings.get_strv(INDICATORS_KEY))) {
+      return false;
     }
-    if (this.overflow.length === 0) {
+    if (pending) {
+      this.setStatus(
+        this.translate(
+          "Settings changed elsewhere. Reload saved values to see them; your pending edits were not saved.",
+        ),
+        true,
+      );
+    } else {
+      this.reload();
+    }
+    return true;
+  }
+
+  private edited(draft: IndicatorDraft, immediate: boolean): void {
+    if (this.closed) {
       return;
     }
-    const overflowRow = new Adw.ActionRow({
-      subtitle: this.translate(
-        "These raw entries are preserved. Remove them explicitly to repair the configuration limit.",
-      ),
-      title: this.translate("Inactive saved indicators"),
-    });
-    const removeOverflow = new Gtk.Button({
-      label: this.translate("Remove inactive entries"),
-      valign: Gtk.Align.CENTER,
-    });
-    removeOverflow.add_css_class("destructive-action");
-    removeOverflow.sensitive = !this.removeOverflow;
-    removeOverflow.connect("clicked", () => {
-      this.removeOverflow = true;
-      this.markDirty();
-      this.render();
-    });
-    overflowRow.add_suffix(removeOverflow);
-    this.group.add(overflowRow);
-    this.overflowRow = overflowRow;
+    const row = this.rows.get(draft);
+    if (row !== undefined) {
+      markRow(draft, row, this.translate);
+    }
+    if (immediate) {
+      this.commitTimer.cancel();
+      this.commit(false);
+    } else {
+      this.commitTimer.schedule();
+    }
   }
+
+  /**
+   * Runs a row or overflow action. A refused write rolls the action back so the saved
+   * configuration and the visible rows stay in agreement.
+   */
+  private structural(mutate: () => void, expand?: IndicatorDraft): void {
+    const previousDrafts = [...this.drafts];
+    const previousOverflow = [...this.overflow];
+    mutate();
+    let shown = expand;
+    if (!this.commit(true)) {
+      this.drafts = previousDrafts;
+      this.overflow = previousOverflow;
+      shown = undefined;
+    }
+    this.render(shown);
+  }
+
   private render(expand?: IndicatorDraft): void {
     this.addButton.sensitive = this.canAdd();
     this.group.description =
       this.overflow.length === 0
         ? ""
-        : this.translate(
-            "Extra saved indicators are inactive. Remove entries and apply to reveal them.",
-          );
+        : this.translate("Extra saved indicators are inactive. Remove entries to reveal them.");
     const expanded = new Set<IndicatorDraft>();
     for (const [draft, row] of this.rows) {
       if (row.expanded) {
@@ -155,146 +169,127 @@ export class PreferencesController {
       this.group.remove(row);
     }
     this.rows.clear();
-    this.renderOverflow();
+    if (this.overflowRow !== undefined) {
+      this.group.remove(this.overflowRow);
+      this.overflowRow = undefined;
+    }
+    if (this.overflow.length > 0) {
+      this.overflowRow = overflowRow(this.translate, () => {
+        this.structural(() => {
+          this.overflow = [];
+        });
+      });
+      this.group.add(this.overflowRow);
+    }
     for (const [index, draft] of this.drafts.entries()) {
       const row = indicatorEditor(
         draft,
         index,
         this.drafts.length,
         {
-          changed: () => {
-            this.markDirty();
+          changed: (immediate) => {
+            this.edited(draft, immediate);
           },
           move: (offset) => {
-            if (moveDraft(this.drafts, index, offset)) {
-              this.markDirty();
-              this.render();
-            }
+            this.structural(() => {
+              moveDraft(this.drafts, index, offset);
+            });
           },
           remove: () => {
-            this.drafts.splice(index, 1);
-            this.markDirty();
-            this.render();
+            this.structural(() => {
+              this.drafts.splice(index, 1);
+            });
           },
           reset: () => {
             const replacement = newDraft();
-            this.drafts[index] = replacement;
-            this.markDirty();
-            this.render(replacement);
+            this.structural(() => {
+              this.drafts[index] = replacement;
+            }, replacement);
           },
         },
         this.translate,
       );
+      markRow(draft, row, this.translate);
       this.rows.set(draft, row);
       this.group.add(row);
       row.expanded = draft === expand || expanded.has(draft);
     }
   }
+
   private reload(): void {
+    this.commitTimer.cancel();
     this.baseline = this.settings.get_strv(INDICATORS_KEY);
     this.drafts = loadDrafts(this.baseline.slice(0, MAX_ACTIVE_INDICATORS));
     this.overflow = this.baseline.slice(MAX_ACTIVE_INDICATORS);
-    this.overflowLength = boundedLength(this.overflow);
-    this.removeOverflow = false;
-    this.dirty = false;
-    this.saveButton.sensitive = false;
-    this.status.subtitle = this.translate("Configuration reloaded");
+    this.setStatus(undefined);
     this.render();
   }
-  private save(): void {
-    if (!sameSettings(this.baseline, this.settings.get_strv(INDICATORS_KEY))) {
-      this.status.subtitle = this.translate(
-        "Settings changed elsewhere. Reload before applying changes.",
-      );
-      return;
-    }
-    try {
-      const previousDrafts = [...this.drafts];
-      const previousOverflow = [...this.overflow];
-      const next = [...serializeDrafts(this.drafts), ...(this.removeOverflow ? [] : this.overflow)];
-      if (!canApplyDrafts(this.drafts) || !configurationWithinLimit(next)) {
-        throw new Error("Configuration exceeds aggregate size limit");
-      }
-      if (
-        !this.settings.is_writable(INDICATORS_KEY) ||
-        (this.settings.get_boolean(FIRST_RUN_KEY) && !this.settings.is_writable(FIRST_RUN_KEY))
-      ) {
-        throw new Error("Settings are not writable");
-      }
-      if (!sameSettings(this.baseline, next) && !this.settings.set_strv(INDICATORS_KEY, next)) {
-        throw new Error("Settings are not writable");
-      }
-      this.baseline = next;
-      this.removeOverflow = false;
-      if (
-        this.settings.get_boolean(FIRST_RUN_KEY) &&
-        !this.settings.set_boolean(FIRST_RUN_KEY, false)
-      ) {
-        throw new Error("First-run setting is not writable");
-      }
-      const active = next.slice(0, MAX_ACTIVE_INDICATORS);
-      for (const [index, raw] of active.entries()) {
-        const draft = this.drafts[index];
-        if (draft === undefined) {
-          const [loaded] = loadDrafts([raw]);
-          if (loaded !== undefined) {
-            this.drafts[index] = loaded;
-          }
-          continue;
-        }
-        draft.raw = raw;
-        draft.edited = false;
-      }
-      this.drafts.length = active.length;
-      this.overflow = next.slice(MAX_ACTIVE_INDICATORS);
-      this.overflowLength = boundedLength(this.overflow);
-      this.dirty = false;
-      this.saveButton.sensitive = false;
-      this.status.subtitle = this.translate("Changes applied");
-      const membershipChanged =
-        previousDrafts.length !== this.drafts.length ||
-        previousDrafts.some((draft, index) => this.drafts[index] !== draft);
-      const overflowChanged =
-        previousOverflow.length !== this.overflow.length ||
-        previousOverflow.some((raw, index) => this.overflow[index] !== raw);
-      if (membershipChanged || overflowChanged) {
-        this.render();
-      } else {
-        this.addButton.sensitive = this.canAdd();
-      }
-    } catch {
-      this.status.subtitle = this.translate(
-        "Cannot apply changes. Check the indicator values and format.",
-      );
-    }
-  }
-  public close(window: PreferencesWindow): boolean {
-    if (!this.dirty) {
-      for (const row of this.rows.values()) {
-        disposeIndicatorEditor(row);
-      }
+
+  /**
+   * Writes the valid configuration once, if it differs from storage. Returns false only when a
+   * requested structural change was refused, so the caller can roll it back.
+   */
+  private commit(structural: boolean): boolean {
+    if (this.closed) {
       return false;
     }
-    if (this.confirming) {
-      return true;
+    const pending = structural || this.hasPendingEdits();
+    if (this.externalChanged(pending)) {
+      return !pending;
     }
-    this.confirming = true;
-    const dialog = new Adw.AlertDialog({
-      body: this.translate("Apply your changes before closing, or discard them."),
-      heading: this.translate("Unsaved changes"),
-    });
-    dialog.add_response("cancel", this.translate("Cancel"));
-    dialog.add_response("discard", this.translate("Discard"));
-    dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE);
-    dialog.set_close_response("cancel");
-    dialog.connect("response", (_dialog, response) => {
-      this.confirming = false;
-      if (response === "discard") {
-        this.dirty = false;
-        window.close();
+    const plan = planSave(this.drafts, this.overflow);
+    if (!sameSettings(this.baseline, plan.raws)) {
+      const refusal = storageRefusal(this.settings, plan.raws, this.translate);
+      if (refusal !== undefined) {
+        this.setStatus(refusal);
+        return false;
       }
-    });
-    dialog.present(window);
+      this.writing = true;
+      try {
+        if (!storeIndicators(this.settings, plan.raws)) {
+          this.setStatus(this.translate("Settings are not writable."));
+          return false;
+        }
+      } finally {
+        this.writing = false;
+      }
+      this.baseline = plan.raws;
+    }
+    for (const entry of plan.entries) {
+      if (entry.valid) {
+        entry.draft.raw = entry.raw;
+        entry.draft.saved = true;
+        entry.draft.edited = false;
+      }
+    }
+    this.setStatus(
+      plan.invalid.length > 0
+        ? this.translate(
+            "Not saved: fix the highlighted values. Saved data is unchanged until then.",
+          )
+        : undefined,
+    );
     return true;
+  }
+
+  /**
+   * Flushes a valid pending edit synchronously and releases editors. Invalid text is never
+   * written. Closing is never blocked, so the window can always close.
+   */
+  public close(): boolean {
+    if (this.closed) {
+      return false;
+    }
+    this.commitTimer.cancel();
+    if (this.hasPendingEdits()) {
+      this.commit(false);
+    }
+    this.closed = true;
+    this.settings.disconnect(this.settingsSignal);
+    for (const row of this.rows.values()) {
+      disposeIndicatorEditor(row);
+    }
+    this.rows.clear();
+    return false;
   }
 }

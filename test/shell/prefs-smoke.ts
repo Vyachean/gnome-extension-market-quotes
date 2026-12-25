@@ -405,7 +405,7 @@ async function main(): Promise<void> {
   const controller = new PreferencesController(settings, (text) => text, page);
   // oxlint-disable-next-line typescript/no-deprecated
   window.add(page);
-  window.connect("close-request", () => controller.close(window));
+  window.connect("close-request", () => controller.close());
   window.present();
   try {
     await settle();

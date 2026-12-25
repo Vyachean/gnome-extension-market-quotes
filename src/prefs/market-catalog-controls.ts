@@ -86,9 +86,7 @@ function requestCatalog(
         (!baseConditioned || options.base.trim().toUpperCase() === base.trim().toUpperCase()) &&
         !cancellable.is_cancelled()
       ) {
-        status.subtitle = translate(
-          "Catalog unavailable. Enter currencies manually and apply normally.",
-        );
+        status.subtitle = translate("Catalog unavailable. Enter currencies manually.");
       }
     })
     .finally(() => {
