@@ -18,13 +18,19 @@ if [[ "${CAPTURE_SCREENSHOTS:-0}" == 1 ]]; then
   expanded_capture_dir=/output
   mkdir -p "$expanded_capture_dir"
 fi
-timeout --kill-after=5s 60s dbus-run-session -- env LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo PREFS_EXPANDED_CAPTURE_DIR="$expanded_capture_dir" xvfb-run -a gjs -m "$directory/test/shell/prefs-smoke.js"
+# Exact owner GSettings rows exported by the GTK test; the Shell test and the scheduler replay them.
+owner_rows="$directory/evidence/owner-cadence-rows.json"
+mkdir -p "$directory/evidence"
+timeout --kill-after=5s 60s dbus-run-session -- env LC_ALL=C.UTF-8 MARKET_QUOTES_OWNER_ROWS_FILE="$owner_rows" GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo PREFS_EXPANDED_CAPTURE_DIR="$expanded_capture_dir" xvfb-run -a gjs -m "$directory/test/shell/prefs-smoke.js"
+test -s "$owner_rows"
+# Separate GJS run: the production PollLoop consumes the parsed exported rows (no Shell process).
+timeout --kill-after=5s 60s env G_DEBUG=fatal-criticals MARKET_QUOTES_OWNER_ROWS_FILE="$owner_rows" gjs -m "$directory/test/shell/owner-scheduler-run.js"
 for spec in 'ru:Индикаторы' 'de:Indikatoren' 'es:Indicadores' 'pt_BR:Indicadores'; do
   language="${spec%%:*}"
   expected="${spec#*:}"
   timeout --kill-after=5s 60s dbus-run-session -- env LC_ALL=en_US.UTF-8 LANGUAGE="$language" GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a gjs -m "$directory/test/shell/locale-smoke.js" "$directory/src/locale" "$expected" "$language"
 done
-timeout --kill-after=10s 120s dbus-run-session -- env GSETTINGS_BACKEND=memory gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/shell-smoke.js"
+timeout --kill-after=10s 120s dbus-run-session -- env GSETTINGS_BACKEND=memory MARKET_QUOTES_OWNER_ROWS_FILE="$owner_rows" gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/shell-smoke.js"
 if [[ "${CAPTURE_SCREENSHOTS:-0}" == 1 ]]; then
   output=/output
   mkdir -p "$output"

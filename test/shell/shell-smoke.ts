@@ -8,8 +8,10 @@ import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
 import { assert } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
-import type { MarketIndicator } from "../../src/market-indicator.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
+import { checkOwnerCadence } from "./owner-cadence-smoke.js";
+import { readOwnerRows } from "./owner-rows.js";
+import { liveIndicator } from "./indicator-access.js";
 import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -28,23 +30,6 @@ function readStateEnum(value: unknown): { active: number; inactive: number } {
   return { active: value.ACTIVE, inactive: value.INACTIVE };
 }
 const states = readStateEnum(ExtensionState);
-function hasPriceUpdate(
-  value: unknown,
-): value is Pick<
-  MarketIndicator,
-  "onUpdatePriceData" | "onUpdateError" | "options" | "setOptions"
-> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "onUpdatePriceData" in value &&
-    typeof value.onUpdatePriceData === "function" &&
-    "onUpdateError" in value &&
-    typeof value.onUpdateError === "function" &&
-    "options" in value &&
-    "setOptions" in value
-  );
-}
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -144,21 +129,7 @@ async function checkRefreshMenu(): Promise<void> {
   quote.text = "123456.789";
   await wait(200);
   const largeQuoteWidth = menu.actor.get_width();
-  const extension: unknown = Main.extensionManager.lookup(UUID).stateObj;
-  assert(
-    typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
-    "Indicator collection unavailable",
-  );
-  const collection: unknown = extension.indicatorCollection;
-  assert(
-    typeof collection === "object" &&
-      collection !== null &&
-      "indicators" in collection &&
-      Array.isArray(collection.indicators),
-    "Indicators unavailable",
-  );
-  const indicator: unknown = collection.indicators[0];
-  assert(hasPriceUpdate(indicator), "Indicator update unavailable");
+  const indicator = liveIndicator(0);
   const indicatorButton = Main.panel.statusArea[`${PREFIX}0`];
   assert(indicatorButton instanceof St.Widget, "Indicator panel button unavailable");
   const originalApi = indicator.options.api;
@@ -280,6 +251,11 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     await checkConfig(settings, valid);
+    await checkOwnerCadence(
+      settings,
+      { count, hasLabel, live: liveIndicator, until },
+      readOwnerRows(),
+    );
     await checkLimit(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles

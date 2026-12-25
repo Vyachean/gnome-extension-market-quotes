@@ -430,6 +430,121 @@ function checkCloseFlushAndReopen(settings: Gio.Settings, initial: string): void
   settings.set_strv("indicators", [initial, "invalid JSON"]);
 }
 
+/** Owner configuration: two Coinbase rows on separate base URLs, both starting from the provider default. */
+const OWNER_BTC = JSON.stringify({
+  api: "coinbase",
+  base: "BTC",
+  format: "{b}/{q} {v}",
+  quote: "USD",
+});
+const OWNER_USD = JSON.stringify({
+  api: "coinbase",
+  base: "USD",
+  format: "{b}/{q} {v}",
+  quote: "GEL",
+});
+
+function savedInterval(settings: Gio.Settings, index: number): number | undefined {
+  const raw = settings.get_strv("indicators")[index];
+  assert(raw !== undefined, `Saved indicator ${index} missing`);
+  return parseIndicator(raw).update_interval;
+}
+
+function coinbaseRows(page: Adw.PreferencesPage): [Adw.ExpanderRow, Adw.ExpanderRow] {
+  const [first, second, ...rest] = rows(page);
+  assert(
+    first !== undefined && second !== undefined && rest.length === 0,
+    "Owner Coinbase rows missing",
+  );
+  return [first, second];
+}
+
+/**
+ * Exports the exact GSettings rows after both owner edits, before any reset. The Shell test and the
+ * scheduler replay this artifact instead of regenerating the rows.
+ */
+function exportOwnerRows(settings: Gio.Settings): void {
+  const saved = settings.get_strv("indicators");
+  const [btcRaw, usdRaw] = saved;
+  assert(saved.length === 2 && btcRaw !== undefined && usdRaw !== undefined, "Owner rows missing");
+  assert(
+    savedInterval(settings, 0) === 3600 && savedInterval(settings, 1) === 21_600,
+    "Owner rows were not persisted before export",
+  );
+  const path = GLib.getenv("MARKET_QUOTES_OWNER_ROWS_FILE");
+  assert(path !== null && path !== "", "Owner rows artifact path missing");
+  print(`MARKET_QUOTES_OWNER_PREFS_PERSISTED_3600 ${btcRaw}`);
+  print(`MARKET_QUOTES_OWNER_PREFS_PERSISTED_21600 ${usdRaw}`);
+  assert(
+    GLib.file_set_contents(path, JSON.stringify([btcRaw, usdRaw])),
+    "Owner rows artifact was not written",
+  );
+}
+
+/** Unit first, then amount: an inexact unit change clears the amount, so the amount must come last. */
+async function enterCadence(row: Adw.ExpanderRow, amount: string, unit: number): Promise<void> {
+  row.expanded = true;
+  await settle();
+  cadenceUnit(row).selected = unit;
+  cadence(row).text = amount;
+}
+
+/**
+ * Two Coinbase rows edited through the real amount/unit controls. Each row's GSettings value must
+ * change alone, the saved values must survive close and reopen, and resetting BTC must not touch USD.
+ */
+async function checkOwnerCoinbaseCadence(
+  page: Adw.PreferencesPage,
+  settings: Gio.Settings,
+  initial: string,
+): Promise<void> {
+  settings.set_strv("indicators", [OWNER_BTC, OWNER_USD]);
+  button(page, "Discard and reload").emit("clicked");
+  await settle();
+  const [btc] = coinbaseRows(page);
+  await enterCadence(btc, "1", 2);
+  await waitFor(() => savedInterval(settings, 0) === 3600, "BTC/USD 1 h was not saved");
+  assert(savedInterval(settings, 1) === undefined, "BTC/USD edit changed USD/GEL");
+  const [, usd] = coinbaseRows(page);
+  await enterCadence(usd, "6", 2);
+  await waitFor(() => savedInterval(settings, 1) === 21_600, "USD/GEL 6 h was not saved");
+  assert(savedInterval(settings, 0) === 3600, "USD/GEL edit changed BTC/USD");
+  exportOwnerRows(settings);
+
+  const reopened = openEditorPage(settings);
+  const [reBtc, reUsd] = coinbaseRows(reopened.page);
+  reBtc.expanded = true;
+  reUsd.expanded = true;
+  await settle();
+  assert(
+    cadence(reBtc).text === "1" && cadenceUnit(reBtc).selected === 2,
+    "Reopened BTC/USD did not show 1 h",
+  );
+  assert(
+    cadence(reUsd).text === "6" && cadenceUnit(reUsd).selected === 2,
+    "Reopened USD/GEL did not show 6 h",
+  );
+  reopened.controller.close();
+
+  await enterCadence(btc, "2", 2);
+  await waitFor(() => savedInterval(settings, 0) === 7200, "BTC/USD 2 h was not saved");
+  assert(savedInterval(settings, 1) === 21_600, "BTC/USD edit changed USD/GEL");
+  cadenceReset(btc).emit("clicked");
+  assert(savedInterval(settings, 0) === undefined, "BTC/USD reset kept the override");
+  assert(
+    cadenceText(btc) === "1" && cadenceUnit(btc).selected === 1,
+    "BTC/USD reset did not show the provider default",
+  );
+  assert(savedInterval(settings, 1) === 21_600, "BTC/USD reset changed USD/GEL");
+  assert(
+    cadenceText(usd) === "6" && cadenceUnit(usd).selected === 2,
+    "USD/GEL display changed after BTC/USD reset",
+  );
+  settings.set_strv("indicators", [initial]);
+  button(page, "Discard and reload").emit("clicked");
+  await settle();
+}
+
 async function main(): Promise<void> {
   Adw.init();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -459,6 +574,7 @@ async function main(): Promise<void> {
     await checkEditorCatalogBaseChanges(page, settings, initial);
     await checkEditing(page, settings, initial);
     await checkCadence(page, settings, initial);
+    await checkOwnerCoinbaseCadence(page, settings, initial);
     checkReorder(page, settings);
     await checkOverflowPromotion(page, settings, initial);
     checkCloseFlushAndReopen(settings, initial);
