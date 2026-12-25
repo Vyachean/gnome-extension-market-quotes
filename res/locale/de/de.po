@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:36+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -75,9 +75,6 @@ msgstr "Katalog nicht verfügbar. Währungen manuell eingeben."
 msgid "Check the indicator values and format."
 msgstr "Prüfen Sie die Indikatorwerte und das Format."
 
-msgid "Choose Default or a time unit."
-msgstr "Standard oder eine Zeiteinheit auswählen."
-
 msgid "Coins List (JSON)"
 msgstr "Coin-Liste (JSON)"
 
@@ -87,6 +84,59 @@ msgid ""
 msgstr ""
 "Die Konfiguration überschreitet die gespeicherte Größenbegrenzung. Entferne "
 "einen Indikator oder inaktive Einträge."
+
+msgid "Crypto market ticker (one venue)"
+msgstr "Krypto-Markt-Ticker (ein Handelsplatz)"
+
+msgid ""
+"Crypto market ticker from one exchange or DEX venue; not an aggregate price."
+msgstr ""
+"Krypto-Markt-Ticker von einer Börse oder einem DEX-Handelsplatz; kein "
+"Aggregatpreis."
+
+msgid ""
+"Crypto spot 24-hour close from one exchange; not a live trade or aggregate "
+"price."
+msgstr ""
+"Krypto-Spot-Schlusskurs der letzten 24 Stunden von einer Börse; kein Live-"
+"Handel und kein Aggregatpreis."
+
+msgid "Crypto spot 24h close"
+msgstr "Krypto-Spot 24-h-Schlusskurs"
+
+msgid "Crypto spot last trade from one exchange; not an aggregate price."
+msgstr "Krypto-Spot letzter Handel von einer Börse; kein Aggregatpreis."
+
+msgid "Crypto spot ticker"
+msgstr "Krypto-Spot-Ticker"
+
+msgid ""
+"Crypto spot ticker from one exchange; BTC base only, not an aggregate price."
+msgstr ""
+"Krypto-Spot-Ticker von einer Börse; nur BTC als Basis, kein Aggregatpreis."
+
+msgid "Crypto spot ticker, BTC only"
+msgstr "Krypto-Spot-Ticker, nur BTC"
+
+msgid "Crypto/fiat conversion"
+msgstr "Krypto-/Fiat-Umrechnung"
+
+msgid ""
+"Crypto/fiat conversion rate for one base unit; not an exchange trade or live "
+"market price."
+msgstr ""
+"Krypto-/Fiat-Umrechnungskurs für eine Basiseinheit; kein Börsenhandel und "
+"kein Live-Marktpreis."
+
+msgid "Daily FX reference rates"
+msgstr "Tägliche FX-Referenzkurse"
+
+msgid ""
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
+msgstr ""
+"Tägliche amtliche Referenzkurse für Währungen aus offiziellen Quellen; nicht "
+"live und kein Börsenhandel."
 
 msgid "Default"
 msgstr "Standard"
@@ -99,6 +149,9 @@ msgstr "Verwerfen und neu laden"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
+
+msgid "Example"
+msgstr "Beispiel"
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
@@ -116,6 +169,9 @@ msgstr ""
 
 msgid "Format"
 msgstr "Format"
+
+msgid "Format help"
+msgstr "Format-Hilfe"
 
 msgid "Format preview (example)"
 msgstr "Formatvorschau (Beispiel)"
@@ -184,8 +240,8 @@ msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
 msgstr ""
-"Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben bis "
-"dahin unverändert."
+"Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben "
+"bis dahin unverändert."
 
 msgid "Offline; refresh will resume when connected"
 msgstr ""
@@ -282,6 +338,12 @@ msgstr "Zurücksetzen"
 msgid "Reset invalid configuration"
 msgstr "Ungültige Konfiguration zurücksetzen"
 
+msgid "Reset to provider default"
+msgstr "Auf Anbieter-Standard zurücksetzen"
+
+msgid "Retired, not requestable"
+msgstr "Eingestellt, nicht abrufbar"
+
 msgid "Row request after provider minimum"
 msgstr "Zeilenanforderung nach Anbieter-Mindestintervall"
 
@@ -291,7 +353,8 @@ msgstr ""
 
 msgid "Saved, but the first-run setting could not be updated."
 msgstr ""
-"Gespeichert, aber die Einstellung für den Erststart konnte nicht aktualisiert werden."
+"Gespeichert, aber die Einstellung für den Erststart konnte nicht "
+"aktualisiert werden."
 
 msgid "Settings"
 msgstr "Einstellungen"
@@ -303,8 +366,8 @@ msgid ""
 "Settings changed elsewhere. Reload saved values to see them; your pending "
 "edits were not saved."
 msgstr ""
-"Einstellungen wurden anderswo geändert. Gespeicherte Werte neu laden, um sie zu "
-"sehen; ausstehende Änderungen wurden nicht gespeichert."
+"Einstellungen wurden anderswo geändert. Gespeicherte Werte neu laden, um sie "
+"zu sehen; ausstehende Änderungen wurden nicht gespeichert."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -406,23 +469,17 @@ msgstr "T"
 msgid "days"
 msgstr "Tage"
 
+msgid "divided by 1,000, with 0 to 8 decimals, for example {mv3}"
+msgstr "geteilt durch 1.000, mit 0 bis 8 Nachkommastellen, zum Beispiel {mv3}"
+
 msgid "formatted in moscow time"
 msgstr "als Moscow Time formatiert"
 
 msgid "formatted in moscow time as segment characters"
 msgstr "Moscow Time als Segmentzeichen"
 
-msgid "formatted value with 0 decimals"
-msgstr "Wert mit 0 Nachkommastellen"
-
-msgid "formatted value with 1 decimal"
-msgstr "Wert mit 1 Nachkommastelle"
-
-msgid "formatted value with 2 decimals"
-msgstr "Wert mit 2 Nachkommastellen"
-
-msgid "formatted value with 8 decimals"
-msgstr "Wert mit 8 Nachkommastellen"
+msgid "formatted value with 0 to 8 decimals, for example {v3}"
+msgstr "formatierter Wert mit 0 bis 8 Nachkommastellen, zum Beispiel {v3}"
 
 msgid "formatted value with defaults"
 msgstr "Wert mit Standardeinstellungen"
@@ -445,6 +502,15 @@ msgstr "Min."
 msgid "minutes"
 msgstr "Minuten"
 
+msgid "multiplied by 1,000, with 0 to 8 decimals, for example {kv3}"
+msgstr ""
+"multipliziert mit 1.000, mit 0 bis 8 Nachkommastellen, zum Beispiel {kv3}"
+
+msgid "multiplied by 100,000,000, with 0 to 8 decimals, for example {satv3}"
+msgstr ""
+"multipliziert mit 100.000.000, mit 0 bis 8 Nachkommastellen, zum Beispiel "
+"{satv3}"
+
 msgid "raw value without additional formatting"
 msgstr "Unformatierter Ausgangswert"
 
@@ -453,73 +519,3 @@ msgstr "Sek."
 
 msgid "seconds"
 msgstr "Sekunden"
-
-#~ msgid "Apply"
-#~ msgstr "Anwenden"
-
-#~ msgid "Apply your changes before closing, or discard them."
-#~ msgstr ""
-#~ "Wenden Sie Ihre Änderungen vor dem Schließen an oder verwerfen Sie sie."
-
-#~ msgid "Cancel"
-#~ msgstr "Abbrechen"
-
-#~ msgid "Cannot apply changes. Check the indicator values and format."
-#~ msgstr ""
-#~ "Änderungen konnten nicht angewendet werden. Prüfen Sie die Indikatorwerte "
-#~ "und das Format."
-
-#~ msgid "Catalog unavailable. Enter currencies manually and apply normally."
-#~ msgstr ""
-#~ "Katalog nicht verfügbar. Geben Sie Währungen manuell ein und wenden Sie "
-#~ "die Änderungen wie gewohnt an."
-
-#~ msgid "Changes applied"
-#~ msgstr "Änderungen angewendet"
-
-#~ msgid "Changes are saved only when you apply them."
-#~ msgstr "Änderungen werden erst beim Anwenden gespeichert."
-
-#~ msgid "Check the indicator values, format, and configuration size."
-#~ msgstr ""
-#~ "Prüfen Sie die Indikatorwerte, das Format und die Konfigurationsgröße."
-
-#~ msgid "Configuration"
-#~ msgstr "Konfiguration"
-
-#~ msgid "Configuration reloaded"
-#~ msgstr "Konfiguration neu geladen"
-
-#~ msgid "Discard"
-#~ msgstr "Verwerfen"
-
-#~ msgid ""
-#~ "Extra saved indicators are inactive. Remove entries and apply to reveal "
-#~ "them."
-#~ msgstr ""
-#~ "Zusätzlich gespeicherte Indikatoren sind inaktiv. Entfernen Sie Einträge "
-#~ "und wenden Sie die Änderungen an, um sie anzuzeigen."
-
-#~ msgid "Settings changed elsewhere. Reload before applying changes."
-#~ msgstr ""
-#~ "Einstellungen wurden an anderer Stelle geändert. Laden Sie sie vor dem "
-#~ "Anwenden neu."
-
-#~ msgid "Unsaved changes"
-#~ msgstr "Ungespeicherte Änderungen"
-
-#~ msgid "effective lower bound"
-#~ msgstr "effektive Untergrenze"
-
-#~ msgid "Auto"
-#~ msgstr "Auto"
-
-#~ msgid "Empty means Auto"
-#~ msgstr "Leer bedeutet Automatisch"
-
-#~ msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-#~ msgstr ""
-#~ "Ganze Sekunden von 5 bis 86400 eingeben oder für Automatisch leer lassen."
-
-#~ msgid "Update interval in seconds; empty means Auto"
-#~ msgstr "Aktualisierungsintervall in Sekunden; leer bedeutet Automatisch"

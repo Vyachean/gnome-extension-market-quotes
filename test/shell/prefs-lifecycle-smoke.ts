@@ -42,9 +42,11 @@ function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   }
 }
 
+/** Top-level indicator editors; the nested Format help disclosure is excluded by its name. */
 function editorRows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...descendants(page)].filter(
-    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+    (widget): widget is Adw.ExpanderRow =>
+      widget instanceof Adw.ExpanderRow && widget.get_name() !== "format-help",
   );
 }
 

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:36+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -74,9 +74,6 @@ msgstr "Каталог недоступен. Введите валюты вру�
 msgid "Check the indicator values and format."
 msgstr "Проверьте значения и формат индикатора."
 
-msgid "Choose Default or a time unit."
-msgstr "Выберите значение по умолчанию или единицу времени."
-
 msgid "Coins List (JSON)"
 msgstr "Список монет (JSON)"
 
@@ -84,8 +81,61 @@ msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
 msgstr ""
-"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или неактивные "
-"записи."
+"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или "
+"неактивные записи."
+
+msgid "Crypto market ticker (one venue)"
+msgstr "Рыночный тикер крипто (одна площадка)"
+
+msgid ""
+"Crypto market ticker from one exchange or DEX venue; not an aggregate price."
+msgstr ""
+"Рыночный тикер крипто с одной биржи или DEX-площадки; не агрегированная цена."
+
+msgid ""
+"Crypto spot 24-hour close from one exchange; not a live trade or aggregate "
+"price."
+msgstr ""
+"Спотовое закрытие крипто за 24 часа с одной биржи; не живая сделка и не "
+"агрегированная цена."
+
+msgid "Crypto spot 24h close"
+msgstr "Крипто спот, закрытие за 24 ч"
+
+msgid "Crypto spot last trade from one exchange; not an aggregate price."
+msgstr ""
+"Последняя спотовая сделка крипто с одной биржи; не агрегированная цена."
+
+msgid "Crypto spot ticker"
+msgstr "Крипто спот-тикер"
+
+msgid ""
+"Crypto spot ticker from one exchange; BTC base only, not an aggregate price."
+msgstr ""
+"Спот-тикер крипто с одной биржи; только базовая BTC, не агрегированная цена."
+
+msgid "Crypto spot ticker, BTC only"
+msgstr "Крипто спот-тикер, только BTC"
+
+msgid "Crypto/fiat conversion"
+msgstr "Крипто/фиат конвертация"
+
+msgid ""
+"Crypto/fiat conversion rate for one base unit; not an exchange trade or live "
+"market price."
+msgstr ""
+"Курс конвертации крипто/фиат за одну базовую единицу; не сделка на бирже и "
+"не живая рыночная цена."
+
+msgid "Daily FX reference rates"
+msgstr "Ежедневные справочные курсы FX"
+
+msgid ""
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
+msgstr ""
+"Ежедневные официальные справочные курсы валют из официальных источников; не в "
+"реальном времени и не сделка на бирже."
 
 msgid "Default"
 msgstr "По умолчанию"
@@ -98,6 +148,9 @@ msgstr "Отменить и перезагрузить"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
+
+msgid "Example"
+msgstr "Пример"
 
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
@@ -112,6 +165,9 @@ msgstr ""
 
 msgid "Format"
 msgstr "Формат"
+
+msgid "Format help"
+msgstr "Справка по формату"
 
 msgid "Format preview (example)"
 msgstr "Предпросмотр формата (пример)"
@@ -275,6 +331,12 @@ msgstr "Сбросить"
 msgid "Reset invalid configuration"
 msgstr "Сбросить некорректную конфигурацию"
 
+msgid "Reset to provider default"
+msgstr "Сбросить к значению поставщика"
+
+msgid "Retired, not requestable"
+msgstr "Снят с поддержки, запросы невозможны"
+
 msgid "Row request after provider minimum"
 msgstr "Запрос строки после минимума провайдера"
 
@@ -283,8 +345,7 @@ msgstr ""
 "Сохранённые данные не изменяются, пока вы не сбросите или не удалите их."
 
 msgid "Saved, but the first-run setting could not be updated."
-msgstr ""
-"Сохранено, но не удалось обновить настройку первого запуска."
+msgstr "Сохранено, но не удалось обновить настройку первого запуска."
 
 msgid "Settings"
 msgstr "Настройки"
@@ -397,23 +458,17 @@ msgstr "д"
 msgid "days"
 msgstr "дней"
 
+msgid "divided by 1,000, with 0 to 8 decimals, for example {mv3}"
+msgstr "делённое на 1 000, с 0–8 знаками после запятой, например {mv3}"
+
 msgid "formatted in moscow time"
 msgstr "значение в формате Moscow Time"
 
 msgid "formatted in moscow time as segment characters"
 msgstr "Moscow Time сегментными цифрами"
 
-msgid "formatted value with 0 decimals"
-msgstr "значение с 0 знаков после запятой"
-
-msgid "formatted value with 1 decimal"
-msgstr "значение с 1 знаком после запятой"
-
-msgid "formatted value with 2 decimals"
-msgstr "значение с 2 знаками после запятой"
-
-msgid "formatted value with 8 decimals"
-msgstr "значение с 8 знаками после запятой"
+msgid "formatted value with 0 to 8 decimals, for example {v3}"
+msgstr "значение с 0–8 знаками после запятой, например {v3}"
 
 msgid "formatted value with defaults"
 msgstr "значение с настройками по умолчанию"
@@ -436,6 +491,13 @@ msgstr "мин"
 msgid "minutes"
 msgstr "минут"
 
+msgid "multiplied by 1,000, with 0 to 8 decimals, for example {kv3}"
+msgstr "умноженное на 1 000, с 0–8 знаками после запятой, например {kv3}"
+
+msgid "multiplied by 100,000,000, with 0 to 8 decimals, for example {satv3}"
+msgstr ""
+"умноженное на 100 000 000, с 0–8 знаками после запятой, например {satv3}"
+
 msgid "raw value without additional formatting"
 msgstr "исходное значение без форматирования"
 
@@ -444,72 +506,3 @@ msgstr "с"
 
 msgid "seconds"
 msgstr "секунд"
-
-#~ msgid "Apply"
-#~ msgstr "Применить"
-
-#~ msgid "Apply your changes before closing, or discard them."
-#~ msgstr "Примените изменения перед закрытием или отмените их."
-
-#~ msgid "Cancel"
-#~ msgstr "Отмена"
-
-#~ msgid "Cannot apply changes. Check the indicator values and format."
-#~ msgstr ""
-#~ "Не удалось применить изменения. Проверьте значения и формат индикатора."
-
-#~ msgid "Catalog unavailable. Enter currencies manually and apply normally."
-#~ msgstr ""
-#~ "Каталог недоступен. Введите валюты вручную и примените изменения обычным "
-#~ "способом."
-
-#~ msgid "Changes applied"
-#~ msgstr "Изменения применены"
-
-#~ msgid "Changes are saved only when you apply them."
-#~ msgstr "Изменения сохраняются только после применения."
-
-#~ msgid "Check the indicator values, format, and configuration size."
-#~ msgstr "Проверьте значения индикатора, формат и размер конфигурации."
-
-#~ msgid "Configuration"
-#~ msgstr "Конфигурация"
-
-#~ msgid "Configuration reloaded"
-#~ msgstr "Конфигурация перезагружена"
-
-#~ msgid "Discard"
-#~ msgstr "Отменить изменения"
-
-#~ msgid ""
-#~ "Extra saved indicators are inactive. Remove entries and apply to reveal "
-#~ "them."
-#~ msgstr ""
-#~ "Дополнительные сохранённые индикаторы неактивны. Удалите записи и "
-#~ "примените изменения, чтобы увидеть их."
-
-#~ msgid "Settings changed elsewhere. Reload before applying changes."
-#~ msgstr ""
-#~ "Настройки изменены в другом месте. Перезагрузите их перед применением "
-#~ "изменений."
-
-#~ msgid "Unsaved changes"
-#~ msgstr "Несохранённые изменения"
-
-#~ msgid "effective lower bound"
-#~ msgstr "эффективная нижняя граница"
-
-#~ msgid "Auto"
-#~ msgstr "Авто"
-
-#~ msgid "Empty means Auto"
-#~ msgstr "Пустое значение означает автоматический режим"
-
-#~ msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-#~ msgstr ""
-#~ "Введите целое число секунд от 5 до 86400 или оставьте поле пустым для "
-#~ "автоматического режима."
-
-#~ msgid "Update interval in seconds; empty means Auto"
-#~ msgstr ""
-#~ "Интервал обновления в секундах; пустое поле означает автоматический режим"

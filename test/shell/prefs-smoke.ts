@@ -16,6 +16,7 @@ import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 import { checkOverflowPromotion } from "./prefs-overflow-smoke.js";
 import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
 import { checkWindowLifecycle } from "./prefs-lifecycle-smoke.js";
+import { checkProviderAndFormatHelp } from "./prefs-provider-help-smoke.js";
 
 /** Longer than the controller's text quiet period, so a debounced write has time to happen. */
 const COMMIT_QUIET_MS = 700;
@@ -44,10 +45,12 @@ function find<T extends Gtk.Widget>(
   assert(widget !== undefined, `Missing widget: ${description}`);
   return widget;
 }
+/** Matches text buttons by label and icon-only buttons by their tooltip. */
 function button(root: Gtk.Widget, label: string): Gtk.Button {
   return find(
     root,
-    (widget): widget is Gtk.Button => widget instanceof Gtk.Button && widget.label === label,
+    (widget): widget is Gtk.Button =>
+      widget instanceof Gtk.Button && (widget.label === label || widget.tooltip_text === label),
     label,
   );
 }
@@ -69,8 +72,12 @@ async function waitFor(condition: () => boolean, message: string | (() => string
   }
   assert(condition(), typeof message === "string" ? message : message());
 }
+/** Top-level indicator editors; the nested Format help disclosure is identified by its name. */
 function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
-  return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
+  return [...descendants(page)].filter(
+    (widget): widget is Adw.ExpanderRow =>
+      widget instanceof Adw.ExpanderRow && widget.get_name() !== "format-help",
+  );
 }
 function quote(page: Adw.PreferencesPage): Adw.EntryRow {
   const [first] = rows(page);
@@ -96,13 +103,17 @@ function cadence(page: Gtk.Widget): Gtk.Entry {
     "cadence amount entry",
   );
 }
+/** Unit indices: 0 seconds, 1 minutes, 2 hours, 3 days. */
 function cadenceUnit(page: Gtk.Widget): Gtk.DropDown {
   return find(
     page,
     (widget): widget is Gtk.DropDown =>
-      widget instanceof Gtk.DropDown && widget.get_model()?.get_n_items() === 5,
+      widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector",
     "cadence unit dropdown",
   );
+}
+function cadenceReset(page: Gtk.Widget): Gtk.Button {
+  return button(page, "Reset to provider default");
 }
 function cadenceRow(page: Gtk.Widget): Adw.ActionRow {
   return find(
@@ -156,7 +167,7 @@ async function checkInvalidCadence(
   const row = cadenceRow(page);
   const keys = providerKeys();
   const before = firstSaved(settings);
-  cadenceUnit(page).selected = 1;
+  cadenceUnit(page).selected = 0;
   for (const invalid of ["4", "86401", "1e2", "", "1.5"]) {
     input.text = invalid;
     assertInvalidGuidance(row);
@@ -173,9 +184,9 @@ async function checkExactRestoration(
   settings: Gio.Settings,
 ): Promise<void> {
   const samples = [
-    { amount: "90", seconds: 90, unit: 1 },
-    { amount: "1", seconds: 3600, unit: 3 },
-    { amount: "1", seconds: 86_400, unit: 4 },
+    { amount: "90", seconds: 90, unit: 0 },
+    { amount: "1", seconds: 3600, unit: 2 },
+    { amount: "1", seconds: 86_400, unit: 3 },
   ];
   // Each reload recreates the GTK editor, so these checks must remain sequential.
   for (const sample of samples) {
@@ -219,7 +230,7 @@ async function checkCadenceConversion(
   input: Gtk.Entry,
   settings: Gio.Settings,
 ): Promise<void> {
-  cadenceUnit(page).selected = 1;
+  cadenceUnit(page).selected = 0;
   input.text = "90";
   await waitFor(
     () => parseIndicator(firstSaved(settings)).update_interval === 90,
@@ -227,7 +238,7 @@ async function checkCadenceConversion(
   );
   const savedNinety = firstSaved(settings);
   // An inexact unit change clears the amount; the empty value is invalid and must not be written.
-  cadenceUnit(page).selected = 2;
+  cadenceUnit(page).selected = 1;
   assert(cadenceText(page) === "", "Inexact unit change was rounded or reinterpreted");
   await pause(COMMIT_QUIET_MS);
   assert(firstSaved(settings) === savedNinety, "Invalid unit conversion changed saved settings");
@@ -236,9 +247,9 @@ async function checkCadenceConversion(
     () => parseIndicator(firstSaved(settings)).update_interval === 120,
     "Valid 2-minute cadence was not saved after the quiet period",
   );
-  cadenceUnit(page).selected = 1;
+  cadenceUnit(page).selected = 0;
   assert(cadenceText(page) === "120", "120 seconds did not convert exactly to seconds");
-  cadenceUnit(page).selected = 2;
+  cadenceUnit(page).selected = 1;
   assert(cadenceText(page) === "2", "120 seconds did not convert exactly to minutes");
 }
 function checkCadenceGuidance(row: Adw.ActionRow): void {
@@ -264,21 +275,28 @@ async function checkCadence(
   first.expanded = true;
   await settle();
   const input = cadence(page);
-  assert(!input.sensitive, "Default cadence amount should be disabled");
-  assert(cadenceUnit(page).selected === 0, "Default cadence unit should be selected");
+  // The provider default is shown in the controls without being stored.
+  assert(cadenceInputEnabled(input), "Default cadence amount should be editable");
+  assert(cadenceText(page) === "10" && cadenceUnit(page).selected === 0, "Default not displayed");
+  assert(!cadenceReset(page).sensitive, "Default offered a reset without an override");
+  assert(firstSaved(settings) === initial, "Opening the cadence editor stored the default");
   const combo = checkProviderMinimum(page);
-  assert(!input.sensitive, "Provider switch enabled the Default amount");
-  assert((cadenceRow(page).subtitle ?? "").includes("1 min"), "Provider default did not update");
+  assert(
+    cadenceText(page) === "1" && cadenceUnit(page).selected === 1,
+    "Coinbase default amount was not displayed in minutes",
+  );
+  // Switching provider saves the provider change, but the default itself is still not stored.
+  assert(
+    parseIndicator(firstSaved(settings)).update_interval === undefined,
+    "Provider switch stored the default as an override",
+  );
   combo.selected = providerKeys().indexOf("kraken");
   assert(
-    (cadenceRow(page).subtitle ?? "").includes("10 s"),
+    (cadenceRow(page).subtitle ?? "").includes("10 s") && cadenceText(page) === "10",
     "Default did not follow provider switch",
   );
-  cadenceUnit(page).selected = 1;
-  assert(cadenceInputEnabled(input), "Custom cadence amount should be editable");
   input.grab_focus();
   await checkCadenceFocus(page, input);
-  assert(cadenceText(page) === "10", "Choosing custom cadence did not show provider default");
   checkCadenceGuidance(cadenceRow(page));
   await checkInvalidCadence(page, input, combo, settings);
   assert(cadenceInputEnabled(input), "Custom cadence amount should remain editable");
@@ -286,7 +304,7 @@ async function checkCadence(
   combo.selected = providerKeys().indexOf("kraken");
   combo.selected = providerKeys().indexOf("coinbase");
   assert(
-    cadenceText(page) === "2" && cadenceUnit(page).selected === 2,
+    cadenceText(page) === "2" && cadenceUnit(page).selected === 1,
     "Custom cadence changed with provider",
   );
   await waitFor(
@@ -299,15 +317,17 @@ async function checkCadence(
   reloaded.expanded = true;
   await settle();
   assert(cadence(page).text === "2", "Saved cadence was not restored on reopen");
-  assert(cadenceUnit(page).selected === 2, "Saved cadence unit was not restored");
+  assert(cadenceUnit(page).selected === 1, "Saved cadence unit was not restored");
   await checkExactRestoration(page, settings);
-  const currentInput = cadence(page);
-  // Choosing Default is a discrete change, so the optional interval is removed at once.
-  cadenceUnit(page).selected = 0;
-  assert(!currentInput.sensitive, "Default draft left the amount enabled");
+  // Reset is a discrete change: it removes the optional interval and shows the provider default.
+  cadenceReset(page).emit("clicked");
   assert(
     parseIndicator(firstSaved(settings)).update_interval === undefined,
-    "Default did not remove optional interval",
+    "Reset did not remove optional interval",
+  );
+  assert(
+    cadenceText(page) === "1" && cadenceUnit(page).selected === 1 && !cadenceReset(page).sensitive,
+    "Reset did not display the provider default",
   );
   settings.set_strv("indicators", [initial]);
   button(page, "Discard and reload").emit("clicked");
@@ -443,6 +463,7 @@ async function main(): Promise<void> {
     await checkOverflowPromotion(page, settings, initial);
     checkCloseFlushAndReopen(settings, initial);
     await checkWindowLifecycle(settings);
+    await checkProviderAndFormatHelp(settings, (text) => text, "en");
     print("PREFS_CADENCE_OK");
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {

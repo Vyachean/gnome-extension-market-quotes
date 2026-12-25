@@ -33,8 +33,11 @@ async function waitFor(condition: () => boolean, message: string): Promise<void>
 }
 
 function buttonNamed(root: Gtk.Widget, label: string): Gtk.Button | undefined {
+  // Icon-only order controls are matched by their translated tooltip.
   const widget = [...walk(root)].find(
-    (candidate) => candidate instanceof Gtk.Button && candidate.label === label,
+    (candidate) =>
+      candidate instanceof Gtk.Button &&
+      (candidate.label === label || candidate.tooltip_text === label),
   );
   return widget instanceof Gtk.Button ? widget : undefined;
 }
@@ -53,9 +56,11 @@ function addButton(page: Adw.PreferencesPage): Gtk.Button {
   return widget;
 }
 
+/** Top-level indicator editors; the nested Format help disclosure is excluded by its name. */
 function editorRows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...walk(page)].filter(
-    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+    (widget): widget is Adw.ExpanderRow =>
+      widget instanceof Adw.ExpanderRow && widget.get_name() !== "format-help",
   );
 }
 

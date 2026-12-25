@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -73,15 +73,56 @@ msgstr ""
 msgid "Check the indicator values and format."
 msgstr ""
 
-msgid "Choose Default or a time unit."
-msgstr ""
-
 msgid "Coins List (JSON)"
 msgstr ""
 
 msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
+msgstr ""
+
+msgid "Crypto market ticker (one venue)"
+msgstr ""
+
+msgid ""
+"Crypto market ticker from one exchange or DEX venue; not an aggregate price."
+msgstr ""
+
+msgid ""
+"Crypto spot 24-hour close from one exchange; not a live trade or aggregate "
+"price."
+msgstr ""
+
+msgid "Crypto spot 24h close"
+msgstr ""
+
+msgid "Crypto spot last trade from one exchange; not an aggregate price."
+msgstr ""
+
+msgid "Crypto spot ticker"
+msgstr ""
+
+msgid ""
+"Crypto spot ticker from one exchange; BTC base only, not an aggregate price."
+msgstr ""
+
+msgid "Crypto spot ticker, BTC only"
+msgstr ""
+
+msgid "Crypto/fiat conversion"
+msgstr ""
+
+msgid ""
+"Crypto/fiat conversion rate for one base unit; not an exchange trade or live "
+"market price."
+msgstr ""
+
+msgid "Daily FX reference rates"
+msgstr ""
+
+msgid ""
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
 msgstr ""
 
 msgid "Default"
@@ -96,6 +137,9 @@ msgstr ""
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
+msgid "Example"
+msgstr ""
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 
@@ -106,6 +150,9 @@ msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 
 msgid "Format"
+msgstr ""
+
+msgid "Format help"
 msgstr ""
 
 msgid "Format preview (example)"
@@ -262,6 +309,12 @@ msgstr ""
 msgid "Reset invalid configuration"
 msgstr ""
 
+msgid "Reset to provider default"
+msgstr ""
+
+msgid "Retired, not requestable"
+msgstr ""
+
 msgid "Row request after provider minimum"
 msgstr ""
 
@@ -365,22 +418,16 @@ msgstr ""
 msgid "days"
 msgstr ""
 
+msgid "divided by 1,000, with 0 to 8 decimals, for example {mv3}"
+msgstr ""
+
 msgid "formatted in moscow time"
 msgstr ""
 
 msgid "formatted in moscow time as segment characters"
 msgstr ""
 
-msgid "formatted value with 0 decimals"
-msgstr ""
-
-msgid "formatted value with 1 decimal"
-msgstr ""
-
-msgid "formatted value with 2 decimals"
-msgstr ""
-
-msgid "formatted value with 8 decimals"
+msgid "formatted value with 0 to 8 decimals, for example {v3}"
 msgstr ""
 
 msgid "formatted value with defaults"
@@ -402,6 +449,12 @@ msgid "min"
 msgstr ""
 
 msgid "minutes"
+msgstr ""
+
+msgid "multiplied by 1,000, with 0 to 8 decimals, for example {kv3}"
+msgstr ""
+
+msgid "multiplied by 100,000,000, with 0 to 8 decimals, for example {satv3}"
 msgstr ""
 
 msgid "raw value without additional formatting"

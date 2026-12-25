@@ -10,11 +10,12 @@ import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { checkCadenceLocale, checkCadenceLocaleGeometry } from "./prefs-cadence-locale.js";
 import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
+import { checkProviderAndFormatHelp } from "./prefs-provider-help-smoke.js";
 const DOMAIN = "gnome-shell-market-quotes";
-const [directory, expected] = ARGV;
+const [directory, expected, language] = ARGV;
 assert(
-  directory !== undefined && expected !== undefined,
-  "Expected locale directory and translation",
+  directory !== undefined && expected !== undefined && language !== undefined,
+  "Expected locale directory, translation and language code",
 );
 Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
@@ -150,18 +151,19 @@ try {
   const allocatedWidth = formatEntry.get_width();
   assert(allocatedWidth > 0 && statusRow.get_width() > 0, "Expanded controls are not allocated");
   const expandedWidth = window.get_width();
+  // Order controls are icon-only; their translated tooltips double as accessible names.
   const orderButtons = widgets.filter(
     (widget): widget is Gtk.Button =>
       widget instanceof Gtk.Button &&
       [translate("Move up"), translate("Move down"), translate("Remove")].includes(
-        widget.label ?? "",
+        widget.tooltip_text ?? "",
       ),
   );
   assert(orderButtons.length === 3, "Translated indicator order buttons missing");
   logDraftGeometry("expanded", expected, content, window, [
     { name: "status", widget: statusRow },
     { name: "Format", widget: formatEntry },
-    ...orderButtons.map((widget) => ({ name: widget.label ?? "Order-button", widget })),
+    ...orderButtons.map((widget) => ({ name: widget.tooltip_text ?? "Order-button", widget })),
   ]);
   const bounds = [formatEntry, statusRow, ...orderButtons].map((widget) =>
     horizontalBounds(widget, content),
@@ -301,10 +303,26 @@ try {
     ),
     "Translated documentation link missing",
   );
+  // Format help is a nested disclosure beneath the field, not a hover-only tooltip.
   assert(
-    restoredFormat.tooltip_text?.includes(translate("Quote currency code")) === true,
-    "Translated format tooltip missing",
+    currentWidgets.some(
+      (widget) =>
+        widget instanceof Adw.ExpanderRow &&
+        widget.get_name() === "format-help" &&
+        widget.title === translate("Format help"),
+    ),
+    "Translated format help disclosure missing",
   );
+  assert(
+    currentWidgets.some(
+      (widget) =>
+        widget instanceof Adw.ActionRow && widget.subtitle === translate("Quote currency code"),
+    ),
+    "Translated format help placeholder missing",
+  );
+  // Provider popup, expanded Format help and cadence/order geometry in this locale, on a fresh window.
+  settings.set_strv("indicators", [initial]);
+  await checkProviderAndFormatHelp(settings, translate, language);
   print("MARKET_QUOTES_LOCALE_SMOKE_OK");
 } finally {
   settings.set_strv("indicators", [initial]);
