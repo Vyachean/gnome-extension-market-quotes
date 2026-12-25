@@ -722,7 +722,8 @@ function formatHelpState(
 
 /**
  * Real X11 keyboard path: focuses the Format field, Tabs with xdotool until the mapped Format help header
- * has focus, then presses Return to expand and Space to collapse, checking focus and state after each press.
+ * has focus, then presses Return to expand and a second Return to collapse. GtkListBox activates a row
+ * with Return (row-activated), so no extra key binding is assumed; focus and state are checked after each press.
  */
 async function checkFormatHelpKeyboard(
   help: Adw.ExpanderRow,
@@ -766,16 +767,16 @@ async function checkFormatHelpKeyboard(
     isWithin(window.get_focus(), header),
     `Format help header lost focus after Return: ${formatHelpState("return-focus", window, help, header)}`,
   );
-  await xdotool("key", "space");
+  await xdotool("key", "Return");
   await waitFor(
     () => !help.expanded,
-    `Real Space did not collapse Format help: ${formatHelpState("space-failed", window, help, header)}`,
+    `Second real Return did not collapse Format help: ${formatHelpState("return-collapse-failed", window, help, header)}`,
   );
   await settle();
-  print(formatHelpState("space-collapsed", window, help, header));
+  print(formatHelpState("return-collapsed", window, help, header));
   assert(
     isWithin(window.get_focus(), header),
-    `Format help header lost focus after Space: ${formatHelpState("space-focus", window, help, header)}`,
+    `Format help header lost focus after collapsing Return: ${formatHelpState("return-collapse-focus", window, help, header)}`,
   );
 }
 
@@ -818,12 +819,22 @@ async function checkFormatHelpMouse(
     `Real mouse click did not expand Format help: ${formatHelpState("click-failed", window, help, header)}`,
   );
   await settle();
+  print(formatHelpState("mouse-expanded", window, help, header));
+  assert(
+    isWithin(window.get_focus(), header),
+    `Format help header lost focus after a real mouse expand: ${formatHelpState("mouse-expand-focus", window, help, header)}`,
+  );
   await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
   await waitFor(
     () => !help.expanded,
     `Real mouse click did not collapse Format help: ${formatHelpState("click-collapse-failed", window, help, header)}`,
   );
+  await settle();
   print(formatHelpState("mouse-collapsed", window, help, header));
+  assert(
+    isWithin(window.get_focus(), header),
+    `Format help header lost focus after a real mouse collapse: ${formatHelpState("mouse-collapse-focus", window, help, header)}`,
+  );
 }
 
 function cadenceAmount(root: Gtk.Widget, translate: Translate): Gtk.Entry {
@@ -901,18 +912,10 @@ function capturePreferences(window: Gtk.Window, path: string): void {
     width > 0 && height > 0 && width <= window.get_width() && height <= window.get_height(),
     `Preferences capture ${width}x${height} is not bounded by the ${window.get_width()}x${window.get_height()} window`,
   );
-  // Sample the downloaded pixels: a blank render has one colour everywhere.
-  const stride = width * 4;
-  const pixels = new Uint8Array(stride * height);
-  texture.download(pixels, stride);
-  let varied = false;
-  for (let offset = 4; offset + 2 < pixels.length && !varied; offset += 4 * 37) {
-    varied =
-      pixels[offset] !== pixels[0] ||
-      pixels[offset + 1] !== pixels[1] ||
-      pixels[offset + 2] !== pixels[2];
-  }
-  assert(varied, `Preferences capture ${path} is blank`);
+  // Non-blank pixels are checked on the saved PNG by the Python screenshots step.
+  print(
+    `PROVIDER_CAPTURE_SIZE ${width}x${height} window=${window.get_width()}x${window.get_height()}`,
+  );
   assert(texture.save_to_png(path), `Could not write expanded preferences capture ${path}`);
 }
 
