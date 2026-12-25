@@ -28,7 +28,7 @@ export function translateProviderClassDescription(
       ),
     "daily-reference-rate": () =>
       translate(
-        "Daily official fiat reference rates from one source; not live and not an exchange trade.",
+        "Daily official-source currency reference rates; not live and not an exchange trade.",
       ),
     "exchange-24h-close": () =>
       translate(

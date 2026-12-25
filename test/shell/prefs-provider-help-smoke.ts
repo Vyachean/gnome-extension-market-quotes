@@ -17,6 +17,13 @@ import { logDraftGeometry } from "./layout-diagnostic.js";
 
 type Translate = (message: string) => string;
 
+interface Mounted {
+  readonly controller: PreferencesController;
+  readonly page: Adw.PreferencesPage;
+  // oxlint-disable-next-line typescript/no-deprecated
+  readonly window: Adw.PreferencesWindow;
+}
+
 /** Longer than the controller's text quiet period, so a debounced write has time to happen. */
 const COMMIT_QUIET_MS = 700;
 /** Compact cadence controls: the unit abbreviation must stay narrow in the expanded row. */
@@ -65,6 +72,23 @@ async function waitFor(condition: () => boolean, message: string): Promise<void>
     await settle();
   }
   assert(condition(), message);
+}
+
+/**
+ * Waits until every widget has a nonzero allocation that is unchanged across two polls.
+ * Mapping happens before layout, so a mapped popup can still report 0px for a while.
+ */
+async function waitForSettledSizes(widgets: readonly Gtk.Widget[], message: string): Promise<void> {
+  let previous = "";
+  await waitFor(() => {
+    const current = widgets
+      .map((widget) => `${widget.get_width()}x${widget.get_height()}`)
+      .join(" ");
+    const allocated = widgets.every((widget) => widget.get_width() > 0 && widget.get_height() > 0);
+    const settled = allocated && current === previous;
+    previous = current;
+    return settled;
+  }, message);
 }
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
@@ -156,23 +180,30 @@ function providerPopover(combo: Adw.ComboRow): Gtk.Popover {
   );
 }
 
-async function checkProviderPopup(
+/** Logs the measured popup geometry so a CI failure shows the actual sizes and states. */
+function logPopupGeometry(
+  locale: string,
   combo: Adw.ComboRow,
+  popover: Gtk.Popover,
+  list: Gtk.ListView,
   content: Gtk.Widget,
-  settings: Gio.Settings,
-  translate: Translate,
-  writes: () => number,
-): Promise<void> {
-  const keys = providerKeys();
-  const baseline = writes();
-  combo.activate();
-  const popover = providerPopover(combo);
-  await waitFor(() => popover.get_mapped(), "Provider popup did not open from the actual row");
-  const list = find(
-    popover,
-    (widget): widget is Gtk.ListView => widget instanceof Gtk.ListView,
-    "provider list",
+  window: Gtk.Window,
+): void {
+  const surface = window.get_surface();
+  const surfaceSize = surface === null ? "none" : `${surface.get_width()}x${surface.get_height()}`;
+  print(
+    `PROVIDER_POPUP_GEOMETRY ${locale} popover=${popover.get_width()}x${popover.get_height()} list=${list.get_width()}x${list.get_height()} content=${content.get_width()}x${content.get_height()} surface=${surfaceSize} mapped=${popover.get_mapped()} row=${combo.get_width()} window=${window.get_width()}x${window.get_height()}`,
   );
+}
+
+/** Checks every model entry's name and tooltip; only representative rows must be mapped and allocated. */
+function checkPopupLabels(
+  popover: Gtk.Popover,
+  keys: readonly string[],
+  translate: Translate,
+): void {
+  // Virtualized rows that are not realized are not assumed mapped, so only these are asserted visible.
+  const representatives = new Set<string | undefined>([keys[0], TARGET_PROVIDER, keys.at(-1)]);
   for (const key of keys) {
     const { description, label } = providerLabelText(key, translate);
     const { apiName } = getProvider(key);
@@ -189,15 +220,50 @@ async function checkProviderPopup(
       subtitle.tooltip_text === description,
       `Popup tooltip for ${apiName} is not the full description`,
     );
-    assert(
-      subtitle.get_width() <= popover.get_width(),
-      `Popup label for ${apiName} widens the popup`,
-    );
+    if (representatives.has(key)) {
+      assert(title.get_mapped() && subtitle.get_mapped(), `Popup row for ${apiName} is not mapped`);
+      assert(
+        subtitle.get_width() > 0 && subtitle.get_width() <= popover.get_width(),
+        `Popup label for ${apiName} is ${subtitle.get_width()}px in a ${popover.get_width()}px popup`,
+      );
+    }
   }
+}
+
+async function checkProviderPopup(
+  combo: Adw.ComboRow,
+  content: Gtk.Widget,
+  settings: Gio.Settings,
+  translate: Translate,
+  writes: () => number,
+  window: Gtk.Window,
+  locale: string,
+): Promise<void> {
+  const keys = providerKeys();
+  const baseline = writes();
+  combo.activate();
+  const popover = providerPopover(combo);
+  await waitFor(() => popover.get_mapped(), "Provider popup did not open from the actual row");
+  const list = find(
+    popover,
+    (widget): widget is Gtk.ListView => widget instanceof Gtk.ListView,
+    "provider list",
+  );
+  await waitForSettledSizes(
+    [popover, list, content],
+    "Provider popup, list or preferences content never received a nonzero allocation",
+  );
+  checkPopupLabels(popover, keys, translate);
   const popupWidth = popover.get_width();
+  const contentWidth = content.get_width();
+  logPopupGeometry(locale, combo, popover, list, content, window);
   assert(
-    popupWidth > 0 && popupWidth <= content.get_width(),
-    `Provider popup is ${popupWidth}px, wider than the ${content.get_width()}px preferences content`,
+    popupWidth > 0 && popupWidth <= contentWidth,
+    `Provider popup is ${popupWidth}px, wider than the ${contentWidth}px preferences content`,
+  );
+  assert(
+    list.get_width() > 0 && list.get_width() <= popupWidth,
+    `Provider list is ${list.get_width()}px in a ${popupWidth}px popup`,
   );
   // Closing without choosing leaves the saved document untouched.
   popover.popdown();
@@ -298,6 +364,10 @@ async function checkFormatHelpExpanded(
   );
 }
 
+/**
+ * Tabs to the focused disclosure control inside Format help, then activates that control through
+ * GTK's native widget activation (the path Enter or Space takes) and verifies both toggles.
+ */
 async function checkFormatHelpKeyboard(
   help: Adw.ExpanderRow,
   formatEntry: Adw.EntryRow,
@@ -306,18 +376,22 @@ async function checkFormatHelpKeyboard(
   help.expanded = false;
   await waitFor(() => !help.expanded, "Format help did not collapse");
   formatEntry.grab_focus();
-  let reached = false;
-  for (let step = 0; step < 120 && !reached; step += 1) {
+  let disclosure: Gtk.Widget | null = null;
+  for (let step = 0; step < 120 && disclosure === null; step += 1) {
     if (!window.child_focus(Gtk.DirectionType.TAB_FORWARD)) {
       break;
     }
     const focus = window.get_focus();
-    reached = focus !== null && (focus === help || help.is_ancestor(focus));
+    if (focus !== null && (focus === help || focus.is_ancestor(help))) {
+      disclosure = focus;
+    }
   }
-  assert(reached, "Collapsed Format help is not keyboard reachable");
-  assert(help.activate(), "Format help does not respond to keyboard activation");
+  assert(disclosure !== null, "Collapsed Format help is not keyboard reachable");
+  assert(window.get_focus() === disclosure, "Format help disclosure lost focus before activation");
+  assert(disclosure.activate(), "Focused Format help disclosure does not respond to activation");
   await waitFor(() => help.expanded, "Keyboard activation did not expand Format help");
-  assert(help.activate(), "Format help does not respond to keyboard collapse");
+  assert(window.get_focus() === disclosure, "Format help disclosure lost focus after expanding");
+  assert(disclosure.activate(), "Focused Format help disclosure does not respond to collapse");
   await waitFor(() => !help.expanded, "Keyboard activation did not collapse Format help");
 }
 
@@ -344,7 +418,7 @@ function checkCadenceAndOrder(
       widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector",
     "cadence unit",
   );
-  const reset = button(first, "Reset to provider default");
+  const reset = button(first, translate("Reset to provider default"));
   const unitBounds = box(unit, content, "unit");
   assert(unit.get_width() <= NARROW_UNIT_MAX_PX, `Cadence unit is ${unit.get_width()}px wide`);
   assertAligned(
@@ -393,40 +467,18 @@ function capturePreferences(window: Gtk.Window, path: string): void {
   assert(texture.save_to_png(path), `Could not write expanded preferences capture ${path}`);
 }
 
-/** Real close and reopen: the saved document keeps only the provider choice, and the default stays unstored. */
-async function reopenEditor(
+/** Mounts a fresh preferences window with its own controller, as opening the preferences does. */
+async function mountWindow(settings: Gio.Settings, translate: Translate): Promise<Mounted> {
   // oxlint-disable-next-line typescript/no-deprecated
-  window: Adw.PreferencesWindow,
-  page: Adw.PreferencesPage,
-  settings: Gio.Settings,
-  translate: Translate,
-  shownAmount: string,
-): Promise<PreferencesController> {
-  const [raw] = settings.get_strv("indicators");
-  assert(
-    raw !== undefined && !raw.includes("update_interval"),
-    "Close stored the provider default",
-  );
-  const reopenPage = new Adw.PreferencesPage({ title: translate("Indicators") });
+  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
+  const page = new Adw.PreferencesPage({ title: translate("Indicators") });
   // oxlint-disable-next-line typescript/no-deprecated
-  window.remove(page);
-  // oxlint-disable-next-line typescript/no-deprecated
-  window.add(reopenPage);
-  const controller = new PreferencesController(settings, translate, reopenPage);
-  const [reopened] = rows(reopenPage);
-  assert(reopened !== undefined, "Reopened provider editor missing");
-  reopened.expanded = true;
-  await settle();
-  assert(
-    cadenceAmount(reopened, translate).text === shownAmount,
-    "Reopen did not show the provider default",
-  );
-  const [afterReopen] = settings.get_strv("indicators");
-  assert(
-    afterReopen !== undefined && !afterReopen.includes("update_interval"),
-    "Reopen stored the default",
-  );
-  return controller;
+  window.add(page);
+  const controller = new PreferencesController(settings, translate, page);
+  window.connect("close-request", () => controller.close());
+  window.present();
+  await waitFor(() => window.get_mapped(), "Provider fixture window not mapped");
+  return { controller, page, window };
 }
 
 /** Optional expanded-preferences PNG; only the screenshot run sets the directory. */
@@ -437,9 +489,85 @@ function captureIfRequested(window: Gtk.Window, locale: string): void {
   }
 }
 
+/** Exercises the first window's popup, Format help, cadence and order; returns the shown provider default. */
+async function checkInitialWindow(
+  initial: Mounted,
+  settings: Gio.Settings,
+  translate: Translate,
+  locale: string,
+  writes: () => number,
+): Promise<string> {
+  const { page, window } = initial;
+  const [first, second] = rows(page);
+  assert(first !== undefined && second !== undefined, "Expected two indicator editors");
+  first.expanded = true;
+  await settle();
+  const content = window.get_child();
+  assert(content !== null, "Preferences content missing");
+  await waitForSettledSizes([window, content], "Preferences window never received a layout");
+  const combo = find(
+    first,
+    (widget): widget is Adw.ComboRow =>
+      widget instanceof Adw.ComboRow && widget.title === translate("Provider"),
+    "Provider",
+  );
+  await checkProviderPopup(combo, content, settings, translate, writes, window, locale);
+  const formatEntry = find(
+    first,
+    (widget): widget is Adw.EntryRow =>
+      widget instanceof Adw.EntryRow && widget.title === translate("Format"),
+    "Format",
+  );
+  const help = checkFormatHelp(first, translate);
+  await checkFormatHelpExpanded(help, content, translate);
+  await checkFormatHelpKeyboard(help, formatEntry, window);
+  checkCadenceAndOrder(first, content, translate, locale, window);
+  second.expanded = true;
+  await settle();
+  first.expanded = false;
+  await settle();
+  const secondUp = button(second, translate("Move up"));
+  const secondDown = button(second, translate("Move down"));
+  assert(secondUp.sensitive && !secondDown.sensitive, "Last indicator move-down boundary is wrong");
+  second.expanded = false;
+  first.expanded = true;
+  await settle();
+  return cadenceAmount(first, translate).text;
+}
+
+/** Checks a freshly mounted window: the saved provider default is still unstored and displayed correctly. */
+async function checkReopened(
+  reopened: Mounted,
+  settings: Gio.Settings,
+  translate: Translate,
+  locale: string,
+  shownAmount: string,
+): Promise<void> {
+  const [reopenedFirst] = rows(reopened.page);
+  assert(reopenedFirst !== undefined, "Reopened provider editor missing");
+  reopenedFirst.expanded = true;
+  await settle();
+  const reopenedContent = reopened.window.get_child();
+  assert(reopenedContent !== null, "Reopened preferences content missing");
+  await waitForSettledSizes(
+    [reopened.window, reopenedContent],
+    "Reopened preferences window never received a layout",
+  );
+  assert(
+    cadenceAmount(reopenedFirst, translate).text === shownAmount,
+    "Reopen did not show the provider default",
+  );
+  const [afterReopen] = settings.get_strv("indicators");
+  assert(
+    afterReopen !== undefined && !afterReopen.includes("update_interval"),
+    "Reopen stored the default",
+  );
+  captureIfRequested(reopened.window, locale);
+}
+
 /**
  * Real GTK fixture: opens the provider popup, expands Format help and checks cadence/order geometry,
- * then closes and reopens the editor to prove the provider default is not stored.
+ * then closes the mapped window and opens a fresh one to prove the provider default is not stored.
  */
 export async function checkProviderAndFormatHelp(
   settings: Gio.Settings,
@@ -453,61 +581,22 @@ export async function checkProviderAndFormatHelp(
     writeCount += 1;
   });
   const writes = (): number => writeCount;
-  // oxlint-disable-next-line typescript/no-deprecated
-  const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
-  const page = new Adw.PreferencesPage({ title: translate("Indicators") });
-  // oxlint-disable-next-line typescript/no-deprecated
-  window.add(page);
-  let controller = new PreferencesController(settings, translate, page);
-  window.connect("close-request", () => controller.close());
-  window.present();
+  let open: Mounted | null = null;
   try {
-    await waitFor(() => window.get_mapped(), "Provider fixture window not mapped");
-    const [first, second] = rows(page);
-    assert(first !== undefined && second !== undefined, "Expected two indicator editors");
-    first.expanded = true;
-    await settle();
-    const content = window.get_child();
-    assert(content !== null, "Preferences content missing");
-    const combo = find(
-      first,
-      (widget): widget is Adw.ComboRow =>
-        widget instanceof Adw.ComboRow && widget.title === translate("Provider"),
-      "Provider",
-    );
-    await checkProviderPopup(combo, content, settings, translate, writes);
-    const formatEntry = find(
-      first,
-      (widget): widget is Adw.EntryRow =>
-        widget instanceof Adw.EntryRow && widget.title === translate("Format"),
-      "Format",
-    );
-    const help = checkFormatHelp(first, translate);
-    await checkFormatHelpExpanded(help, content, translate);
-    await checkFormatHelpKeyboard(help, formatEntry, window);
-    checkCadenceAndOrder(first, content, translate, locale, window);
-    second.expanded = true;
-    await settle();
-    first.expanded = false;
-    await settle();
-    const secondUp = button(second, translate("Move up"));
-    const secondDown = button(second, translate("Move down"));
-    assert(
-      secondUp.sensitive && !secondDown.sensitive,
-      "Last indicator move-down boundary is wrong",
-    );
-    second.expanded = false;
-    first.expanded = true;
-    await settle();
-    const shownAmount = cadenceAmount(first, translate).text;
-    controller.close();
-    controller = await reopenEditor(window, page, settings, translate, shownAmount);
-    captureIfRequested(window, locale);
-    controller.close();
+    const initial = await mountWindow(settings, translate);
+    open = initial;
+    const shownAmount = await checkInitialWindow(initial, settings, translate, locale, writes);
+    // A real window close runs close-request, which flushes and closes the controller.
+    initial.window.close();
+    assert(!initial.window.get_mapped(), "Preferences window stayed mapped after close");
+    open = null;
+    const reopened = await mountWindow(settings, translate);
+    open = reopened;
+    await checkReopened(reopened, settings, translate, locale, shownAmount);
   } finally {
-    controller.close();
+    open?.controller.close();
     settings.disconnect(settingsSignal);
     settings.set_strv("indicators", before);
-    window.destroy();
+    open?.window.destroy();
   }
 }

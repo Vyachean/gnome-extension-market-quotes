@@ -121,8 +121,8 @@ msgid "Daily FX reference rates"
 msgstr ""
 
 msgid ""
-"Daily official fiat reference rates from one source; not live and not an "
-"exchange trade."
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
 msgstr ""
 
 msgid "Default"

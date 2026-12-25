@@ -68,11 +68,30 @@ await test("short labels name the asset type and keep the not-live or individual
     translateProviderClass("daily-reference-rate", identity),
     "Daily FX reference rates",
   );
+  assert.equal(
+    translateProviderClassDescription("daily-reference-rate", identity),
+    "Daily official-source currency reference rates; not live and not an exchange trade.",
+  );
   assert.match(translateProviderClassDescription("daily-reference-rate", identity), /not live/u);
   assert.match(
     translateProviderClassDescription("individual-market-ticker", identity),
     /not an aggregate/u,
   );
+});
+
+await test("every active data-type class has a short label and a not-live or individual description", () => {
+  for (const dataClass of new Set(
+    Object.keys(Providers).map((key) => providerDataClass(key) ?? "retired"),
+  )) {
+    if (dataClass === "retired") {
+      continue;
+    }
+    const label = translateProviderClass(dataClass, identity);
+    const description = translateProviderClassDescription(dataClass, identity);
+    assert.ok(label.length <= 40, `label too long for ${dataClass}: ${label}`);
+    assert.match(description, /\bnot\b/u, `description omits its limit for ${dataClass}`);
+    assert.match(description, /\.$/u, `description is not a full sentence for ${dataClass}`);
+  }
 });
 
 await test("no data-type label claims stock or derivative data", () => {

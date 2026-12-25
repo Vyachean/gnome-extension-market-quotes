@@ -132,10 +132,10 @@ msgid "Daily FX reference rates"
 msgstr "Tasas de referencia FX diarias"
 
 msgid ""
-"Daily official fiat reference rates from one source; not live and not an "
-"exchange trade."
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
 msgstr ""
-"Tasas oficiales diarias de referencia fiat de una fuente; no son en vivo ni "
+"Tipos de referencia diarios de divisas de fuentes oficiales; no son en vivo ni "
 "una operación en bolsa."
 
 msgid "Default"

@@ -9,6 +9,11 @@ on:
       - test/shell/capture-boundary.ts
       - test/shell/capture-screenshots.ts
       - test/shell/capture-session.sh
+      - test/shell/run.sh
+      - test/shell/prefs-smoke.ts
+      - test/shell/prefs-provider-help-smoke.ts
+      - test/shell/layout-diagnostic.ts
+      - src/prefs/**
 
 permissions:
   contents: read
@@ -131,6 +136,26 @@ jobs:
               exported = Path('artifacts/screenshots') / name
               first.save(exported)
               print(f'{name}: {first.width}x{first.height}; independent decoded pixels match')
+
+          # The expanded provider/Format help window is written by the prefs fixture in each run.
+          # Its exact pixels are not compared: only presence, decoded content and geometry are required.
+          expanded_name = 'preferences-expanded-en.png'
+          expanded_sizes = []
+          for run in ('run-1', 'run-2'):
+              expanded_path = Path('artifacts/screenshots') / run / expanded_name
+              assert expanded_path.is_file(), f'{expanded_path} was not written'
+              expanded = Image.open(expanded_path)
+              expanded.load()
+              expanded = expanded.convert('RGB')
+              assert 360 <= expanded.width <= monitor_width, (run, expanded.size)
+              assert 400 <= expanded.height <= monitor_height, (run, expanded.size)
+              low, high = expanded.convert('L').getextrema()
+              assert low != high, f'{run} {expanded_name} is blank or uniform'
+              expanded_sizes.append(expanded.size)
+              if run == 'run-1':
+                  expanded.save(Path('artifacts/screenshots') / 'preferences-expanded.png')
+          assert expanded_sizes[0] == expanded_sizes[1], ('expanded capture size differs', expanded_sizes)
+          print(f'{expanded_name}: {expanded_sizes[0][0]}x{expanded_sizes[0][1]}; both runs decoded nonblank with matching geometry')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
