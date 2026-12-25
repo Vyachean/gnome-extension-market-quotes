@@ -129,14 +129,23 @@ export function configureTargets(
   activeUrl: string | undefined,
   cancel: () => void,
   clearAge: () => void,
+  now: number,
 ): Target[] {
   const next = collectTargets(provider, subscribers);
   const urls = retainTargetState(next, history, queue, intents, attempts, due, completed);
   const cadence = effectiveCadence(next);
+  // A pair with no retained quote on an already-fetched URL is acquired now, paced as usual.
+  // The shared request also serves existing subscribers of that URL.
+  const acquiring = new Set(
+    next
+      .filter((target) => completed.has(target.url) && !history.hasQuoteFor(target))
+      .map((target) => target.url),
+  );
   for (const target of next) {
     const last = completed.get(target.url);
     if (last !== undefined) {
-      due.set(target.url, last + (cadence.get(target.url) ?? target.interval));
+      const cadenceDue = last + (cadence.get(target.url) ?? target.interval);
+      due.set(target.url, acquiring.has(target.url) ? now : cadenceDue);
     }
   }
   if (next.length === 0 || (activeUrl !== undefined && !urls.has(activeUrl))) {
@@ -151,6 +160,19 @@ export function configureTargets(
     }
   }
   return next;
+}
+
+/** Extension disable: drop queued intents, due times and transient errors; keep cadence and quotes. */
+export function clearLiveState(
+  queue: RefreshQueue,
+  intents: Set<string>,
+  due: Map<string, number>,
+  history: QuoteHistory,
+): void {
+  due.clear();
+  queue.clear();
+  intents.clear();
+  history.clearErrors();
 }
 
 export function sameTargets(left: readonly Target[], right: readonly Target[]): boolean {

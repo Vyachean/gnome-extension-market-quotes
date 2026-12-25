@@ -5,6 +5,8 @@ import type { Subscriber } from "../../src/poll-types.js";
 import { getProvider } from "../../src/providers/index.js";
 import { activeSourceCount } from "../../src/timeouts.js";
 import { checkInFlightCancellation } from "./lifecycle-cadence-inflight.js";
+import { checkRestoreCases } from "./lifecycle-restore-cases.js";
+import { checkFixtureTransport } from "./fixture-transport-check.js";
 import {
   assert,
   BTC_INTERVAL_SECONDS,
@@ -48,9 +50,24 @@ interface ScenarioOptions {
   restore?: RestoreOptions;
 }
 
+/** Actual measured virtual times and counts from the owner-row restore, printed as evidence. */
+interface Measured {
+  controlUsdMs: number[];
+  disableAtMs: number;
+  receiptsAfterRestore: number;
+  receiptsBeforeDisable: number;
+  requestsWhileDisabled: number;
+  restoreAtMs: number;
+  restoredBtcMs: number[];
+  restoredUsdMs: number[];
+}
+
 interface Run {
   requests: RequestRecord[];
   prices: PriceRecord[];
+  /** Virtual times at which the controlled suspend and restore actually ran. */
+  suspendedAt?: number;
+  restoredAt?: number;
 }
 
 const DEFAULT_RESTORE: RestoreOptions = { usd: true, usdSeconds: USD_GEL_INTERVAL_SECONDS };
@@ -79,18 +96,21 @@ async function runScenario(options: ScenarioOptions): Promise<Run> {
     () => clock.now,
   );
   const initial = pairs(clock, prices, DEFAULT_RESTORE);
+  const run: Run = { prices, requests };
   try {
     loop.setSubscribers(initial, "cadence-regression");
     await runUntil(timer, clock, 0, RECONFIGURE_MS);
-    // Popup open/close and general reconfiguration re-deliver the same subscribers.
+    // A settings reconfigure re-delivers the same subscribers; it is not a popup open/close.
     loop.setSubscribers(initial, "cadence-regression");
     if (options.disable) {
       await runUntil(timer, clock, RECONFIGURE_MS + STEP_MS, LOCK_MS);
       // Mirrors production disable: actors are released, then ApiService.destroy -> PollLoop.suspend.
+      run.suspendedAt = clock.now;
       loop.suspend();
       await runUntil(timer, clock, LOCK_MS + STEP_MS, UNLOCK_MS - STEP_MS);
       clock.now = UNLOCK_MS;
       // Mirrors enable: a new IndicatorCollection calls ApiService.setSubscribers with new subscribers.
+      run.restoredAt = clock.now;
       loop.setSubscribers(
         pairs(clock, prices, options.restore ?? DEFAULT_RESTORE),
         "cadence-regression",
@@ -104,7 +124,7 @@ async function runScenario(options: ScenarioOptions): Promise<Run> {
     setPollTimerForTests(undefined);
   }
   assert(activeSourceCount() === 0, "Lifecycle regression left GLib sources running");
-  return { prices, requests };
+  return run;
 }
 
 function btcAfter(run: Run): RequestRecord[] {
@@ -119,7 +139,7 @@ function lastPriceBefore(prices: readonly PriceRecord[], base: string, time: num
 }
 
 /** Owner rows: BTC/USD 1h and USD/GEL 6h, disabled inside the window and restored promptly. */
-async function checkOwnerRestore(): Promise<void> {
+async function checkOwnerRestore(): Promise<Measured> {
   const control = await runScenario({ disable: false });
   const restored = await runScenario({ disable: true });
   const [first, second] = requestsFor(control.requests, "USD");
@@ -168,6 +188,20 @@ async function checkOwnerRestore(): Promise<void> {
       `${base} replay did not preserve the original quote and receipt time`,
     );
   }
+  return {
+    controlUsdMs: requestsFor(control.requests, "USD").map((request) => request.at),
+    disableAtMs: restored.suspendedAt ?? -1,
+    receiptsAfterRestore: restored.prices.filter((price) => price.at >= UNLOCK_MS).length,
+    receiptsBeforeDisable: restored.prices.filter((price) => price.at <= LOCK_MS).length,
+    requestsWhileDisabled: restored.requests.filter(
+      (request) => request.at > LOCK_MS && request.at < UNLOCK_MS,
+    ).length,
+    restoreAtMs: restored.restoredAt ?? -1,
+    restoredBtcMs: btcAfter(restored).map((request) => request.at),
+    restoredUsdMs: requestsFor(restored.requests, "USD")
+      .filter((request) => request.at >= UNLOCK_MS)
+      .map((request) => request.at),
+  };
 }
 
 /** Overdue at re-enable under a changed cadence: the target is due now, from its last success. */
@@ -213,17 +247,13 @@ async function checkRemovedTargetRestore(): Promise<void> {
 }
 
 export async function checkLifecycleCadence(): Promise<void> {
-  await checkOwnerRestore();
+  const owner = await checkOwnerRestore();
   await checkChangedCadenceRestore();
   await checkRemovedTargetRestore();
   await checkInFlightCancellation();
-  print(
-    `GJS_LIFECYCLE_CADENCE_OK ${JSON.stringify({
-      lockMs: LOCK_MS,
-      unlockMs: UNLOCK_MS,
-      usdGelDeadlineMs: USD_GEL_MS,
-    })}`,
-  );
+  await checkRestoreCases();
+  await checkFixtureTransport();
+  print(`GJS_LIFECYCLE_CADENCE_OK ${JSON.stringify(owner)}`);
 }
 
 await checkLifecycleCadence();

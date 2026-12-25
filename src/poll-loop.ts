@@ -3,7 +3,7 @@ import * as HTTP from "./http.js";
 import { CircuitBreaker, toError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { Subscriber, Target } from "./poll-types.js";
-import { configureTargets } from "./poll-targets.js";
+import { clearLiveState, configureTargets } from "./poll-targets.js";
 import { QuoteHistory } from "./quote-history.js";
 import * as PollConstants from "./poll-constants.js";
 import { RefreshQueue } from "./refresh-queue.js";
@@ -76,14 +76,12 @@ export class PollLoop {
     this.cancellable = undefined;
     active?.cancel();
   }
-  /** Extension disable: stop I/O and callbacks, keep same-process cadence and last quote. */
+  /** Extension disable: stop I/O and callbacks; keep cadence, last valid quote and cooldowns. */
   public suspend(): void {
     this.cancelRequest();
     this.ageTimer.clear();
     this.targets = [];
-    this.due.clear();
-    this.refreshQueue.clear();
-    this.refreshIntents.clear();
+    clearLiveState(this.refreshQueue, this.refreshIntents, this.due, this.history);
   }
 
   /** Forget all per-URL state, including cadence, history and attempts. */
@@ -111,6 +109,7 @@ export class PollLoop {
       () => {
         this.ageTimer.clear();
       },
+      this.now(),
     );
     this.targets = next;
     if (next.length === 0) {

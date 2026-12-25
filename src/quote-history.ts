@@ -49,6 +49,24 @@ export class QuoteHistory {
     this.entries.clear();
   }
 
+  /**
+   * Extension disable: drop transient error objects (which may carry foreign cause chains)
+   * and keep only the bounded last valid quote, its receipt time and staleness.
+   */
+  public clearErrors(): void {
+    for (const [key, entry] of this.entries) {
+      entry.error = undefined;
+      if (entry.prices.length === 0) {
+        this.entries.delete(key);
+      }
+    }
+  }
+
+  /** True when a valid quote for this pair is retained from the same request URL. */
+  public hasQuoteFor(target: Target): boolean {
+    return (this.entryFor(target)?.prices.length ?? 0) > 0;
+  }
+
   public retain(targets: readonly Target[]): void {
     const identities = new Set(targets.map((target) => identityOf(target)));
     for (const [key, entry] of this.entries) {

@@ -1,36 +1,32 @@
 import type Gio from "gi://Gio";
-import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
-import type { LiveIndicator } from "./indicator-access.js";
-import { parseIndicator, type IndicatorOptions } from "../../src/settings.js";
+import type { FixtureTransport } from "./fixture-transport.js";
+import {
+  actor,
+  assertLiveRows,
+  assertRaw,
+  BTC_CURRENCY_QUERY,
+  openPopup,
+  sessionMode,
+  valueLabel,
+  type LifecycleHarness,
+} from "./native-view.js";
+import { transition, type TransitionRecord } from "./native-transition.js";
+import { format } from "../../src/format/format.js";
+import { parseIndicator } from "../../src/settings.js";
 
 /*
- * Test-only native lifecycle checks over the real packaged extension: the exact owner rows are
- * shown by the real panel and popups, then the real session path (screen lock/unlock when the
- * headless Shell exposes the screen shield) or the real extension disable/enable control is
- * observed. Settings and actors are compared before and after. No production API is added, and
- * no Refresh action is clicked, so no refresh request is made from this module.
+ * Test-only native lifecycle checks over the real packaged extension. The owner rows are shown by
+ * the real panel; a Coinbase BTC/USD quote is received through the installed module's PollLoop and
+ * a deterministic fixture transport (no public network). The real extension disable/enable control
+ * (and a screen lock when the headless Shell exposes the screen shield) then runs over that same
+ * received quote. Settings, the received text and the request timeline are measured before and
+ * after each transition. Panel actors are recreated on restore; the popup is opened separately.
  *
- * Not observable in-Shell: network requests and GLib timer counts. ApiService/PollLoop live in the
- * extension module, and a test-side import of src/timeouts.js is a separate instance. Request
- * timing comes from the separate controlled GJS runs in run.sh; this module reports only what the
- * native Shell shows.
+ * The disable/enable control is a positive lifecycle control, not a screen-lock proof. Waits are
+ * real Shell time and are reported as such; the controlled-clock cadence proof is in GJS.
  */
-
-const PREFIX = "market-quotes-indicator-";
-
-/** Helpers owned by shell-smoke.ts; injected so this module does not duplicate the Shell harness. */
-export interface LifecycleHarness {
-  readonly count: (expected: number) => Promise<void>;
-  readonly until: (predicate: () => boolean, description: string) => Promise<void>;
-  readonly hasLabel: (index: number, prefix: string) => boolean;
-  readonly live: (index: number) => LiveIndicator;
-  readonly wait: (milliseconds: number) => Promise<void>;
-  readonly toggle: (enabled: boolean) => Promise<void>;
-  readonly isExtensionState: (name: "active" | "inactive") => boolean;
-}
 
 interface ScreenShieldApi {
   readonly lock: (animate: boolean) => void;
@@ -48,162 +44,123 @@ function isScreenShield(value: unknown): value is ScreenShieldApi {
   );
 }
 
-function actor(index: number): unknown {
-  return Main.panel.statusArea[`${PREFIX}${index}`];
+interface Receipt {
+  readonly quoteText: string;
+  readonly requests: number;
 }
 
-function sessionMode(): string | undefined {
-  const session: unknown = Main.sessionMode;
-  if (
-    typeof session !== "object" ||
-    session === null ||
-    !("currentMode" in session) ||
-    typeof session.currentMode !== "string"
-  ) {
-    return undefined;
-  }
-  return session.currentMode;
-}
-
-/** Key-order-insensitive form; JSON omits undefined properties, so an equal option set compares equal. */
-function canonical(options: IndicatorOptions): string {
-  return JSON.stringify(
-    Object.fromEntries(
-      Object.entries(options).toSorted(([left], [right]) => left.localeCompare(right)),
-    ),
-  );
-}
-
-function assertRaw(settings: Gio.Settings, rows: readonly [string, string], message: string): void {
-  const current = settings.get_strv("indicators");
-  assert(current.length === 2 && current[0] === rows[0] && current[1] === rows[1], message);
-}
-
-async function assertLiveRows(
+/** Waits for the BTC/USD value through the installed module's own request path and records it. */
+async function receiveBtcQuote(
   harness: LifecycleHarness,
-  rows: readonly [string, string],
-  message: string,
-): Promise<void> {
-  const { until, hasLabel, live } = harness;
+  fixture: FixtureTransport,
+  placeholder: string,
+): Promise<Receipt> {
+  const { until, ensureOnline } = harness;
+  ensureOnline();
+  const hasBtcRequest = (): boolean =>
+    fixture.requests.some((request) => request.url.includes(BTC_CURRENCY_QUERY));
   await until(
-    () =>
-      hasLabel(0, "BTC/USD") &&
-      hasLabel(1, "USD/GEL") &&
-      canonical(live(0).options) === canonical(parseIndicator(rows[0])) &&
-      canonical(live(1).options) === canonical(parseIndicator(rows[1])),
-    message,
+    () => hasBtcRequest() && valueLabel(0).text !== placeholder && /\d/u.test(valueLabel(0).text),
+    "BTC/USD quote received through the installed module",
   );
+  return {
+    quoteText: valueLabel(0).text,
+    requests: fixture.requests.filter((request) => request.url.includes(BTC_CURRENCY_QUERY)).length,
+  };
 }
 
-/** Opens and closes the real native popup of one indicator; no menu item is activated. */
-async function openPopup(
-  index: number,
-  wait: (milliseconds: number) => Promise<void>,
-): Promise<void> {
-  const button: unknown = actor(index);
-  assert(button instanceof St.Widget && "menu" in button, `Indicator ${index} menu unavailable`);
-  const menu: unknown = button.menu;
-  assert(menu instanceof PopupMenu.PopupMenu, `Indicator ${index} uses a non-native popup`);
-  menu.open();
-  await wait(200);
-  assert(menu.isOpen, `Native popup ${index} did not open`);
-  menu.close();
-  await wait(200);
-  assert(!menu.isOpen, `Native popup ${index} did not close`);
-}
-
-/**
- * One real Shell transition: suspend (lock or disable), require the extension to be inactive with no
- * indicator actors, then resume and require the exact rows to come back in recreated actors.
- */
-async function transition(
-  mode: string,
+/** Real screen lock, only when the headless Shell exposes the screen shield. */
+async function runScreenLock(
+  shield: ScreenShieldApi,
   harness: LifecycleHarness,
+  fixture: FixtureTransport,
   settings: Gio.Settings,
   rows: readonly [string, string],
-  suspend: () => Promise<void>,
-  resume: () => Promise<void>,
-): Promise<void> {
-  const { count, until, wait, isExtensionState } = harness;
-  const before = [actor(0), actor(1)];
-  await suspend();
-  await until(() => isExtensionState("inactive"), `${mode} deactivates the extension`);
-  await count(0);
-  assertRaw(settings, rows, `${mode} changed the raw settings while inactive`);
-  await resume();
-  await until(() => isExtensionState("active"), `${mode} reactivates the extension`);
-  await count(2);
-  await assertLiveRows(harness, rows, `${mode} restored owner options`);
-  assert(actor(0) !== before[0] && actor(1) !== before[1], `${mode} did not recreate panel actors`);
-  assertRaw(settings, rows, `${mode} changed the raw settings after resume`);
-  await openPopup(0, wait);
-  await openPopup(1, wait);
-  assertRaw(settings, rows, `${mode} changed the raw settings after popups`);
+  quoteText: string,
+): Promise<TransitionRecord> {
+  try {
+    return await transition({
+      fixture,
+      harness,
+      mode: "screen-lock",
+      quoteText,
+      resume: () => {
+        shield.deactivate(false);
+        return Promise.resolve();
+      },
+      rows,
+      settings,
+      suspend: () => {
+        shield.lock(false);
+        return Promise.resolve();
+      },
+    });
+  } finally {
+    // Never leave the disposable Shell in the lock screen after a failed check.
+    if (sessionMode() === "unlock-dialog") {
+      shield.deactivate(false);
+      await harness.until(() => sessionMode() !== "unlock-dialog", "best-effort screen unlock");
+    }
+  }
 }
 
 /**
- * Runs the native lifecycle over the exact owner rows. A genuine screen lock runs only when the
- * headless Shell exposes the screen shield; a disable/enable control always runs and is a positive
- * lifecycle control, not a lock/unlock proof.
+ * Runs the native lifecycle over the exact owner rows. The quote is received first, through the
+ * installed module's real request path and the deterministic fixture. A genuine screen lock runs only
+ * when the headless Shell exposes the screen shield; the disable/enable control always runs.
  */
 export async function checkNativeLifecycle(
   settings: Gio.Settings,
   harness: LifecycleHarness,
   rows: readonly [string, string],
+  fixture: FixtureTransport,
 ): Promise<void> {
   const { count, wait, toggle, isExtensionState } = harness;
+  const placeholder = format(undefined, parseIndicator(rows[0]));
   settings.set_strv("indicators", [...rows]);
   await count(2);
   await assertLiveRows(harness, rows, "Native owner labels and exact options");
   assertRaw(settings, rows, "Owner rows changed before native lifecycle");
+  const receipt = await receiveBtcQuote(harness, fixture, placeholder);
   await openPopup(0, wait);
   await openPopup(1, wait);
   assertRaw(settings, rows, "Popup changed the raw settings");
   assert(actor(0) !== undefined && actor(1) !== undefined, "Popup lost an indicator actor");
 
+  const transitions: TransitionRecord[] = [];
   const shield: unknown = Main.screenShield;
   let screenLock = "unavailable";
   if (isScreenShield(shield)) {
     screenLock = "ran";
-    try {
-      await transition(
-        "screen-lock",
-        harness,
-        settings,
-        rows,
-        () => {
-          shield.lock(false);
-          return Promise.resolve();
-        },
-        () => {
-          shield.deactivate(false);
-          return Promise.resolve();
-        },
-      );
-    } finally {
-      // Never leave the disposable Shell in the lock screen after a failed check.
-      if (sessionMode() === "unlock-dialog") {
-        shield.deactivate(false);
-        await harness.until(() => sessionMode() !== "unlock-dialog", "best-effort screen unlock");
-      }
-    }
+    transitions.push(
+      await runScreenLock(shield, harness, fixture, settings, rows, receipt.quoteText),
+    );
   }
-
-  await transition(
-    "disable-enable-control",
-    harness,
-    settings,
-    rows,
-    () => toggle(false),
-    () => toggle(true),
+  transitions.push(
+    await transition({
+      fixture,
+      harness,
+      mode: "disable-enable-control",
+      quoteText: receipt.quoteText,
+      resume: () => toggle(true),
+      rows,
+      settings,
+      suspend: () => toggle(false),
+    }),
   );
   assert(isExtensionState("active"), "Extension not active after native lifecycle");
 
   print(
     `MARKET_QUOTES_NATIVE_LIFECYCLE_OK ${JSON.stringify({
       controlDisableEnable: "positive lifecycle control, not a lock/unlock proof",
+      quote: {
+        btcRequestsBeforeTransitions: receipt.requests,
+        pair: "BTC/USD",
+        receivedText: receipt.quoteText,
+      },
       screenLock,
       screenShieldAvailable: screenLock === "ran",
+      transitions,
     })}`,
   );
 }
