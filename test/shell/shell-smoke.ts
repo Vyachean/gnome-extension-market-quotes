@@ -11,6 +11,8 @@ import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
 import { checkOwnerCadence } from "./owner-cadence-smoke.js";
 import { checkNativeLifecycle } from "./native-lifecycle-smoke.js";
+import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transport.js";
+import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 import { readOwnerRows } from "./owner-rows.js";
 import { liveIndicator } from "./indicator-access.js";
 import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
@@ -251,23 +253,32 @@ export async function run(): Promise<void> {
   const valid: [string, string] = [config("BTC", "GEL"), config("ETH", "USD")];
   try {
     settings.set_boolean("first-run", false);
-    await checkConfig(settings, valid);
     const owner = readOwnerRows();
+    // Runs first so the owner BTC/USD quote is the first Coinbase attempt of this Shell session.
+    const seam = await loadInstalledHttpSeam(installedExtensionPath());
+    const fixture = installFixtureTransport(seam);
+    try {
+      await checkNativeLifecycle(
+        settings,
+        {
+          count,
+          ensureOnline,
+          hasLabel,
+          isExtensionState: (name) =>
+            state() === (name === "active" ? states.active : states.inactive),
+          live: liveIndicator,
+          toggle,
+          until,
+          wait,
+        },
+        owner,
+        fixture,
+      );
+    } finally {
+      fixture.uninstall();
+    }
+    await checkConfig(settings, valid);
     await checkOwnerCadence(settings, { count, hasLabel, live: liveIndicator, until }, owner);
-    await checkNativeLifecycle(
-      settings,
-      {
-        count,
-        hasLabel,
-        isExtensionState: (name) =>
-          state() === (name === "active" ? states.active : states.inactive),
-        live: liveIndicator,
-        toggle,
-        until,
-        wait,
-      },
-      owner,
-    );
     await checkLimit(settings, valid);
     for (let cycle = 0; cycle < 10; cycle += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- test sequential enable/disable cycles

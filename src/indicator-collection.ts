@@ -134,9 +134,13 @@ export class IndicatorCollection {
     this.indicators = [];
   }
 
+  /**
+   * Extension disable only releases the panel actors. Subscriber and cadence state is
+   * suspended by ApiService.destroy afterwards; clearing targets here would be treated
+   * as a genuine settings removal and would erase the last quote and due times.
+   */
   public destroy(): void {
     this.settings.disconnect(this.settingsChangedId);
-    ApiService.setSubscribers([]);
     this.removeAll();
   }
 }
