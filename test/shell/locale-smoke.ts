@@ -276,29 +276,33 @@ try {
   print(
     `LOCALE_ASSERTIONS ${expected} valid-edit=autosaved invalid-feedback=localized invalid-status=localized conflict-status=localized reload=ok restored=ok`,
   );
+  // The conflict reload replaces the editor, so the earlier `widgets` snapshot can hold a detached Format row.
+  const currentWidgets = [...descendants(page)];
+  const restoredFormat = currentWidgets.find(
+    (widget): widget is Adw.EntryRow =>
+      widget instanceof Adw.EntryRow && widget.title === translate("Format"),
+  );
+  assert(restoredFormat !== undefined, "Restored Format editor missing");
   assert(
-    widgets.some(
+    currentWidgets.some(
       (widget) => widget instanceof Gtk.Button && widget.label === translate("Discard and reload"),
     ),
     "Translated reload button missing",
   );
   assert(
-    widgets.some((widget) => widget instanceof Adw.EntryRow && widget.title === translate("Quote")),
+    currentWidgets.some(
+      (widget) => widget instanceof Adw.EntryRow && widget.title === translate("Quote"),
+    ),
     "Translated Quote entry missing",
   );
   assert(
-    widgets.some(
+    currentWidgets.some(
       (widget) => widget instanceof Gtk.LinkButton && widget.label === translate("API Docs"),
     ),
     "Translated documentation link missing",
   );
   assert(
-    widgets.some(
-      (widget) =>
-        widget instanceof Adw.EntryRow &&
-        widget.title === translate("Format") &&
-        widget.tooltip_text?.includes(translate("Quote currency code")) === true,
-    ),
+    restoredFormat.tooltip_text?.includes(translate("Quote currency code")) === true,
     "Translated format tooltip missing",
   );
   print("MARKET_QUOTES_LOCALE_SMOKE_OK");
