@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 09:25+0000\n"
+"POT-Creation-Date: 2026-12-25 09:36+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -85,11 +85,58 @@ msgstr ""
 "A configuração excede o limite de tamanho salvo. Remova um indicador ou "
 "entradas inativas."
 
-msgid "Crypto/fiat conversion rate"
-msgstr "Taxa de conversão cripto/fiat"
+msgid "Crypto market ticker (one venue)"
+msgstr "Ticker de mercado cripto (uma plataforma)"
 
-msgid "Daily reference rate, not live"
-msgstr "Taxa de referência diária, não em tempo real"
+msgid ""
+"Crypto market ticker from one exchange or DEX venue; not an aggregate price."
+msgstr ""
+"Ticker de mercado cripto de uma exchange ou plataforma DEX; não é preço "
+"agregado."
+
+msgid ""
+"Crypto spot 24-hour close from one exchange; not a live trade or aggregate "
+"price."
+msgstr ""
+"Fechamento spot cripto de 24 horas de uma exchange; não é negociação ao vivo "
+"nem preço agregado."
+
+msgid "Crypto spot 24h close"
+msgstr "Fechamento spot cripto de 24 h"
+
+msgid "Crypto spot last trade from one exchange; not an aggregate price."
+msgstr "Última negociação spot cripto de uma exchange; não é preço agregado."
+
+msgid "Crypto spot ticker"
+msgstr "Ticker spot cripto"
+
+msgid ""
+"Crypto spot ticker from one exchange; BTC base only, not an aggregate price."
+msgstr ""
+"Ticker spot cripto de uma exchange; apenas base BTC, não é preço agregado."
+
+msgid "Crypto spot ticker, BTC only"
+msgstr "Ticker spot cripto, somente BTC"
+
+msgid "Crypto/fiat conversion"
+msgstr "Conversão cripto/fiat"
+
+msgid ""
+"Crypto/fiat conversion rate for one base unit; not an exchange trade or live "
+"market price."
+msgstr ""
+"Taxa de conversão cripto/fiat por uma unidade base; não é negociação em "
+"exchange nem preço de mercado ao vivo."
+
+msgid "Daily FX reference rates"
+msgstr "Taxas de referência FX diárias"
+
+msgid ""
+"Daily official fiat reference rates from one source; not live and not an "
+"exchange trade."
+msgstr ""
+"Taxas oficiais diárias de referência fiat de uma fonte; não são ao vivo nem "
+"negociação em exchange."
 
 msgid "Default"
 msgstr "Padrão"
@@ -113,9 +160,6 @@ msgstr ""
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "A corretora retornou dados inválidos. Isso pode ser temporário."
-
-msgid "Exchange ticker, BTC base only"
-msgstr "Ticker da exchange, somente base BTC"
 
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
@@ -141,9 +185,6 @@ msgstr "Ordem dos indicadores"
 
 msgid "Indicators"
 msgstr "Indicadores"
-
-msgid "Individual market ticker, not aggregate"
-msgstr "Ticker de mercado individual, não agregado"
 
 msgid "Invalid indicator configuration"
 msgstr "Configuração de indicador inválida"
@@ -359,12 +400,6 @@ msgstr ""
 "Exibindo sugestões antigas de pares; o status atual de negociação não foi "
 "verificado. Valores manuais continuam disponíveis"
 
-msgid "Spot exchange 24h close"
-msgstr "Exchange spot: fechamento de 24 h"
-
-msgid "Spot exchange last trade"
-msgstr "Exchange spot: última negociação"
-
 msgid "Suggested base"
 msgstr "Base sugerida"
 
@@ -424,23 +459,17 @@ msgstr "d"
 msgid "days"
 msgstr "dias"
 
+msgid "divided by 1,000, with 0 to 8 decimals, for example {mv3}"
+msgstr "dividido por 1.000, com 0 a 8 casas decimais, por exemplo {mv3}"
+
 msgid "formatted in moscow time"
 msgstr "formato Moscow Time"
 
 msgid "formatted in moscow time as segment characters"
 msgstr "Moscow Time com caracteres segmentados"
 
-msgid "formatted value with 0 decimals"
-msgstr "valor com 0 casas decimais"
-
-msgid "formatted value with 1 decimal"
-msgstr "valor com 1 casa decimal"
-
-msgid "formatted value with 2 decimals"
-msgstr "valor com 2 casas decimais"
-
-msgid "formatted value with 8 decimals"
-msgstr "valor com 8 casas decimais"
+msgid "formatted value with 0 to 8 decimals, for example {v3}"
+msgstr "valor formatado com 0 a 8 casas decimais, por exemplo {v3}"
 
 msgid "formatted value with defaults"
 msgstr "valor com formato padrão"
@@ -463,6 +492,13 @@ msgstr "min"
 msgid "minutes"
 msgstr "minutos"
 
+msgid "multiplied by 1,000, with 0 to 8 decimals, for example {kv3}"
+msgstr "multiplicado por 1.000, com 0 a 8 casas decimais, por exemplo {kv3}"
+
+msgid "multiplied by 100,000,000, with 0 to 8 decimals, for example {satv3}"
+msgstr ""
+"multiplicado por 100.000.000, com 0 a 8 casas decimais, por exemplo {satv3}"
+
 msgid "raw value without additional formatting"
 msgstr "valor original sem formatação adicional"
 
@@ -471,75 +507,3 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
-
-#~ msgid "Choose Default or a time unit."
-#~ msgstr "Escolha o padrão ou uma unidade de tempo."
-
-#~ msgid "Apply"
-#~ msgstr "Aplicar"
-
-#~ msgid "Apply your changes before closing, or discard them."
-#~ msgstr "Aplique as alterações antes de fechar ou descarte-as."
-
-#~ msgid "Cancel"
-#~ msgstr "Cancelar"
-
-#~ msgid "Cannot apply changes. Check the indicator values and format."
-#~ msgstr ""
-#~ "Não foi possível aplicar as alterações. Verifique os valores e o formato "
-#~ "do indicador."
-
-#~ msgid "Catalog unavailable. Enter currencies manually and apply normally."
-#~ msgstr ""
-#~ "Catálogo indisponível. Informe as moedas manualmente e aplique "
-#~ "normalmente."
-
-#~ msgid "Changes applied"
-#~ msgstr "Alterações aplicadas"
-
-#~ msgid "Changes are saved only when you apply them."
-#~ msgstr "As alterações só são salvas ao aplicá-las."
-
-#~ msgid "Check the indicator values, format, and configuration size."
-#~ msgstr ""
-#~ "Verifique os valores do indicador, o formato e o tamanho da configuração."
-
-#~ msgid "Configuration"
-#~ msgstr "Configuração"
-
-#~ msgid "Configuration reloaded"
-#~ msgstr "Configuração recarregada"
-
-#~ msgid "Discard"
-#~ msgstr "Descartar"
-
-#~ msgid ""
-#~ "Extra saved indicators are inactive. Remove entries and apply to reveal "
-#~ "them."
-#~ msgstr ""
-#~ "Os indicadores salvos adicionais estão inativos. Remova entradas e "
-#~ "aplique as alterações para exibi-los."
-
-#~ msgid "Settings changed elsewhere. Reload before applying changes."
-#~ msgstr ""
-#~ "As configurações foram alteradas em outro lugar. Recarregue-as antes de "
-#~ "aplicar as alterações."
-
-#~ msgid "Unsaved changes"
-#~ msgstr "Alterações não salvas"
-
-#~ msgid "effective lower bound"
-#~ msgstr "limite inferior efetivo"
-
-#~ msgid "Auto"
-#~ msgstr "Auto"
-
-#~ msgid "Empty means Auto"
-#~ msgstr "Vazio significa automático"
-
-#~ msgid "Enter whole seconds from 5 to 86400, or leave empty for Auto."
-#~ msgstr ""
-#~ "Digite segundos inteiros de 5 a 86400 ou deixe vazio para automático."
-
-#~ msgid "Update interval in seconds; empty means Auto"
-#~ msgstr "Intervalo de atualização em segundos; vazio significa automático"

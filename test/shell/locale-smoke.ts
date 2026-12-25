@@ -10,11 +10,12 @@ import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { checkCadenceLocale, checkCadenceLocaleGeometry } from "./prefs-cadence-locale.js";
 import { horizontalBounds, logDraftGeometry } from "./layout-diagnostic.js";
+import { checkProviderAndFormatHelp } from "./prefs-provider-help-smoke.js";
 const DOMAIN = "gnome-shell-market-quotes";
-const [directory, expected] = ARGV;
+const [directory, expected, language] = ARGV;
 assert(
-  directory !== undefined && expected !== undefined,
-  "Expected locale directory and translation",
+  directory !== undefined && expected !== undefined && language !== undefined,
+  "Expected locale directory, translation and language code",
 );
 Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
@@ -319,6 +320,9 @@ try {
     ),
     "Translated format help placeholder missing",
   );
+  // Provider popup, expanded Format help and cadence/order geometry in this locale, on a fresh window.
+  settings.set_strv("indicators", [initial]);
+  await checkProviderAndFormatHelp(settings, translate, language);
   print("MARKET_QUOTES_LOCALE_SMOKE_OK");
 } finally {
   settings.set_strv("indicators", [initial]);

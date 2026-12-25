@@ -1,14 +1,36 @@
 import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
+import Pango from "gi://Pango";
 
-import { translateProviderClass } from "./provider-class-labels.js";
+import {
+  translateProviderClass,
+  translateProviderClassDescription,
+} from "./provider-class-labels.js";
 import { providerDataClass } from "./provider-classification.js";
 import { getProvider, Providers } from "../providers/index.js";
 import type { IndicatorOptions } from "../settings.js";
 import type { EditChanged } from "./drafts.js";
 import type { Translate } from "./indicator-editor.js";
 
-/** Popup items show the provider name with its data-type description on a second line. */
+/** Longest data-type name in characters before ellipsis; keeps popup width independent of translation length. */
+const MAX_CLASS_CHARS = 36;
+
+/** Short name and full description for a provider key; empty for unknown keys. */
+function classText(
+  key: string | undefined,
+  translate: Translate,
+): { label: string; description: string } {
+  const dataClass = key === undefined ? undefined : providerDataClass(key);
+  if (dataClass === undefined) {
+    return { description: "", label: "" };
+  }
+  return {
+    description: translateProviderClassDescription(dataClass, translate),
+    label: translateProviderClass(dataClass, translate),
+  };
+}
+
+/** Popup items show the provider name with its short data-type name; the full description is the tooltip. */
 function providerListFactory(
   keys: readonly string[],
   translate: Translate,
@@ -19,8 +41,18 @@ function providerListFactory(
       return;
     }
     const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER });
-    const title = new Gtk.Label({ halign: Gtk.Align.START, xalign: 0 });
-    const subtitle = new Gtk.Label({ halign: Gtk.Align.START, xalign: 0 });
+    const title = new Gtk.Label({
+      ellipsize: Pango.EllipsizeMode.END,
+      halign: Gtk.Align.START,
+      max_width_chars: MAX_CLASS_CHARS,
+      xalign: 0,
+    });
+    const subtitle = new Gtk.Label({
+      ellipsize: Pango.EllipsizeMode.END,
+      halign: Gtk.Align.START,
+      max_width_chars: MAX_CLASS_CHARS,
+      xalign: 0,
+    });
     subtitle.add_css_class("dim-label");
     subtitle.add_css_class("caption");
     box.append(title);
@@ -38,18 +70,20 @@ function providerListFactory(
     if (key === undefined) {
       return;
     }
-    const dataClass = providerDataClass(key);
+    const { description, label } = classText(key, translate);
     if (title instanceof Gtk.Label) {
       title.label = getProvider(key).apiName;
     }
     if (subtitle instanceof Gtk.Label) {
-      subtitle.label = dataClass === undefined ? "" : translateProviderClass(dataClass, translate);
+      subtitle.label = label;
+      subtitle.tooltip_text = description;
+      subtitle.update_property([Gtk.AccessibleProperty.DESCRIPTION], [description]);
     }
   });
   return factory;
 }
 
-/** Provider selector: the closed row shows the data-type description as its subtitle. */
+/** Provider selector: the closed row shows the short data-type name, with the full description as tooltip. */
 export function providerRow(
   options: IndicatorOptions,
   translate: Translate,
@@ -59,20 +93,23 @@ export function providerRow(
   const keys = Object.keys(Providers).filter(
     (key) => options.api === key || (key !== "huobi" && !getProvider(key).retired),
   );
-  const classLabel = (index: number): string => {
-    const key = keys[index];
-    const dataClass = key === undefined ? undefined : providerDataClass(key);
-    return dataClass === undefined ? "" : translateProviderClass(dataClass, translate);
-  };
   const row = new Adw.ComboRow({
     model: Gtk.StringList.new(keys.map((key) => getProvider(key).apiName)),
     selected: keys.indexOf(options.api),
     title: translate("Provider"),
   });
-  row.subtitle = classLabel(row.selected);
+  // One line in the closed row; the full description stays available as tooltip and accessible text.
+  const showClass = (index: number): void => {
+    const { description, label } = classText(keys[index], translate);
+    row.subtitle = label;
+    row.subtitle_lines = 1;
+    row.tooltip_text = description;
+    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [description]);
+  };
+  showClass(row.selected);
   row.list_factory = providerListFactory(keys, translate);
   row.connect("notify::selected", () => {
-    row.subtitle = classLabel(row.selected);
+    showClass(row.selected);
     const selected = keys[row.selected];
     if (selected !== undefined) {
       const previous = options.api;

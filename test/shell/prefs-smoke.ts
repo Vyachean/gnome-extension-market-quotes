@@ -16,6 +16,7 @@ import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 import { checkOverflowPromotion } from "./prefs-overflow-smoke.js";
 import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
 import { checkWindowLifecycle } from "./prefs-lifecycle-smoke.js";
+import { checkProviderAndFormatHelp } from "./prefs-provider-help-smoke.js";
 
 /** Longer than the controller's text quiet period, so a debounced write has time to happen. */
 const COMMIT_QUIET_MS = 700;
@@ -462,6 +463,7 @@ async function main(): Promise<void> {
     await checkOverflowPromotion(page, settings, initial);
     checkCloseFlushAndReopen(settings, initial);
     await checkWindowLifecycle(settings);
+    await checkProviderAndFormatHelp(settings, (text) => text, "en");
     print("PREFS_CADENCE_OK");
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {

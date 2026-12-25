@@ -23,11 +23,11 @@ export function formatHelpRow(translate: Translate): Adw.ExpanderRow {
       use_markup: false,
     }),
   );
-  for (const [key, description] of formatHelpRows(translate)) {
+  for (const [placeholder, description] of formatHelpRows(translate)) {
     help.add_row(
       new Adw.ActionRow({
         subtitle: description,
-        title: `{${key}}`,
+        title: placeholder,
         title_lines: 0,
         use_markup: false,
       }),

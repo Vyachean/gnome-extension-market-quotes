@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Providers, getProvider } from "../src/providers/index.js";
 import { providerDataClass } from "../src/prefs/provider-classification.js";
-import { translateProviderClass } from "../src/prefs/provider-class-labels.js";
+import {
+  translateProviderClass,
+  translateProviderClassDescription,
+} from "../src/prefs/provider-class-labels.js";
 
 const identity = (message: string): string => message;
 
@@ -49,5 +52,34 @@ await test("every classification has a non-empty translated description", () => 
   const classes = new Set(Object.keys(Providers).map((key) => providerDataClass(key) ?? "retired"));
   for (const dataClass of classes) {
     assert.notEqual(translateProviderClass(dataClass, identity).trim(), "");
+    assert.notEqual(translateProviderClassDescription(dataClass, identity).trim(), "");
+  }
+});
+
+await test("short labels name the asset type and keep the not-live or individual semantics", () => {
+  assert.equal(translateProviderClass("exchange-last-trade", identity), "Crypto spot ticker");
+  assert.equal(translateProviderClass("exchange-24h-close", identity), "Crypto spot 24h close");
+  assert.equal(translateProviderClass("conversion-rate", identity), "Crypto/fiat conversion");
+  assert.equal(
+    translateProviderClass("individual-market-ticker", identity),
+    "Crypto market ticker (one venue)",
+  );
+  assert.equal(
+    translateProviderClass("daily-reference-rate", identity),
+    "Daily FX reference rates",
+  );
+  assert.match(translateProviderClassDescription("daily-reference-rate", identity), /not live/u);
+  assert.match(
+    translateProviderClassDescription("individual-market-ticker", identity),
+    /not an aggregate/u,
+  );
+});
+
+await test("no data-type label claims stock or derivative data", () => {
+  for (const dataClass of new Set(
+    Object.keys(Providers).map((key) => providerDataClass(key) ?? "retired"),
+  )) {
+    const text = `${translateProviderClass(dataClass, identity)} ${translateProviderClassDescription(dataClass, identity)}`;
+    assert.doesNotMatch(text, /stock|equit|futures|perpetual|derivative|option/iu);
   }
 });
