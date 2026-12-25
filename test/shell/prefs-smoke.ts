@@ -15,6 +15,7 @@ import {
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
 import { checkOverflowPromotion } from "./prefs-overflow-smoke.js";
 import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
+import { checkWindowLifecycle } from "./prefs-lifecycle-smoke.js";
 
 /** Longer than the controller's text quiet period, so a debounced write has time to happen. */
 const COMMIT_QUIET_MS = 700;
@@ -58,10 +59,7 @@ function settle(): Promise<void> {
     });
   });
 }
-async function waitFor(
-  condition: () => boolean,
-  message: string | (() => string),
-): Promise<void> {
+async function waitFor(condition: () => boolean, message: string | (() => string)): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     if (condition()) {
       return;
@@ -337,8 +335,14 @@ async function checkEditing(
     JSON.stringify(settings.get_strv("indicators")) === lastSaved,
     "Invalid edit was saved after the quiet period",
   );
-  button(page, "Discard and reload").emit("clicked");
-  assert(quote(page).text === "GEL", "Reload failed");
+  // An invalid draft is never offered a reload; the user corrects the text and the saved value holds.
+  assert(!button(page, "Discard and reload").visible, "Invalid edit offered a reload");
+  quote(page).text = "GEL";
+  assert(quote(page).text === "GEL", "Correction was not shown");
+  assert(
+    parseIndicator(firstSaved(settings)).quote === "GEL",
+    "Correction changed the saved valid value",
+  );
   // A pending edit must survive an external change untouched; nothing is written afterwards.
   quote(page).text = "EUR";
   settings.set_strv("indicators", [initial]);
@@ -438,6 +442,7 @@ async function main(): Promise<void> {
     checkReorder(page, settings);
     await checkOverflowPromotion(page, settings, initial);
     checkCloseFlushAndReopen(settings, initial);
+    await checkWindowLifecycle(settings);
     print("PREFS_CADENCE_OK");
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {
