@@ -36,6 +36,8 @@ const ICON_TOLERANCE_PX = 1;
 const FORMAT_EXAMPLE = "{b}/{q} {v}";
 const FORMAT_EXAMPLE_VALUE = 1234.56;
 const TARGET_PROVIDER = "bitstamp";
+/** Unique X11 title so xdotool can find exactly this fixture window. */
+const FIXTURE_WINDOW_TITLE = "Market Quotes Provider Fixture";
 const KRAKEN = JSON.stringify({ api: "kraken", base: "BTC", format: "{q} {v}", quote: "USD" });
 const COINBASE = JSON.stringify({
   api: "coinbase",
@@ -320,7 +322,12 @@ async function revealTarget(
   return title;
 }
 
-/** Index of the provider whose row contains GTK's keyboard focus inside the popup, or -1 when none does. */
+/**
+ * Index of the provider whose row contains GTK's keyboard focus inside the list, or -1 when none does.
+ * GTK's `a.is_ancestor(b)` means a lies inside b, so the title must lie inside the focused widget.
+ * The focus must be inside the list (not the list or popover itself), and exactly one shown title may
+ * lie inside it: a container holding several rows is not a row.
+ */
 function focusedProviderIndex(
   window: Gtk.Window,
   popover: Gtk.Popover,
@@ -328,13 +335,15 @@ function focusedProviderIndex(
   keys: readonly string[],
 ): number {
   const focus = window.get_focus();
-  if (focus === null || focus === list) {
+  if (focus === null || focus === list || !focus.is_ancestor(list)) {
     return -1;
   }
-  return keys.findIndex((key) => {
+  const matches = keys.flatMap((key, index) => {
     const title = shownTitle(popover, list, getProvider(key).apiName, false);
-    return title !== undefined && focus.is_ancestor(title);
+    const inside = title !== undefined && (title === focus || title.is_ancestor(focus));
+    return inside ? [index] : [];
   });
+  return matches.length === 1 ? (matches[0] ?? -1) : -1;
 }
 
 /** One-line state of focus and both selections, logged before and after each real input. */
@@ -373,8 +382,6 @@ async function chooseFocusedProviderWithKeyboard(
   );
   const selectedBefore = combo.selected;
   print(selectionState("before", window, combo, list, popover, keys));
-  const targetTitle = shownTitle(popover, list, apiName, true);
-  assert(targetTitle !== undefined, `${apiName} row is not mapped inside the viewport`);
   let focused = focusedProviderIndex(window, popover, list, keys);
   for (let step = 0; step < keys.length * 2 && focused !== target; step += 1) {
     // A focus outside the rows (-1) is treated as above the target, so Down enters the list.
@@ -393,6 +400,12 @@ async function chooseFocusedProviderWithKeyboard(
     combo.selected === selectedBefore,
     "Moving keyboard focus changed the selection before Return",
   );
+  // GTK may recycle virtualized rows while focus moves, so the title is looked up again after the moves.
+  const targetTitle = shownTitle(popover, list, apiName, true);
+  assert(
+    targetTitle !== undefined,
+    `${apiName} row is not mapped inside the viewport after focus moved`,
+  );
   // The focused row is the actual target; its label and tooltip are checked again before choosing.
   assertRowText(popover, TARGET_PROVIDER, targetTitle, translate);
   await xdotool("key", "Return");
@@ -408,6 +421,26 @@ async function chooseFocusedProviderWithKeyboard(
   );
 }
 
+/**
+ * Gives the fixture window real X11 keyboard focus, as the inline-input fixture does, so the popup's
+ * Return press reaches it. Called once before the popup opens; the open popup is never refocused.
+ */
+async function focusFixtureWindow(window: Gtk.Window): Promise<void> {
+  const search = await xdotool("search", "--onlyvisible", "--name", FIXTURE_WINDOW_TITLE);
+  const ids = search
+    .trim()
+    .split(/\s+/u)
+    .filter((id) => /^\d+$/u.test(id));
+  assert(ids.length === 1, `Expected one visible provider fixture window, found ${ids.length}`);
+  const [id] = ids;
+  assert(id !== undefined, "Provider fixture window ID is missing");
+  await xdotool("windowfocus", "--sync", id);
+  await waitFor(
+    () => window.is_active && window.get_focus() !== null,
+    "Provider fixture window did not gain X11 keyboard focus",
+  );
+}
+
 async function checkProviderPopup(
   combo: Adw.ComboRow,
   content: Gtk.Widget,
@@ -419,6 +452,7 @@ async function checkProviderPopup(
 ): Promise<void> {
   const keys = providerKeys();
   const baseline = writes();
+  await focusFixtureWindow(window);
   combo.activate();
   const popover = providerPopover(combo);
   await waitFor(() => popover.get_mapped(), "Provider popup did not open from the actual row");
@@ -649,6 +683,7 @@ function capturePreferences(window: Gtk.Window, path: string): void {
 async function mountWindow(settings: Gio.Settings, translate: Translate): Promise<Mounted> {
   // oxlint-disable-next-line typescript/no-deprecated
   const window = new Adw.PreferencesWindow({ default_height: 700, default_width: 470 });
+  window.title = FIXTURE_WINDOW_TITLE;
   const page = new Adw.PreferencesPage({ title: translate("Indicators") });
   // oxlint-disable-next-line typescript/no-deprecated
   window.add(page);
