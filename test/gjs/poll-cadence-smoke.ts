@@ -10,7 +10,7 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
-function subscriber(
+export function subscriber(
   base: string,
   quote: string,
   interval: number,
@@ -40,7 +40,9 @@ function subscriber(
   };
 }
 
-function controlledTimer(now: () => number): PollTimer & { advanceTo: (time: number) => void } {
+export function controlledTimer(
+  now: () => number,
+): PollTimer & { advanceTo: (time: number) => void } {
   let nextId = 1;
   const jobs = new Map<number, { at: number; callback: () => void }>();
   return {

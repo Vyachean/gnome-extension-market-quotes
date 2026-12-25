@@ -8,6 +8,7 @@ import { checkCooldowns } from "./network-cooldown-smoke.js";
 import { checkPollingLifecycle } from "./network-poll-smoke.js";
 import { checkActualScheduling } from "./poll-scheduling-smoke.js";
 import { checkPollCadence } from "./poll-cadence-smoke.js";
+import { checkOwnerSlowUrls } from "./poll-owner-cadence-smoke.js";
 import { checkRetryOfflineCadence } from "./poll-retry-offline-smoke.js";
 
 function assert(condition: boolean, message: string): void {
@@ -113,6 +114,7 @@ try {
   await checkPollingLifecycle();
   await checkActualScheduling();
   await checkPollCadence();
+  await checkOwnerSlowUrls();
   await checkRetryOfflineCadence();
   assert(activeSourceCount() === 0, "Extension left GLib sources running");
   console.log("GJS_NETWORK_SMOKE_OK");
