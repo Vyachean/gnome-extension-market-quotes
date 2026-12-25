@@ -180,7 +180,13 @@ function providerPopover(combo: Adw.ComboRow): Gtk.Popover {
   );
 }
 
-/** Logs the measured popup geometry so a CI failure shows the actual sizes and states. */
+function sizeOf(widget: Gtk.Widget | null | undefined): string {
+  return widget === null || widget === undefined
+    ? "none"
+    : `${widget.get_width()}x${widget.get_height()}`;
+}
+
+/** Logs the popup's own native surface, list and content allocation before any row is checked. */
 function logPopupGeometry(
   locale: string,
   combo: Adw.ComboRow,
@@ -189,45 +195,128 @@ function logPopupGeometry(
   content: Gtk.Widget,
   window: Gtk.Window,
 ): void {
-  const surface = window.get_surface();
-  const surfaceSize = surface === null ? "none" : `${surface.get_width()}x${surface.get_height()}`;
+  const popupSurface = popover.get_native()?.get_surface();
+  const windowSurface = window.get_surface();
   print(
-    `PROVIDER_POPUP_GEOMETRY ${locale} popover=${popover.get_width()}x${popover.get_height()} list=${list.get_width()}x${list.get_height()} content=${content.get_width()}x${content.get_height()} surface=${surfaceSize} mapped=${popover.get_mapped()} row=${combo.get_width()} window=${window.get_width()}x${window.get_height()}`,
+    `PROVIDER_POPUP_GEOMETRY ${locale} popover=${sizeOf(popover)} popupSurface=${popupSurface === null || popupSurface === undefined ? "none" : `${popupSurface.get_width()}x${popupSurface.get_height()}`} list=${sizeOf(list)} content=${sizeOf(content)} windowSurface=${windowSurface === null ? "none" : `${windowSurface.get_width()}x${windowSurface.get_height()}`} popoverMapped=${popover.get_mapped()} listMapped=${list.get_mapped()} row=${combo.get_width()} window=${sizeOf(window)}`,
   );
 }
 
-/** Checks every model entry's name and tooltip; only representative rows must be mapped and allocated. */
-function checkPopupLabels(
+/** Bounds of a mapped, allocated widget relative to the list viewport; undefined while it is not shown. */
+function listBounds(widget: Gtk.Widget, list: Gtk.ListView): Box | undefined {
+  if (!widget.get_mapped() || widget.get_width() <= 0 || widget.get_height() <= 0) {
+    return undefined;
+  }
+  const [ok, rect] = widget.compute_bounds(list);
+  if (!ok) {
+    return undefined;
+  }
+  return {
+    bottom: rect.get_y() + rect.get_height(),
+    left: rect.get_x(),
+    right: rect.get_x() + rect.get_width(),
+    top: rect.get_y(),
+  };
+}
+
+/** The title label of a provider row, only when GTK has realized it and it is shown in the viewport. */
+function shownTitle(
+  popover: Gtk.Widget,
+  list: Gtk.ListView,
+  apiName: string,
+  fullyVisible: boolean,
+): Gtk.Label | undefined {
+  const title = [...descendants(popover)].find(
+    (widget): widget is Gtk.Label => widget instanceof Gtk.Label && widget.label === apiName,
+  );
+  const bounds = title === undefined ? undefined : listBounds(title, list);
+  if (title === undefined || bounds === undefined) {
+    return undefined;
+  }
+  const inside = fullyVisible
+    ? bounds.left >= 0 &&
+      bounds.top >= 0 &&
+      bounds.right <= list.get_width() &&
+      bounds.bottom <= list.get_height()
+    : bounds.right > 0 &&
+      bounds.bottom > 0 &&
+      bounds.left < list.get_width() &&
+      bounds.top < list.get_height();
+  return inside ? title : undefined;
+}
+
+/** Asserts a shown row's title, localized type name, full tooltip and visible label width. */
+function assertRowText(
   popover: Gtk.Popover,
-  keys: readonly string[],
+  key: string,
+  title: Gtk.Label,
   translate: Translate,
 ): void {
-  // Virtualized rows that are not realized are not assumed mapped, so only these are asserted visible.
-  const representatives = new Set<string | undefined>([keys[0], TARGET_PROVIDER, keys.at(-1)]);
+  const { description, label } = providerLabelText(key, translate);
+  const { apiName } = getProvider(key);
+  const subtitle = title.get_next_sibling();
+  assert(subtitle instanceof Gtk.Label, `Popup subtitle missing for ${apiName}`);
+  assert(subtitle.label === label, `Popup name for ${apiName} is ${subtitle.label}`);
+  // GTK typings expose no accessible-description readback on labels; the tooltip is the observable copy.
+  assert(
+    subtitle.tooltip_text === description,
+    `Popup tooltip for ${apiName} is not the full description`,
+  );
+  assert(
+    subtitle.get_mapped() &&
+      subtitle.get_width() > 0 &&
+      subtitle.get_width() <= popover.get_width(),
+    `Popup label for ${apiName} is ${subtitle.get_width()}px in a ${popover.get_width()}px popup`,
+  );
+}
+
+/**
+ * Every provider has a non-empty pure classification (label and tooltip). GTK ListView realizes only
+ * the rows near the viewport, so the widget checks apply to the rows genuinely shown right now; offscreen
+ * rows are neither required nor failed. Returns how many shown rows were verified.
+ */
+function checkPopupLabels(
+  popover: Gtk.Popover,
+  list: Gtk.ListView,
+  keys: readonly string[],
+  translate: Translate,
+): number {
+  let shown = 0;
   for (const key of keys) {
     const { description, label } = providerLabelText(key, translate);
-    const { apiName } = getProvider(key);
-    const title = find(
-      popover,
-      (widget): widget is Gtk.Label => widget instanceof Gtk.Label && widget.label === apiName,
-      `popup title ${apiName}`,
-    );
-    const subtitle = title.get_next_sibling();
-    assert(subtitle instanceof Gtk.Label, `Popup subtitle missing for ${apiName}`);
-    assert(subtitle.label === label, `Popup name for ${apiName} is ${subtitle.label}`);
-    // GTK typings expose no accessible-description readback on labels; the tooltip is the observable copy.
-    assert(
-      subtitle.tooltip_text === description,
-      `Popup tooltip for ${apiName} is not the full description`,
-    );
-    if (representatives.has(key)) {
-      assert(title.get_mapped() && subtitle.get_mapped(), `Popup row for ${apiName} is not mapped`);
-      assert(
-        subtitle.get_width() > 0 && subtitle.get_width() <= popover.get_width(),
-        `Popup label for ${apiName} is ${subtitle.get_width()}px in a ${popover.get_width()}px popup`,
-      );
+    assert(label !== "" && description !== "", `Provider ${key} has an empty label or tooltip`);
+    const title = shownTitle(popover, list, getProvider(key).apiName, false);
+    if (title !== undefined) {
+      assertRowText(popover, key, title, translate);
+      shown += 1;
     }
   }
+  assert(shown > 0, "No provider row is genuinely shown in the popup viewport");
+  return shown;
+}
+
+/**
+ * Navigates the real ListView to the target provider (GTK focuses it without selecting it), then waits
+ * until its row is fully inside the viewport before verifying its text and tooltip.
+ */
+async function revealTarget(
+  popover: Gtk.Popover,
+  list: Gtk.ListView,
+  keys: readonly string[],
+  translate: Translate,
+): Promise<Gtk.Label> {
+  const target = keys.indexOf(TARGET_PROVIDER);
+  assert(target !== -1, "Target provider fixture is invalid");
+  const { apiName } = getProvider(TARGET_PROVIDER);
+  list.scroll_to(target, Gtk.ListScrollFlags.FOCUS, null);
+  await waitFor(
+    () => shownTitle(popover, list, apiName, true) !== undefined,
+    `${apiName} row never became mapped inside the list viewport`,
+  );
+  const title = shownTitle(popover, list, apiName, true);
+  assert(title !== undefined, `${apiName} row vanished from the list viewport`);
+  assertRowText(popover, TARGET_PROVIDER, title, translate);
+  return title;
 }
 
 async function checkProviderPopup(
@@ -253,10 +342,10 @@ async function checkProviderPopup(
     [popover, list, content],
     "Provider popup, list or preferences content never received a nonzero allocation",
   );
-  checkPopupLabels(popover, keys, translate);
+  logPopupGeometry(locale, combo, popover, list, content, window);
+  checkPopupLabels(popover, list, keys, translate);
   const popupWidth = popover.get_width();
   const contentWidth = content.get_width();
-  logPopupGeometry(locale, combo, popover, list, content, window);
   assert(
     popupWidth > 0 && popupWidth <= contentWidth,
     `Provider popup is ${popupWidth}px, wider than the ${contentWidth}px preferences content`,
@@ -271,8 +360,9 @@ async function checkProviderPopup(
   assert(writes() === baseline, "Opening and closing the provider popup wrote settings");
   combo.activate();
   await waitFor(() => popover.get_mapped(), "Provider popup did not reopen");
+  await revealTarget(popover, list, keys, translate);
   const target = keys.indexOf(TARGET_PROVIDER);
-  assert(target !== -1 && target !== combo.selected, "Target provider fixture is invalid");
+  assert(target !== combo.selected, "Target provider is already selected");
   list.emit("activate", target);
   await waitFor(() => combo.selected === target, "Chosen provider was not selected");
   await waitFor(() => !popover.get_mapped(), "Provider popup stayed open after a choice");
