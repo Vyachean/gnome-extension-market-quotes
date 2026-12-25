@@ -26,5 +26,6 @@ docker run --rm --network none -v "$PWD/dist:/input:ro" -v "$release:/release:ro
 grep -Fx 'MARKET_QUOTES_PREFS_SMOKE_OK' test-results/shell.log
 test "$(grep -Fxc 'MARKET_QUOTES_LOCALE_SMOKE_OK' test-results/shell.log)" -eq 4
 grep -Fx 'MARKET_QUOTES_SHELL_SMOKE_OK' test-results/shell.log
+grep -F 'MARKET_QUOTES_NATIVE_LIFECYCLE_OK ' test-results/shell.log
 grep -Fx 'MARKET_QUOTES_RELEASE_PACKAGE_SMOKE_OK' test-results/shell.log
 grep -Fx 'MARKET_QUOTES_DCONF_DISTRIBUTION_SMOKE_OK' test-results/shell.log
