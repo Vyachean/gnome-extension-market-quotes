@@ -40,6 +40,10 @@ const FORMAT_EXAMPLE_VALUE = 1234.56;
 const TARGET_PROVIDER = "bitstamp";
 /** Real Tab presses allowed from the Format field before the Format help header must be focused. */
 const FORMAT_HELP_TAB_LIMIT = 20;
+/** Minimum wait before a second pointer click, longer than GTK's default double-click interval. */
+const DOUBLE_CLICK_MIN_PAUSE_MS = 600;
+/** Extra margin added to the queried gtk-double-click-time so the second click is never a double click. */
+const DOUBLE_CLICK_MARGIN_MS = 200;
 /** Space kept above the Format help header when the screenshot scrolls it into view. */
 const CAPTURE_TOP_MARGIN_PX = 12;
 /** Unique X11 title so xdotool can find exactly this fixture window. */
@@ -780,9 +784,120 @@ async function checkFormatHelpKeyboard(
   );
 }
 
+/** The nearest scrolled ancestor of a widget: the preferences page's own scroller for the header. */
+function ancestorScroller(widget: Gtk.Widget): Gtk.ScrolledWindow {
+  for (let node = widget.get_parent(); node !== null; node = node.get_parent()) {
+    if (node instanceof Gtk.ScrolledWindow) {
+      return node;
+    }
+  }
+  throw new Error(`No scrolled ancestor for ${widget.constructor.name}`);
+}
+
+interface Rect {
+  readonly height: number;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+function rectOf(widget: Gtk.Widget, relativeTo: Gtk.Widget): Rect | null {
+  const [ok, bounds] = widget.compute_bounds(relativeTo);
+  return ok
+    ? {
+        height: bounds.get_height(),
+        width: bounds.get_width(),
+        x: bounds.get_x(),
+        y: bounds.get_y(),
+      }
+    : null;
+}
+
+function sameRect(a: Rect, b: Rect): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
+/** Polls until the widget is mapped and its bounds are unchanged across two polls (reveal/scroll settled). */
+async function settledRect(
+  widget: Gtk.Widget,
+  relativeTo: Gtk.Widget,
+  label: string,
+): Promise<Rect> {
+  let previous: Rect | null = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const rect = rectOf(widget, relativeTo);
+    if (rect !== null && widget.get_mapped() && previous !== null && sameRect(rect, previous)) {
+      return rect;
+    }
+    previous = rect;
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+  }
+  throw new Error(`${label} bounds never settled`);
+}
+
+/** Pause before a click so GTK cannot pair it with the previous click as a double click. */
+function doubleClickPauseMs(): number {
+  const queried = Gtk.Settings.get_default()?.gtk_double_click_time ?? 0;
+  return Math.max(DOUBLE_CLICK_MIN_PAUSE_MS, queried + DOUBLE_CLICK_MARGIN_MS);
+}
+
 /**
- * Separate real pointer path: clicks the visible centre of the Format help header with xdotool, through the
- * preferences window's own X11 surface, and verifies that the click expands and then collapses it.
+ * Recomputes the Format help header after reveal/scroll settle, scrolls its page so the header is inside the
+ * visible scroller and window, then clicks its centre with xdotool. Every click repeats this.
+ */
+async function clickFormatHelpHeader(
+  label: string,
+  header: Adw.ActionRow,
+  scroller: Gtk.ScrolledWindow,
+  window: Gtk.Window,
+  xid: number,
+  transform: readonly [number, number],
+  locale: string,
+): Promise<void> {
+  const before = await settledRect(header, scroller, `${label} header in scroller`);
+  if (before.y < 0 || before.y + before.height > scroller.get_height()) {
+    const adjustment = scroller.get_vadjustment();
+    const maximum = Math.max(
+      adjustment.get_lower(),
+      adjustment.get_upper() - adjustment.get_page_size(),
+    );
+    const target = adjustment.get_value() + before.y - CAPTURE_TOP_MARGIN_PX;
+    adjustment.set_value(Math.max(adjustment.get_lower(), Math.min(target, maximum)));
+  }
+  const inScroller = await settledRect(header, scroller, `${label} header after scroll`);
+  const inWindow = await settledRect(header, window, `${label} header in window`);
+  const [transformX, transformY] = transform;
+  const centreX = inWindow.x + inWindow.width / 2;
+  const pointY = inWindow.y + inWindow.height / 2;
+  const x = Math.round(centreX - transformX);
+  const y = Math.round(pointY - transformY);
+  const geometry = await xdotool("getwindowgeometry", "--shell", String(xid));
+  const size = x11Size(geometry);
+  print(
+    `PROVIDER_HELP_CLICK ${locale} ${label} xid=${xid} window=${window.get_width()}x${window.get_height()} scroller=${scroller.get_width()}x${scroller.get_height()} headerInScroller=${inScroller.x},${inScroller.y} ${inScroller.width}x${inScroller.height} headerInWindow=${inWindow.x},${inWindow.y} ${inWindow.width}x${inWindow.height} mapped=${header.get_mapped()} centre=${centreX},${pointY} click=${x},${y} x11=${geometry.trim().replaceAll("\n", " ")}`,
+  );
+  assert(size !== undefined, `X11 geometry for preferences ${xid} is unreadable: ${geometry}`);
+  const centreInScroller = inScroller.y + inScroller.height / 2;
+  assert(
+    centreInScroller >= 0 &&
+      centreInScroller <= scroller.get_height() &&
+      centreX >= 0 &&
+      centreX <= window.get_width() &&
+      pointY >= 0 &&
+      pointY <= window.get_height(),
+    `Format help header centre ${centreX},${pointY} is not visible in the ${label} window`,
+  );
+  assert(
+    x >= 0 && y >= 0 && x < size.width && y < size.height,
+    `Format help header click ${x},${y} lies outside the ${size.width}x${size.height} preferences window`,
+  );
+  await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
+}
+
+/**
+ * Separate real pointer path: each click recomputes the visible header and waits past the double-click
+ * interval, through the preferences window's own X11 surface, verifying expand and then collapse.
  */
 async function checkFormatHelpMouse(
   help: Adw.ExpanderRow,
@@ -790,6 +905,7 @@ async function checkFormatHelpMouse(
   locale: string,
 ): Promise<void> {
   const header = formatHelpHeader(help);
+  const scroller = ancestorScroller(header);
   const native = window.get_native();
   const surface = native?.get_surface();
   assert(
@@ -798,22 +914,10 @@ async function checkFormatHelpMouse(
   );
   assert(surface instanceof GdkX11.X11Surface, "Preferences surface is not an X11 surface");
   const xid = surface.get_xid();
-  const [ok, rect] = header.compute_bounds(window);
-  assert(ok && header.get_mapped(), "Format help header has no bounds in the preferences window");
-  const [transformX, transformY] = native.get_surface_transform();
-  const x = Math.round(rect.get_x() + rect.get_width() / 2 - transformX);
-  const y = Math.round(rect.get_y() + rect.get_height() / 2 - transformY);
-  const geometry = await xdotool("getwindowgeometry", "--shell", String(xid));
-  const size = x11Size(geometry);
-  print(
-    `PROVIDER_HELP_CLICK ${locale} xid=${xid} header=${rect.get_x()},${rect.get_y()} ${rect.get_width()}x${rect.get_height()} click=${x},${y} x11=${geometry.trim().replaceAll("\n", " ")}`,
-  );
-  assert(size !== undefined, `X11 geometry for preferences ${xid} is unreadable: ${geometry}`);
-  assert(
-    x >= 0 && y >= 0 && x < size.width && y < size.height,
-    `Format help header click ${x},${y} lies outside the ${size.width}x${size.height} preferences window`,
-  );
-  await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
+  const transform = native.get_surface_transform();
+  // The popup is closed and the keyboard section has finished, so the fixture window may take X11 focus again.
+  await focusFixtureWindow(window);
+  await clickFormatHelpHeader("expand", header, scroller, window, xid, transform, locale);
   await waitFor(
     () => help.expanded,
     `Real mouse click did not expand Format help: ${formatHelpState("click-failed", window, help, header)}`,
@@ -824,7 +928,8 @@ async function checkFormatHelpMouse(
     isWithin(window.get_focus(), header),
     `Format help header lost focus after a real mouse expand: ${formatHelpState("mouse-expand-focus", window, help, header)}`,
   );
-  await xdotool("mousemove", "--window", String(xid), String(x), String(y), "click", "1");
+  await pause(doubleClickPauseMs());
+  await clickFormatHelpHeader("collapse", header, scroller, window, xid, transform, locale);
   await waitFor(
     () => !help.expanded,
     `Real mouse click did not collapse Format help: ${formatHelpState("click-collapse-failed", window, help, header)}`,
@@ -987,16 +1092,6 @@ async function checkInitialWindow(
   first.expanded = true;
   await settle();
   return cadenceAmount(first, translate).text;
-}
-
-/** The nearest scrolled ancestor of a widget: the preferences page's own scroller for the header. */
-function ancestorScroller(widget: Gtk.Widget): Gtk.ScrolledWindow {
-  for (let node = widget.get_parent(); node !== null; node = node.get_parent()) {
-    if (node instanceof Gtk.ScrolledWindow) {
-      return node;
-    }
-  }
-  throw new Error(`No scrolled ancestor for ${widget.constructor.name}`);
 }
 
 /**
