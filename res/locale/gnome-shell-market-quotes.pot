@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -73,15 +73,18 @@ msgstr ""
 msgid "Check the indicator values and format."
 msgstr ""
 
-msgid "Choose Default or a time unit."
-msgstr ""
-
 msgid "Coins List (JSON)"
 msgstr ""
 
 msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
+msgstr ""
+
+msgid "Crypto/fiat conversion rate"
+msgstr ""
+
+msgid "Daily reference rate, not live"
 msgstr ""
 
 msgid "Default"
@@ -96,16 +99,25 @@ msgstr ""
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
+msgid "Example"
+msgstr ""
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
 
+msgid "Exchange ticker, BTC base only"
+msgstr ""
+
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 
 msgid "Format"
+msgstr ""
+
+msgid "Format help"
 msgstr ""
 
 msgid "Format preview (example)"
@@ -121,6 +133,9 @@ msgid "Indicator order"
 msgstr ""
 
 msgid "Indicators"
+msgstr ""
+
+msgid "Individual market ticker, not aggregate"
 msgstr ""
 
 msgid "Invalid indicator configuration"
@@ -262,6 +277,12 @@ msgstr ""
 msgid "Reset invalid configuration"
 msgstr ""
 
+msgid "Reset to provider default"
+msgstr ""
+
+msgid "Retired, not requestable"
+msgstr ""
+
 msgid "Row request after provider minimum"
 msgstr ""
 
@@ -309,6 +330,12 @@ msgstr ""
 msgid ""
 "Showing stale pair hints; current trading status is unverified. Manual "
 "values remain supported"
+msgstr ""
+
+msgid "Spot exchange 24h close"
+msgstr ""
+
+msgid "Spot exchange last trade"
 msgstr ""
 
 msgid "Suggested base"

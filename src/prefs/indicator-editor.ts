@@ -2,8 +2,9 @@ import Adw from "gi://Adw";
 import Gtk from "gi://Gtk";
 
 import { translateDocumentation } from "./documentation-labels.js";
-import { tooltipText } from "../format/format.js";
-import { getProvider, Providers } from "../providers/index.js";
+import { formatHelpRow } from "./format-help-row.js";
+import { providerRow } from "./provider-row.js";
+import { getProvider } from "../providers/index.js";
 import { previewIndicator, type IndicatorOptions } from "../settings.js";
 import {
   MOVE_DOWN,
@@ -18,17 +19,6 @@ import { cadenceEntry } from "./cadence-entry.js";
 
 export type Translate = (message: string) => string;
 const rowDisposers = new WeakMap<Adw.ExpanderRow, () => void>();
-export function wrapActions(...widgets: Gtk.Widget[]): Adw.WrapBox {
-  const box = new Adw.WrapBox({
-    child_spacing: 6,
-    line_spacing: 6,
-    orientation: Gtk.Orientation.HORIZONTAL,
-  });
-  for (const widget of widgets) {
-    box.append(widget);
-  }
-  return box;
-}
 
 export function disposeIndicatorEditor(row: Adw.ExpanderRow): void {
   rowDisposers.get(row)?.();
@@ -56,30 +46,15 @@ function button(label: string, callback: () => void): Gtk.Button {
   return widget;
 }
 
-function providerRow(
-  options: IndicatorOptions,
-  translate: Translate,
-  changed: EditChanged,
-  providerChanged: (previous: string) => void,
-): Adw.ComboRow {
-  const keys = Object.keys(Providers).filter(
-    (key) => options.api === key || (key !== "huobi" && !getProvider(key).retired),
-  );
-  const row = new Adw.ComboRow({
-    model: Gtk.StringList.new(keys.map((key) => getProvider(key).apiName)),
-    selected: keys.indexOf(options.api),
-    title: translate("Provider"),
+function iconButton(iconName: string, label: string, callback: () => void): Gtk.Button {
+  const widget = new Gtk.Button({
+    icon_name: iconName,
+    tooltip_text: label,
+    valign: Gtk.Align.CENTER,
   });
-  row.connect("notify::selected", () => {
-    const selected = keys[row.selected];
-    if (selected !== undefined) {
-      const previous = options.api;
-      options.api = selected;
-      providerChanged(previous);
-      changed(true);
-    }
-  });
-  return row;
+  widget.update_property([Gtk.AccessibleProperty.LABEL], [label]);
+  widget.connect("clicked", callback);
+  return widget;
 }
 
 function controls(
@@ -89,17 +64,22 @@ function controls(
   translate: Translate,
 ): Adw.ActionRow {
   const row = new Adw.ActionRow({ title: translate("Indicator order") });
-  const up = button(translate("Move up"), () => {
+  const up = iconButton("go-up-symbolic", translate("Move up"), () => {
     actions.move(MOVE_UP);
   });
-  const down = button(translate("Move down"), () => {
+  const down = iconButton("go-down-symbolic", translate("Move down"), () => {
     actions.move(MOVE_DOWN);
   });
   up.sensitive = index > 0;
   down.sensitive = index < count - 1;
-  const remove = button(translate("Remove"), actions.remove);
+  const order = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, valign: Gtk.Align.CENTER });
+  order.add_css_class("linked");
+  order.append(up);
+  order.append(down);
+  const remove = iconButton("user-trash-symbolic", translate("Remove"), actions.remove);
   remove.add_css_class("destructive-action");
-  row.add_suffix(wrapActions(up, down, remove));
+  row.add_suffix(order);
+  row.add_suffix(remove);
   return row;
 }
 
@@ -151,7 +131,7 @@ function addFields(
     try {
       previewIndicator(options);
       format.remove_css_class("error");
-      format.set_tooltip_text(tooltipText(translate));
+      format.set_tooltip_text("");
     } catch {
       format.add_css_class("error");
       format.set_tooltip_text(
@@ -160,8 +140,8 @@ function addFields(
     }
     changed(false);
   });
-  format.set_tooltip_text(tooltipText(translate));
   row.add_row(format);
+  row.add_row(formatHelpRow(translate));
   const show = new Adw.SwitchRow({
     active: options.show_change,
     title: translate("Show Change"),

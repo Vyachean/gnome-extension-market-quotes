@@ -31,43 +31,21 @@ function durationAbbreviation(index: number, translate: Translate): string {
   }
 }
 
-function cadenceInput(options: IndicatorOptions, translate: Translate): Gtk.Entry {
-  const selectedUnit =
-    options.update_interval === undefined ? 0 : chosenCadenceUnit(options.update_interval);
-  const selectedUnitSeconds = CADENCE_UNITS[selectedUnit]?.seconds ?? 1;
-  const amount =
-    options.update_interval === undefined
-      ? ""
-      : String(options.update_interval / selectedUnitSeconds);
-  const input = new Gtk.Entry({
-    editable: options.update_interval !== undefined,
-    input_purpose: Gtk.InputPurpose.DIGITS,
-    max_width_chars: 7,
-    placeholder_text: translate("Amount"),
-    sensitive: options.update_interval !== undefined,
-    text: amount,
-    tooltip_text: translate("Enter a whole number in the selected unit."),
-    valign: Gtk.Align.CENTER,
-    width_chars: 6,
-  });
-  input.update_property([Gtk.AccessibleProperty.LABEL], [translate("Update interval amount")]);
-  return input;
-}
-
-function cadenceUnit(selectedUnit: number, translate: Translate): Gtk.DropDown {
-  const labels = [
-    translate("Default"),
-    translate("seconds"),
-    translate("minutes"),
-    translate("hours"),
-    translate("days"),
-  ];
-  const unit = Gtk.DropDown.new_from_strings(labels);
-  unit.set_name("cadence-unit-selector");
-  unit.selected = selectedUnit;
-  unit.set_tooltip_text(translate("Choose Default or a time unit."));
-  unit.update_property([Gtk.AccessibleProperty.LABEL], [translate("Update interval unit")]);
-  return unit;
+function unitName(index: number, translate: Translate): string {
+  switch (index) {
+    case DAYS_UNIT_INDEX: {
+      return translate("days");
+    }
+    case HOURS_UNIT_INDEX: {
+      return translate("hours");
+    }
+    case 1: {
+      return translate("minutes");
+    }
+    default: {
+      return translate("seconds");
+    }
+  }
 }
 
 function exactDuration(seconds: number, translate: Translate): string {
@@ -107,66 +85,154 @@ function cadenceSubtitle(options: IndicatorOptions, translate: Translate): strin
   return parts.join(" · ");
 }
 
+interface CadenceControls {
+  readonly row: Adw.ActionRow;
+  readonly input: Gtk.Entry;
+  readonly unit: Gtk.DropDown;
+  readonly reset: Gtk.Button;
+}
+
+/** Compact amount entry, abbreviated unit selector and a native reset-to-default button. */
+function cadenceControls(translate: Translate): CadenceControls {
+  const row = new Adw.ActionRow({ title: translate("Update interval") });
+  const input = new Gtk.Entry({
+    input_purpose: Gtk.InputPurpose.DIGITS,
+    max_width_chars: 6,
+    placeholder_text: translate("Amount"),
+    tooltip_text: translate("Enter a whole number in the selected unit."),
+    valign: Gtk.Align.CENTER,
+    width_chars: 5,
+  });
+  input.update_property([Gtk.AccessibleProperty.LABEL], [translate("Update interval amount")]);
+  const labels = CADENCE_UNITS.map((_unit, index) => durationAbbreviation(index, translate));
+  const unit = Gtk.DropDown.new_from_strings(labels);
+  unit.set_name("cadence-unit-selector");
+  unit.valign = Gtk.Align.CENTER;
+  unit.update_property([Gtk.AccessibleProperty.LABEL], [translate("Update interval unit")]);
+  const reset = new Gtk.Button({
+    icon_name: "edit-undo-symbolic",
+    tooltip_text: translate("Reset to provider default"),
+    valign: Gtk.Align.CENTER,
+  });
+  reset.update_property([Gtk.AccessibleProperty.LABEL], [translate("Reset to provider default")]);
+  row.add_suffix(input);
+  row.add_suffix(unit);
+  row.add_suffix(reset);
+  return { input, reset, row, unit };
+}
+
+/** Full unit name for the abbreviated selector: shown as tooltip and as accessible description. */
+function describeUnit(unit: Gtk.DropDown, translate: Translate): void {
+  const name = unitName(unit.selected, translate);
+  unit.set_tooltip_text(name);
+  unit.update_property([Gtk.AccessibleProperty.DESCRIPTION], [name]);
+}
+
+/** Refreshes the subtitle, tooltips and reset sensitivity from the stored options. */
+function updateCadenceFeedback(
+  options: IndicatorOptions,
+  controls: CadenceControls,
+  translate: Translate,
+): void {
+  const { reset, row, unit } = controls;
+  row.subtitle = cadenceSubtitle(options, translate);
+  row.set_tooltip_text(cadenceTooltip(options, translate));
+  reset.sensitive = options.update_interval !== undefined;
+  describeUnit(unit, translate);
+}
+
+/** Stores the typed amount in the chosen unit, or marks it invalid while keeping the raw text. */
+function commitCadenceAmount(
+  options: IndicatorOptions,
+  controls: CadenceControls,
+  translate: Translate,
+  changed: EditChanged,
+  immediate: boolean,
+): void {
+  const { input, unit } = controls;
+  const value = parseCadenceAmount(input.text, unit.selected);
+  if (value === undefined) {
+    options.update_interval = Number.NaN;
+    input.add_css_class("error");
+  } else {
+    options.update_interval = value;
+    input.remove_css_class("error");
+  }
+  updateCadenceFeedback(options, controls, translate);
+  changed(immediate);
+}
+
+/**
+ * Wires the row to the indicator options. With no stored override the controls show the provider
+ * default without writing it; typing or a unit change stores an override, and reset removes it.
+ */
+function bindCadence(
+  options: IndicatorOptions,
+  changed: EditChanged,
+  translate: Translate,
+  controls: CadenceControls,
+): () => void {
+  const { input, reset, unit } = controls;
+  let changing = false;
+  const withoutFeedback = (update: () => void): void => {
+    changing = true;
+    try {
+      update();
+    } finally {
+      changing = false;
+    }
+  };
+  const providerDefault = (): number => getProvider(options.api).interval;
+  // Shows a seconds value in the controls exactly; never writes the options.
+  const showSeconds = (seconds: number): void => {
+    withoutFeedback(() => {
+      unit.selected = chosenCadenceUnit(seconds);
+      input.text = convertCadenceAmount(seconds, unit.selected) ?? "";
+      input.remove_css_class("error");
+    });
+    updateCadenceFeedback(options, controls, translate);
+  };
+  const showStored = (): void => {
+    showSeconds(options.update_interval ?? providerDefault());
+  };
+  showStored();
+  input.connect("changed", () => {
+    if (!changing) {
+      commitCadenceAmount(options, controls, translate, changed, false);
+    }
+  });
+  unit.connect("notify::selected", () => {
+    if (changing) {
+      describeUnit(unit, translate);
+      return;
+    }
+    // Convert the current value exactly; an inexact conversion stays invalid and keeps feedback.
+    const current = options.update_interval ?? providerDefault();
+    withoutFeedback(() => {
+      input.text = convertCadenceAmount(current, unit.selected) ?? "";
+    });
+    commitCadenceAmount(options, controls, translate, changed, true);
+  });
+  reset.connect("clicked", () => {
+    delete options.update_interval;
+    showStored();
+    changed(true);
+  });
+  return () => {
+    if (options.update_interval === undefined) {
+      showStored();
+    } else {
+      updateCadenceFeedback(options, controls, translate);
+    }
+  };
+}
+
 export function cadenceEntry(
   options: IndicatorOptions,
   changed: EditChanged,
   translate: Translate,
 ): { row: Adw.ActionRow; providerChanged: () => void } {
-  const row = new Adw.ActionRow({
-    subtitle: cadenceSubtitle(options, translate),
-    title: translate("Update interval"),
-  });
-  const selectedUnit =
-    options.update_interval === undefined ? 0 : chosenCadenceUnit(options.update_interval);
-  const input = cadenceInput(options, translate);
-  const unit = cadenceUnit(options.update_interval === undefined ? 0 : selectedUnit + 1, translate);
-  row.add_suffix(input);
-  row.add_suffix(unit);
-
-  const updateFeedback = (): void => {
-    row.subtitle = cadenceSubtitle(options, translate);
-    row.set_tooltip_text(cadenceTooltip(options, translate));
-  };
-  let changing = false;
-  const updateValue = (immediate: boolean): void => {
-    if (changing) {
-      return;
-    }
-    if (unit.selected === 0) {
-      delete options.update_interval;
-      input.remove_css_class("error");
-    } else {
-      const value = parseCadenceAmount(input.text, unit.selected - 1);
-      if (value === undefined) {
-        options.update_interval = Number.NaN;
-        input.add_css_class("error");
-      } else {
-        options.update_interval = value;
-        input.remove_css_class("error");
-      }
-    }
-    updateFeedback();
-    changed(immediate);
-  };
-  input.connect("changed", () => {
-    updateValue(false);
-  });
-  unit.connect("notify::selected", () => {
-    const previous = options.update_interval;
-    changing = true;
-    input.editable = unit.selected !== 0;
-    input.sensitive = unit.selected !== 0;
-    if (unit.selected === 0) {
-      input.text = "";
-      delete options.update_interval;
-      input.remove_css_class("error");
-    } else {
-      const current = previous ?? getProvider(options.api).interval;
-      input.text = convertCadenceAmount(current, unit.selected - 1) ?? "";
-    }
-    changing = false;
-    updateValue(true);
-  });
-  updateFeedback();
-  return { providerChanged: updateFeedback, row };
+  const controls = cadenceControls(translate);
+  const providerChanged = bindCadence(options, changed, translate, controls);
+  return { providerChanged, row: controls.row };
 }

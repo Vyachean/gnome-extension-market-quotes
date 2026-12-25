@@ -5,17 +5,12 @@ import { getMoscowTime, SATOSHIS_PER_BITCOIN, toSegmentStr } from "./moscow-time
 const DEFAULT_DIGITS = 2;
 const MAX_DIGITS = 8;
 const THOUSAND = 1000;
-const TOOLTIP_WIDTH = 16;
 const SCALES = new Map<string, number>([
   ["", 1],
   ["m", 1 / THOUSAND],
   ["k", THOUSAND],
   ["sat", SATOSHIS_PER_BITCOIN],
 ]);
-
-function pad(text: string): string {
-  return text + " ".repeat(Math.max(0, TOOLTIP_WIDTH - text.length));
-}
 
 function formatValue(value: number | undefined, factor: number, digits: number): string {
   const scaled = value === undefined ? undefined : value * factor;
@@ -98,8 +93,9 @@ export function format(value: number | undefined, options: FormatOptions): strin
 
 type GettextFunc = (v: string) => string;
 
-export function tooltipText(_: GettextFunc): string {
-  const rows = [
+/** Documented placeholders as [placeholder, description] pairs, in display order. */
+export function formatHelpRows(_: GettextFunc): readonly (readonly [string, string])[] {
+  return [
     ["q", _("Quote currency code")],
     ["qs", _("Quote currency symbol")],
     ["b", _("Base currency code")],
@@ -115,11 +111,9 @@ export function tooltipText(_: GettextFunc): string {
     ["(m|k|sat)v0", _("formatted value with 0 decimals")],
     ["(m|k|sat)v1", _("formatted value with 1 decimal")],
     ["(m|k|sat)v2", _("formatted value with 2 decimals")],
-    ["...", ""],
     ["(m|k|sat)v8", _("formatted value with 8 decimals")],
     ["moscow", _("formatted in moscow time")],
     ["moscow!segment", _("formatted in moscow time as segment characters")],
     ["raw", _("raw value without additional formatting")],
-  ] as const;
-  return rows.map(([key, description]) => `${pad(key)}${description}`).join("\n");
+  ];
 }

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:25+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Spanish\n"
@@ -75,9 +75,6 @@ msgstr "Catálogo no disponible. Introduce las monedas manualmente."
 msgid "Check the indicator values and format."
 msgstr "Comprueba los valores y el formato del indicador."
 
-msgid "Choose Default or a time unit."
-msgstr "Elige el valor predeterminado o una unidad de tiempo."
-
 msgid "Coins List (JSON)"
 msgstr "Lista de monedas (JSON)"
 
@@ -87,6 +84,12 @@ msgid ""
 msgstr ""
 "La configuración supera el límite de tamaño guardado. Elimina un indicador o "
 "entradas inactivas."
+
+msgid "Crypto/fiat conversion rate"
+msgstr "Tasa de conversión cripto/fiat"
+
+msgid "Daily reference rate, not live"
+msgstr "Tasa de referencia diaria, no en vivo"
 
 msgid "Default"
 msgstr "Predeterminado"
@@ -100,6 +103,9 @@ msgstr "Descartar y recargar"
 msgid "Enter a whole number in the selected unit."
 msgstr "Introduce un número entero en la unidad seleccionada."
 
+msgid "Example"
+msgstr "Ejemplo"
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 "Se superó el límite de solicitudes de la plataforma. Los datos se "
@@ -108,6 +114,9 @@ msgstr ""
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "La plataforma devolvió datos no válidos. Esto puede ser temporal."
 
+msgid "Exchange ticker, BTC base only"
+msgstr "Ticker de exchange, solo base BTC"
+
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 "Los indicadores guardados adicionales están inactivos. Elimina entradas para "
@@ -115,6 +124,9 @@ msgstr ""
 
 msgid "Format"
 msgstr "Formato"
+
+msgid "Format help"
+msgstr "Ayuda de formato"
 
 msgid "Format preview (example)"
 msgstr "Vista previa del formato (ejemplo)"
@@ -130,6 +142,9 @@ msgstr "Orden de los indicadores"
 
 msgid "Indicators"
 msgstr "Indicadores"
+
+msgid "Individual market ticker, not aggregate"
+msgstr "Ticker de mercado individual, no agregado"
 
 msgid "Invalid indicator configuration"
 msgstr "Configuración de indicador no válida"
@@ -186,8 +201,8 @@ msgstr "No hay un tipo válido; conversión no disponible"
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
 msgstr ""
-"No guardado: corrige los valores marcados. Los datos guardados no cambian hasta "
-"entonces."
+"No guardado: corrige los valores marcados. Los datos guardados no cambian "
+"hasta entonces."
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Sin conexión; la actualización continuará al restablecerse la conexión"
@@ -282,6 +297,12 @@ msgstr "Restablecer"
 msgid "Reset invalid configuration"
 msgstr "Restablecer configuración no válida"
 
+msgid "Reset to provider default"
+msgstr "Restablecer al valor del proveedor"
+
+msgid "Retired, not requestable"
+msgstr "Retirado, no se puede solicitar"
+
 msgid "Row request after provider minimum"
 msgstr "Solicitud de la fila tras el mínimo del proveedor"
 
@@ -303,8 +324,8 @@ msgid ""
 "Settings changed elsewhere. Reload saved values to see them; your pending "
 "edits were not saved."
 msgstr ""
-"Los ajustes se cambiaron en otro lugar. Recarga los valores guardados para verlos; "
-"los cambios pendientes no se guardaron."
+"Los ajustes se cambiaron en otro lugar. Recarga los valores guardados para "
+"verlos; los cambios pendientes no se guardaron."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -344,6 +365,12 @@ msgid ""
 msgstr ""
 "Se muestran sugerencias de pares antiguas; el estado actual de negociación "
 "no está verificado. Puedes introducir valores manualmente"
+
+msgid "Spot exchange 24h close"
+msgstr "Exchange spot: cierre de 24 h"
+
+msgid "Spot exchange last trade"
+msgstr "Exchange spot: última operación"
 
 msgid "Suggested base"
 msgstr "Base sugerida"
@@ -450,6 +477,9 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+#~ msgid "Choose Default or a time unit."
+#~ msgstr "Elige el valor predeterminado o una unidad de tiempo."
 
 #~ msgid "Apply"
 #~ msgstr "Aplicar"

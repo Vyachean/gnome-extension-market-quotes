@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:25+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -75,9 +75,6 @@ msgstr "Katalog nicht verfügbar. Währungen manuell eingeben."
 msgid "Check the indicator values and format."
 msgstr "Prüfen Sie die Indikatorwerte und das Format."
 
-msgid "Choose Default or a time unit."
-msgstr "Standard oder eine Zeiteinheit auswählen."
-
 msgid "Coins List (JSON)"
 msgstr "Coin-Liste (JSON)"
 
@@ -87,6 +84,12 @@ msgid ""
 msgstr ""
 "Die Konfiguration überschreitet die gespeicherte Größenbegrenzung. Entferne "
 "einen Indikator oder inaktive Einträge."
+
+msgid "Crypto/fiat conversion rate"
+msgstr "Krypto-/Fiat-Umrechnungskurs"
+
+msgid "Daily reference rate, not live"
+msgstr "Täglicher Referenzkurs, nicht live"
 
 msgid "Default"
 msgstr "Standard"
@@ -100,6 +103,9 @@ msgstr "Verwerfen und neu laden"
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
+msgid "Example"
+msgstr "Beispiel"
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 "Das Anfragelimit der Börse wurde überschritten. Die Daten werden automatisch "
@@ -109,6 +115,9 @@ msgid "Exchange returned invalid data. This may be temporary."
 msgstr ""
 "Die Börse hat ungültige Daten zurückgegeben. Dies kann vorübergehend sein."
 
+msgid "Exchange ticker, BTC base only"
+msgstr "Börsenticker, nur BTC als Basis"
+
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 "Zusätzliche gespeicherte Indikatoren sind inaktiv. Entferne Einträge, um sie "
@@ -116,6 +125,9 @@ msgstr ""
 
 msgid "Format"
 msgstr "Format"
+
+msgid "Format help"
+msgstr "Format-Hilfe"
 
 msgid "Format preview (example)"
 msgstr "Formatvorschau (Beispiel)"
@@ -131,6 +143,9 @@ msgstr "Reihenfolge der Indikatoren"
 
 msgid "Indicators"
 msgstr "Indikatoren"
+
+msgid "Individual market ticker, not aggregate"
+msgstr "Einzelner Markt-Ticker, kein Aggregat"
 
 msgid "Invalid indicator configuration"
 msgstr "Ungültige Indikatorkonfiguration"
@@ -184,8 +199,8 @@ msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
 msgstr ""
-"Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben bis "
-"dahin unverändert."
+"Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben "
+"bis dahin unverändert."
 
 msgid "Offline; refresh will resume when connected"
 msgstr ""
@@ -282,6 +297,12 @@ msgstr "Zurücksetzen"
 msgid "Reset invalid configuration"
 msgstr "Ungültige Konfiguration zurücksetzen"
 
+msgid "Reset to provider default"
+msgstr "Auf Anbieter-Standard zurücksetzen"
+
+msgid "Retired, not requestable"
+msgstr "Eingestellt, nicht abrufbar"
+
 msgid "Row request after provider minimum"
 msgstr "Zeilenanforderung nach Anbieter-Mindestintervall"
 
@@ -291,7 +312,8 @@ msgstr ""
 
 msgid "Saved, but the first-run setting could not be updated."
 msgstr ""
-"Gespeichert, aber die Einstellung für den Erststart konnte nicht aktualisiert werden."
+"Gespeichert, aber die Einstellung für den Erststart konnte nicht "
+"aktualisiert werden."
 
 msgid "Settings"
 msgstr "Einstellungen"
@@ -303,8 +325,8 @@ msgid ""
 "Settings changed elsewhere. Reload saved values to see them; your pending "
 "edits were not saved."
 msgstr ""
-"Einstellungen wurden anderswo geändert. Gespeicherte Werte neu laden, um sie zu "
-"sehen; ausstehende Änderungen wurden nicht gespeichert."
+"Einstellungen wurden anderswo geändert. Gespeicherte Werte neu laden, um sie "
+"zu sehen; ausstehende Änderungen wurden nicht gespeichert."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -344,6 +366,12 @@ msgid ""
 msgstr ""
 "Veraltete Paarhinweise; der aktuelle Handelsstatus ist nicht verifiziert. "
 "Manuelle Werte sind weiterhin möglich"
+
+msgid "Spot exchange 24h close"
+msgstr "Spot-Börse: 24-h-Schlusskurs"
+
+msgid "Spot exchange last trade"
+msgstr "Spot-Börse: letzter Handel"
 
 msgid "Suggested base"
 msgstr "Vorgeschlagene Basiswährung"
@@ -453,6 +481,9 @@ msgstr "Sek."
 
 msgid "seconds"
 msgstr "Sekunden"
+
+#~ msgid "Choose Default or a time unit."
+#~ msgstr "Standard oder eine Zeiteinheit auswählen."
 
 #~ msgid "Apply"
 #~ msgstr "Anwenden"

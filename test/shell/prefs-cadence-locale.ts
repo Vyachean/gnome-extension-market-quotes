@@ -18,17 +18,32 @@ export function checkCadenceLocale(
   assert(cadenceInput !== undefined, "Localized cadence amount entry missing");
   const unit = widgets.find(
     (widget): widget is Gtk.DropDown =>
-      widget instanceof Gtk.DropDown && widget.get_model()?.get_n_items() === 5,
+      widget instanceof Gtk.DropDown && widget.get_name() === "cadence-unit-selector",
   );
   assert(cadenceRow !== undefined, "Localized cadence row missing");
   assert(unit !== undefined, "Localized cadence unit selector missing");
-  const unitNames = ["Default", "seconds", "minutes", "hours", "days"];
-  for (const [index, name] of unitNames.entries()) {
+  // Abbreviated units in index order: seconds, minutes, hours, days.
+  const unitAbbreviations = ["s", "min", "h", "d"];
+  assert(
+    unit.get_model()?.get_n_items() === unitAbbreviations.length,
+    "Cadence unit count changed",
+  );
+  for (const [index, abbreviation] of unitAbbreviations.entries()) {
     const item = unit.get_model()?.get_item(index);
-    assert(item instanceof Gtk.StringObject, `Localized cadence unit ${name} missing`);
-    assert(item.string === translate(name), `Cadence unit ${name} was not localized`);
-    assert(item.string !== name, `Cadence unit ${name} remained untranslated`);
+    assert(item instanceof Gtk.StringObject, `Localized cadence unit ${abbreviation} missing`);
+    assert(
+      item.string === translate(abbreviation),
+      `Cadence unit ${abbreviation} was not localized`,
+    );
   }
+  assert(
+    widgets.some(
+      (widget) =>
+        widget instanceof Gtk.Button &&
+        widget.tooltip_text === translate("Reset to provider default"),
+    ),
+    "Localized cadence reset control missing",
+  );
   assert(
     (cadenceRow.subtitle ?? "").includes(translate("Default")),
     "Visible localized provider default missing",

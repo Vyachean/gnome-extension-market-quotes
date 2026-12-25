@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:25+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -74,9 +74,6 @@ msgstr "Каталог недоступен. Введите валюты вру�
 msgid "Check the indicator values and format."
 msgstr "Проверьте значения и формат индикатора."
 
-msgid "Choose Default or a time unit."
-msgstr "Выберите значение по умолчанию или единицу времени."
-
 msgid "Coins List (JSON)"
 msgstr "Список монет (JSON)"
 
@@ -84,8 +81,14 @@ msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
 msgstr ""
-"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или неактивные "
-"записи."
+"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или "
+"неактивные записи."
+
+msgid "Crypto/fiat conversion rate"
+msgstr "Курс конвертации крипто/фиат"
+
+msgid "Daily reference rate, not live"
+msgstr "Справочный курс за день, не в реальном времени"
 
 msgid "Default"
 msgstr "По умолчанию"
@@ -99,11 +102,17 @@ msgstr "Отменить и перезагрузить"
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
 
+msgid "Example"
+msgstr "Пример"
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
 
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
+
+msgid "Exchange ticker, BTC base only"
+msgstr "Тикер биржи, только база BTC"
 
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
@@ -112,6 +121,9 @@ msgstr ""
 
 msgid "Format"
 msgstr "Формат"
+
+msgid "Format help"
+msgstr "Справка по формату"
 
 msgid "Format preview (example)"
 msgstr "Предпросмотр формата (пример)"
@@ -127,6 +139,9 @@ msgstr "Порядок индикаторов"
 
 msgid "Indicators"
 msgstr "Индикаторы"
+
+msgid "Individual market ticker, not aggregate"
+msgstr "Тикер отдельного рынка, не агрегат"
 
 msgid "Invalid indicator configuration"
 msgstr "Некорректная конфигурация индикатора"
@@ -275,6 +290,12 @@ msgstr "Сбросить"
 msgid "Reset invalid configuration"
 msgstr "Сбросить некорректную конфигурацию"
 
+msgid "Reset to provider default"
+msgstr "Сбросить к значению поставщика"
+
+msgid "Retired, not requestable"
+msgstr "Снят с поддержки, запросы невозможны"
+
 msgid "Row request after provider minimum"
 msgstr "Запрос строки после минимума провайдера"
 
@@ -283,8 +304,7 @@ msgstr ""
 "Сохранённые данные не изменяются, пока вы не сбросите или не удалите их."
 
 msgid "Saved, but the first-run setting could not be updated."
-msgstr ""
-"Сохранено, но не удалось обновить настройку первого запуска."
+msgstr "Сохранено, но не удалось обновить настройку первого запуска."
 
 msgid "Settings"
 msgstr "Настройки"
@@ -337,6 +357,12 @@ msgid ""
 msgstr ""
 "Показаны устаревшие подсказки пар; текущий статус торгов не проверен. Валюты "
 "по-прежнему можно вводить вручную"
+
+msgid "Spot exchange 24h close"
+msgstr "Спотовая биржа: закрытие за 24 ч"
+
+msgid "Spot exchange last trade"
+msgstr "Спотовая биржа: последняя сделка"
 
 msgid "Suggested base"
 msgstr "Предлагаемая базовая валюта"
@@ -444,6 +470,9 @@ msgstr "с"
 
 msgid "seconds"
 msgstr "секунд"
+
+#~ msgid "Choose Default or a time unit."
+#~ msgstr "Выберите значение по умолчанию или единицу времени."
 
 #~ msgid "Apply"
 #~ msgstr "Применить"

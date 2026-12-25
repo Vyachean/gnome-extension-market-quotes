@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 06:19+0000\n"
+"POT-Creation-Date: 2026-12-25 09:25+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -75,9 +75,6 @@ msgstr "Catálogo indisponível. Digite as moedas manualmente."
 msgid "Check the indicator values and format."
 msgstr "Verifique os valores e o formato do indicador."
 
-msgid "Choose Default or a time unit."
-msgstr "Escolha o padrão ou uma unidade de tempo."
-
 msgid "Coins List (JSON)"
 msgstr "Lista de moedas (JSON)"
 
@@ -85,8 +82,14 @@ msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
 msgstr ""
-"A configuração excede o limite de tamanho salvo. Remova um indicador ou entradas "
-"inativas."
+"A configuração excede o limite de tamanho salvo. Remova um indicador ou "
+"entradas inativas."
+
+msgid "Crypto/fiat conversion rate"
+msgstr "Taxa de conversão cripto/fiat"
+
+msgid "Daily reference rate, not live"
+msgstr "Taxa de referência diária, não em tempo real"
 
 msgid "Default"
 msgstr "Padrão"
@@ -100,6 +103,9 @@ msgstr "Descartar e recarregar"
 msgid "Enter a whole number in the selected unit."
 msgstr "Digite um número inteiro na unidade selecionada."
 
+msgid "Example"
+msgstr "Exemplo"
+
 msgid "Exchange rate limit exceeded. Data will update automatically."
 msgstr ""
 "O limite de solicitações da corretora foi excedido. Os dados serão "
@@ -108,12 +114,18 @@ msgstr ""
 msgid "Exchange returned invalid data. This may be temporary."
 msgstr "A corretora retornou dados inválidos. Isso pode ser temporário."
 
+msgid "Exchange ticker, BTC base only"
+msgstr "Ticker da exchange, somente base BTC"
+
 msgid "Extra saved indicators are inactive. Remove entries to reveal them."
 msgstr ""
 "Indicadores salvos extras estão inativos. Remova entradas para revelá-los."
 
 msgid "Format"
 msgstr "Formato"
+
+msgid "Format help"
+msgstr "Ajuda de formato"
 
 msgid "Format preview (example)"
 msgstr "Prévia do formato (exemplo)"
@@ -129,6 +141,9 @@ msgstr "Ordem dos indicadores"
 
 msgid "Indicators"
 msgstr "Indicadores"
+
+msgid "Individual market ticker, not aggregate"
+msgstr "Ticker de mercado individual, não agregado"
 
 msgid "Invalid indicator configuration"
 msgstr "Configuração de indicador inválida"
@@ -182,8 +197,8 @@ msgstr "Sem cotação válida; conversão indisponível"
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
 msgstr ""
-"Não salvo: corrija os valores destacados. Os dados salvos permanecem inalterados "
-"até lá."
+"Não salvo: corrija os valores destacados. Os dados salvos permanecem "
+"inalterados até lá."
 
 msgid "Offline; refresh will resume when connected"
 msgstr "Sem conexão; a atualização será retomada quando houver conexão"
@@ -277,6 +292,12 @@ msgstr "Redefinir"
 msgid "Reset invalid configuration"
 msgstr "Redefinir configuração inválida"
 
+msgid "Reset to provider default"
+msgstr "Redefinir para o padrão do provedor"
+
+msgid "Retired, not requestable"
+msgstr "Descontinuado, não solicitável"
+
 msgid "Row request after provider minimum"
 msgstr "Solicitação da linha após o mínimo do provedor"
 
@@ -284,7 +305,8 @@ msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr "Os dados salvos são preservados até que você os redefina ou remova."
 
 msgid "Saved, but the first-run setting could not be updated."
-msgstr "Salvo, mas não foi possível atualizar a configuração da primeira execução."
+msgstr ""
+"Salvo, mas não foi possível atualizar a configuração da primeira execução."
 
 msgid "Settings"
 msgstr "Configurações"
@@ -296,8 +318,8 @@ msgid ""
 "Settings changed elsewhere. Reload saved values to see them; your pending "
 "edits were not saved."
 msgstr ""
-"As configurações foram alteradas em outro lugar. Recarregue os valores salvos para "
-"vê-los; as alterações pendentes não foram salvas."
+"As configurações foram alteradas em outro lugar. Recarregue os valores "
+"salvos para vê-los; as alterações pendentes não foram salvas."
 
 msgid ""
 "Shared URLs use the fastest subscriber cadence and may be delayed by "
@@ -336,6 +358,12 @@ msgid ""
 msgstr ""
 "Exibindo sugestões antigas de pares; o status atual de negociação não foi "
 "verificado. Valores manuais continuam disponíveis"
+
+msgid "Spot exchange 24h close"
+msgstr "Exchange spot: fechamento de 24 h"
+
+msgid "Spot exchange last trade"
+msgstr "Exchange spot: última negociação"
 
 msgid "Suggested base"
 msgstr "Base sugerida"
@@ -443,6 +471,9 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+#~ msgid "Choose Default or a time unit."
+#~ msgstr "Escolha o padrão ou uma unidade de tempo."
 
 #~ msgid "Apply"
 #~ msgstr "Aplicar"
