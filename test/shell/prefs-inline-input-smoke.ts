@@ -7,6 +7,7 @@ import { PreferencesController } from "../../src/prefs/controller.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { waitFor } from "./prefs-inline-status-smoke.js";
+import { xdotool } from "./xdotool.js";
 
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
@@ -23,28 +24,6 @@ function find<T extends Gtk.Widget>(
   const widget = [...descendants(root)].find((candidate) => predicate(candidate));
   assert(widget !== undefined, `Missing widget: ${description}`);
   return widget;
-}
-
-function xdotool(...args: string[]): Promise<string> {
-  const process = Gio.Subprocess.new(
-    ["timeout", "5s", "xdotool", ...args],
-    Gio.SubprocessFlags.STDOUT_PIPE,
-  );
-  return new Promise<string>((resolve, reject) => {
-    process.communicate_utf8_async(null, null, (completed, result) => {
-      try {
-        assert(completed !== null, "xdotool process disappeared");
-        const [ok, stdout, stderr] = completed.communicate_utf8_finish(result);
-        if (!ok || !completed.get_successful()) {
-          reject(new Error(`xdotool failed: ${stderr}`));
-          return;
-        }
-        resolve(stdout);
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    });
-  });
 }
 
 async function typeAndDismiss(

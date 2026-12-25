@@ -14,6 +14,7 @@ import { getProvider, Providers } from "../../src/providers/index.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { logDraftGeometry } from "./layout-diagnostic.js";
+import { xdotool } from "./xdotool.js";
 
 type Translate = (message: string) => string;
 
@@ -319,6 +320,94 @@ async function revealTarget(
   return title;
 }
 
+/** Index of the provider whose row contains GTK's keyboard focus inside the popup, or -1 when none does. */
+function focusedProviderIndex(
+  window: Gtk.Window,
+  popover: Gtk.Popover,
+  list: Gtk.ListView,
+  keys: readonly string[],
+): number {
+  const focus = window.get_focus();
+  if (focus === null || focus === list) {
+    return -1;
+  }
+  return keys.findIndex((key) => {
+    const title = shownTitle(popover, list, getProvider(key).apiName, false);
+    return title !== undefined && focus.is_ancestor(title);
+  });
+}
+
+/** One-line state of focus and both selections, logged before and after each real input. */
+function selectionState(
+  label: string,
+  window: Gtk.Window,
+  combo: Adw.ComboRow,
+  list: Gtk.ListView,
+  popover: Gtk.Popover,
+  keys: readonly string[],
+): string {
+  const focus = window.get_focus();
+  const model = list.get_model();
+  const listSelected = model instanceof Gtk.SingleSelection ? model.get_selected() : "n/a";
+  return `PROVIDER_SELECTION ${label} focus=${focus === null ? "none" : focus.constructor.name} focusRow=${focusedProviderIndex(window, popover, list, keys)} listSelected=${listSelected} comboSelected=${combo.selected} popoverMapped=${popover.get_mapped()}`;
+}
+
+/**
+ * Moves GTK's keyboard focus to the target row with real Up/Down presses and confirms it with a real Return
+ * press. Nothing calls list.emit or sets combo.selected: the choice must come from GTK's own input path.
+ */
+async function chooseFocusedProviderWithKeyboard(
+  combo: Adw.ComboRow,
+  popover: Gtk.Popover,
+  list: Gtk.ListView,
+  window: Gtk.Window,
+  keys: readonly string[],
+  translate: Translate,
+): Promise<void> {
+  const target = keys.indexOf(TARGET_PROVIDER);
+  const { apiName } = getProvider(TARGET_PROVIDER);
+  const model = combo.get_model();
+  assert(
+    model instanceof Gtk.StringList && model.get_string(target) === apiName,
+    `Provider model item ${target} is not ${apiName}`,
+  );
+  const selectedBefore = combo.selected;
+  print(selectionState("before", window, combo, list, popover, keys));
+  const targetTitle = shownTitle(popover, list, apiName, true);
+  assert(targetTitle !== undefined, `${apiName} row is not mapped inside the viewport`);
+  let focused = focusedProviderIndex(window, popover, list, keys);
+  for (let step = 0; step < keys.length * 2 && focused !== target; step += 1) {
+    // A focus outside the rows (-1) is treated as above the target, so Down enters the list.
+    // Each press waits for GTK to move focus before the next, so the loop is inherently sequential.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await xdotool("key", focused < target ? "Down" : "Up");
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+    focused = focusedProviderIndex(window, popover, list, keys);
+  }
+  assert(
+    focused === target,
+    `Keyboard focus stopped at row ${focused}, not ${target}: ${selectionState("focus-failed", window, combo, list, popover, keys)}`,
+  );
+  assert(
+    combo.selected === selectedBefore,
+    "Moving keyboard focus changed the selection before Return",
+  );
+  // The focused row is the actual target; its label and tooltip are checked again before choosing.
+  assertRowText(popover, TARGET_PROVIDER, targetTitle, translate);
+  await xdotool("key", "Return");
+  await waitFor(
+    () => combo.selected === target,
+    `Keyboard Return did not choose ${apiName}: ${selectionState("return-failed", window, combo, list, popover, keys)}`,
+  );
+  print(selectionState("after", window, combo, list, popover, keys));
+  const selectedItem = combo.get_selected_item();
+  assert(
+    selectedItem instanceof Gtk.StringObject && selectedItem.string === apiName,
+    `Selected combo item is not ${apiName} after Return`,
+  );
+}
+
 async function checkProviderPopup(
   combo: Adw.ComboRow,
   content: Gtk.Widget,
@@ -363,8 +452,7 @@ async function checkProviderPopup(
   await revealTarget(popover, list, keys, translate);
   const target = keys.indexOf(TARGET_PROVIDER);
   assert(target !== combo.selected, "Target provider is already selected");
-  list.emit("activate", target);
-  await waitFor(() => combo.selected === target, "Chosen provider was not selected");
+  await chooseFocusedProviderWithKeyboard(combo, popover, list, window, keys, translate);
   await waitFor(() => !popover.get_mapped(), "Provider popup stayed open after a choice");
   await pause(COMMIT_QUIET_MS);
   const [raw] = settings.get_strv("indicators");
