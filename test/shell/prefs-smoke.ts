@@ -4,7 +4,7 @@ import Gtk from "gi://Gtk";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { PreferencesController } from "../../src/prefs/controller.js";
-import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
+import { parseIndicator } from "../../src/settings.js";
 import { getProvider, Providers } from "../../src/providers/index.js";
 import { assert } from "./assert.js";
 import {
@@ -13,8 +13,21 @@ import {
   checkCatalogRequestLifecycle,
 } from "./prefs-catalog-smoke.js";
 import { checkEditorCatalogBaseChanges } from "./prefs-editor-catalog-smoke.js";
-import { checkExplicitOverflowRemoval } from "./prefs-overflow-smoke.js";
+import { checkOverflowPromotion } from "./prefs-overflow-smoke.js";
 import { checkRealInlineInput } from "./prefs-inline-input-smoke.js";
+
+/** Longer than the controller's text quiet period, so a debounced write has time to happen. */
+const COMMIT_QUIET_MS = 700;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
 function* descendants(widget: Gtk.Widget): Generator<Gtk.Widget> {
   yield widget;
   for (let child = widget.get_first_child(); child !== null; child = child.get_next_sibling()) {
@@ -45,7 +58,10 @@ function settle(): Promise<void> {
     });
   });
 }
-async function waitFor(condition: () => boolean, message: () => string): Promise<void> {
+async function waitFor(
+  condition: () => boolean,
+  message: string | (() => string),
+): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     if (condition()) {
       return;
@@ -53,7 +69,7 @@ async function waitFor(condition: () => boolean, message: () => string): Promise
     // oxlint-disable-next-line eslint/no-await-in-loop
     await settle();
   }
-  assert(condition(), message());
+  assert(condition(), typeof message === "string" ? message : message());
 }
 function rows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
   return [...descendants(page)].filter((widget) => widget instanceof Adw.ExpanderRow);
@@ -133,23 +149,26 @@ function assertInvalidGuidance(row: Adw.ActionRow): void {
     "Invalid guidance missing the allowed range",
   );
 }
-function checkInvalidCadence(
+async function checkInvalidCadence(
   page: Adw.PreferencesPage,
   input: Gtk.Entry,
   combo: Adw.ComboRow,
-): void {
+  settings: Gio.Settings,
+): Promise<void> {
   const row = cadenceRow(page);
   const keys = providerKeys();
+  const before = firstSaved(settings);
   cadenceUnit(page).selected = 1;
   for (const invalid of ["4", "86401", "1e2", "", "1.5"]) {
     input.text = invalid;
-    assert(!button(page, "Apply").sensitive, `Invalid interval ${invalid} enabled Apply`);
     assertInvalidGuidance(row);
     combo.selected = keys.indexOf("kraken");
     assertInvalidGuidance(row);
     combo.selected = keys.indexOf("coinbase");
     assertInvalidGuidance(row);
   }
+  await pause(COMMIT_QUIET_MS);
+  assert(firstSaved(settings) === before, "Invalid cadence was written after the quiet period");
 }
 async function checkExactRestoration(
   page: Adw.PreferencesPage,
@@ -164,13 +183,10 @@ async function checkExactRestoration(
   for (const sample of samples) {
     cadenceUnit(page).selected = sample.unit;
     cadence(page).text = sample.amount;
-    assert(button(page, "Apply").sensitive, `${sample.seconds}s cadence was invalid`);
-    button(page, "Apply").emit("clicked");
-    // oxlint-disable-next-line eslint/no-await-in-loop -- each Apply and reload replaces this editor.
-    await settle();
-    assert(
-      parseIndicator(firstSaved(settings)).update_interval === sample.seconds,
-      `${sample.seconds}s cadence was not applied`,
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each save and reload replaces this editor.
+    await waitFor(
+      () => parseIndicator(firstSaved(settings)).update_interval === sample.seconds,
+      `${sample.seconds}s cadence was not saved after the quiet period`,
     );
     button(page, "Discard and reload").emit("clicked");
     const [sampleRow] = rows(page);
@@ -200,21 +216,28 @@ async function checkCadenceFocus(page: Gtk.Widget, input: Gtk.Entry): Promise<vo
       `Cadence entry subtree lacks focus: windowActive=${window instanceof Gtk.Window && window.is_active}, windowMapped=${window?.get_mapped() ?? false}, inputFocus=${window?.get_focus()?.get_name() ?? "none"}, inputMapped=${input.get_mapped()}, entryHasFocus=${input.has_focus}, row=${cadenceRow(page).title}/${cadenceRow(page).subtitle}`,
   );
 }
-function checkCadenceConversion(
+async function checkCadenceConversion(
   page: Gtk.Widget,
   input: Gtk.Entry,
   settings: Gio.Settings,
-  storedBefore: string,
-): void {
+): Promise<void> {
   cadenceUnit(page).selected = 1;
   input.text = "90";
-  assert(button(page, "Apply").sensitive, "Valid 90-second cadence did not enable Apply");
+  await waitFor(
+    () => parseIndicator(firstSaved(settings)).update_interval === 90,
+    "Valid 90-second cadence was not saved after the quiet period",
+  );
+  const savedNinety = firstSaved(settings);
+  // An inexact unit change clears the amount; the empty value is invalid and must not be written.
   cadenceUnit(page).selected = 2;
   assert(cadenceText(page) === "", "Inexact unit change was rounded or reinterpreted");
-  assert(!button(page, "Apply").sensitive, "Inexact unit change enabled Apply");
-  assert(firstSaved(settings) === storedBefore, "Invalid unit conversion changed saved settings");
+  await pause(COMMIT_QUIET_MS);
+  assert(firstSaved(settings) === savedNinety, "Invalid unit conversion changed saved settings");
   input.text = "2";
-  assert(button(page, "Apply").sensitive, "Valid cadence did not enable Apply");
+  await waitFor(
+    () => parseIndicator(firstSaved(settings)).update_interval === 120,
+    "Valid 2-minute cadence was not saved after the quiet period",
+  );
   cadenceUnit(page).selected = 1;
   assert(cadenceText(page) === "120", "120 seconds did not convert exactly to seconds");
   cadenceUnit(page).selected = 2;
@@ -259,21 +282,17 @@ async function checkCadence(
   await checkCadenceFocus(page, input);
   assert(cadenceText(page) === "10", "Choosing custom cadence did not show provider default");
   checkCadenceGuidance(cadenceRow(page));
-  const before = firstSaved(settings);
-  checkInvalidCadence(page, input, combo);
-  assert(firstSaved(settings) === before, "Invalid cadence changed saved settings");
+  await checkInvalidCadence(page, input, combo, settings);
   assert(cadenceInputEnabled(input), "Custom cadence amount should remain editable");
-  checkCadenceConversion(page, input, settings, before);
+  await checkCadenceConversion(page, input, settings);
   combo.selected = providerKeys().indexOf("kraken");
   combo.selected = providerKeys().indexOf("coinbase");
   assert(
     cadenceText(page) === "2" && cadenceUnit(page).selected === 2,
     "Custom cadence changed with provider",
   );
-  button(page, "Apply").emit("clicked");
-  await settle();
-  assert(
-    parseIndicator(firstSaved(settings)).update_interval === 120,
+  await waitFor(
+    () => parseIndicator(firstSaved(settings)).update_interval === 120,
     "Numeric interval not saved",
   );
   button(page, "Discard and reload").emit("clicked");
@@ -285,15 +304,9 @@ async function checkCadence(
   assert(cadenceUnit(page).selected === 2, "Saved cadence unit was not restored");
   await checkExactRestoration(page, settings);
   const currentInput = cadence(page);
-  const beforeDefault = parseIndicator(firstSaved(settings)).update_interval;
+  // Choosing Default is a discrete change, so the optional interval is removed at once.
   cadenceUnit(page).selected = 0;
   assert(!currentInput.sensitive, "Default draft left the amount enabled");
-  assert(
-    parseIndicator(firstSaved(settings)).update_interval === beforeDefault,
-    "Default draft saved early",
-  );
-  button(page, "Apply").emit("clicked");
-  await settle();
   assert(
     parseIndicator(firstSaved(settings)).update_interval === undefined,
     "Default did not remove optional interval",
@@ -309,31 +322,39 @@ async function checkEditing(
   assert(rows(page).length === 2, "Malformed saved row not preserved");
   const editor = quote(page);
   editor.text = "GEL";
-  assert(firstSaved(settings) === initial, "Draft persisted before Apply");
-  button(page, "Apply").emit("clicked");
-  await settle();
-  assert(
-    parseIndicator(firstSaved(settings)).quote === "GEL" && quote(page) === editor,
-    "Valid edit not retained",
+  assert(firstSaved(settings) === initial, "Text was written before the quiet period");
+  await waitFor(
+    () => parseIndicator(firstSaved(settings)).quote === "GEL",
+    "Valid edit was not saved after the quiet period",
   );
+  assert(quote(page) === editor, "Valid edit replaced the active editor");
   assert(settings.get_strv("indicators")[1] === "invalid JSON", "Invalid row was modified");
   quote(page).text = "USD&bad=1";
   assert(quote(page).has_css_class("error"), "Invalid quote did not show field feedback");
-  assert(!button(page, "Apply").sensitive, "Invalid draft enabled Apply");
-  const saved = JSON.stringify(settings.get_strv("indicators"));
-  button(page, "Apply").emit("clicked");
-  assert(JSON.stringify(settings.get_strv("indicators")) === saved, "Invalid edit saved");
+  const lastSaved = JSON.stringify(settings.get_strv("indicators"));
+  await pause(COMMIT_QUIET_MS);
+  assert(
+    JSON.stringify(settings.get_strv("indicators")) === lastSaved,
+    "Invalid edit was saved after the quiet period",
+  );
   button(page, "Discard and reload").emit("clicked");
   assert(quote(page).text === "GEL", "Reload failed");
+  // A pending edit must survive an external change untouched; nothing is written afterwards.
   quote(page).text = "EUR";
   settings.set_strv("indicators", [initial]);
-  button(page, "Apply").emit("clicked");
+  assert(firstSaved(settings) === initial, "External change was overwritten");
+  await pause(COMMIT_QUIET_MS);
   assert(
-    firstSaved(settings) === initial && quote(page).text === "EUR",
-    "External change handling failed",
+    JSON.stringify(settings.get_strv("indicators")) === JSON.stringify([initial]),
+    "Pending edit was written after an external change",
   );
-  assert(button(page, "Apply").sensitive, "External change cleared dirty draft state");
+  assert(quote(page).text === "EUR", "Conflict discarded the pending edit before reload");
+  assert(button(page, "Discard and reload").visible, "External conflict did not offer reload");
   button(page, "Discard and reload").emit("clicked");
+  assert(
+    quote(page).text === parseIndicator(initial).quote,
+    "Explicit reload did not restore the external value",
+  );
 }
 function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   const add = find(
@@ -358,40 +379,33 @@ function checkReorder(page: Adw.PreferencesPage, settings: Gio.Settings): void {
   moved.expanded = true;
   button(moved, "Remove").emit("clicked");
   assert(rows(page).length === 1, "Remove failed");
-  button(page, "Apply").emit("clicked");
-  assert(settings.get_strv("indicators").length === 1, "Wrong persisted count");
+  assert(settings.get_strv("indicators").length === 1, "Removal was not saved immediately");
   assert(parseIndicator(firstSaved(settings)).base === "BTC", "Reorder/remove failed");
 }
-async function checkOverflow(
-  page: Adw.PreferencesPage,
-  settings: Gio.Settings,
-  initial: string,
-): Promise<void> {
-  const extra = '{"api":"coinbase","base":"ETH","quote":"GEL","format":"{v}","marker":"overflow"}';
-  const original = [...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => initial), extra];
-  settings.set_strv("indicators", original);
-  button(page, "Discard and reload").emit("clicked");
-  assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Preferences exceeded the row cap");
-  const add = find(
-    page,
-    (widget): widget is Gtk.Button =>
-      widget instanceof Gtk.Button && widget.icon_name === "list-add-symbolic",
-    "Add",
-  );
-  assert(!add.sensitive, "Adding indicators bypassed the cap");
-  const [first] = rows(page);
-  assert(first !== undefined, "Missing first row");
-  first.expanded = true;
-  button(first, "Remove").emit("clicked");
-  assert(settings.get_strv("indicators").length === original.length, "Removed before Apply");
-  button(page, "Apply").emit("clicked");
-  const saved = settings.get_strv("indicators");
-  assert(saved.length === MAX_ACTIVE_INDICATORS, "Unexpected persisted indicator count");
-  assert(saved.at(-1) === extra, "Overflow entry was lost or rewritten");
-  assert(rows(page).length === MAX_ACTIVE_INDICATORS, "Overflow entry did not become editable");
-  assert(!add.sensitive, "Add enabled despite full configuration");
-  await checkExplicitOverflowRemoval(page, settings, original, initial);
+function openEditorPage(settings: Gio.Settings): {
+  controller: PreferencesController;
+  page: Adw.PreferencesPage;
+} {
+  const page = new Adw.PreferencesPage({ title: "Close fixture" });
+  return { controller: new PreferencesController(settings, (text) => text, page), page };
 }
+
+/** Closing flushes a valid pending edit before it is destroyed; reopening shows the stored value. */
+function checkCloseFlushAndReopen(settings: Gio.Settings, initial: string): void {
+  const first = openEditorPage(settings);
+  quote(first.page).text = "CHF";
+  assert(firstSaved(settings) === initial, "Close fixture wrote before the quiet period");
+  first.controller.close();
+  assert(
+    parseIndicator(firstSaved(settings)).quote === "CHF",
+    "Close did not flush the valid edit",
+  );
+  const reopened = openEditorPage(settings);
+  assert(quote(reopened.page).text === "CHF", "Reopened preferences did not show the flushed edit");
+  reopened.controller.close();
+  settings.set_strv("indicators", [initial, "invalid JSON"]);
+}
+
 async function main(): Promise<void> {
   Adw.init();
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -422,7 +436,8 @@ async function main(): Promise<void> {
     await checkEditing(page, settings, initial);
     await checkCadence(page, settings, initial);
     checkReorder(page, settings);
-    await checkOverflow(page, settings, initial);
+    await checkOverflowPromotion(page, settings, initial);
+    checkCloseFlushAndReopen(settings, initial);
     print("PREFS_CADENCE_OK");
     print("MARKET_QUOTES_PREFS_SMOKE_OK");
   } finally {

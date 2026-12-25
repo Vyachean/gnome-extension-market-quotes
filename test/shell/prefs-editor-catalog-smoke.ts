@@ -138,15 +138,17 @@ async function checkPairBaseEdit(page: Adw.PreferencesPage, settings: Gio.Settin
   assert(euro instanceof Gtk.Button, "Expected base-conditioned EUR suggestion missing");
   euro.emit("clicked");
   assert(quote.text === "EUR", "Explicit candidate activation did not update the quote");
-  assert(saved(settings) === savedBefore, "Suggestion selection persisted before Apply");
+  assert(
+    saved(settings) === savedBefore,
+    "Suggestion selection was written before the quiet period",
+  );
   await checkOfflineCachedStatus(editor, quote, settleCatalogPromises);
   quote.text = "JPY";
-  assert(saved(settings) === savedBefore, "Manual edit persisted before Apply");
   assertOnlyCadenceDropdown(editor);
-  button(page, "Apply").emit("clicked");
-  await settleCatalogPromises();
-  assert(parseIndicator(saved(settings)).quote === "JPY", "Pair editor Apply lost manual edit");
-  assert(parseIndicator(saved(settings)).base === "ETH", "Pair editor Apply lost base edit");
+  await waitFor(() => {
+    const applied = parseIndicator(saved(settings));
+    return applied.quote === "JPY" && applied.base === "ETH";
+  }, "Pair editor manual quote and base edits were not saved after the quiet period");
   print("PREFS_PAIR_BASE_EDIT_OK");
 }
 
@@ -201,10 +203,12 @@ async function checkCexioEvidenceStatus(
   quote.text = "U";
   await waitFor(() => cexPopover.get_visible(), "CEX.IO matched hint did not open");
   quote.text = "EUR";
-  button(page, "Apply").emit("clicked");
-  await settleCatalogPromises();
+  await waitFor(
+    () => parseIndicator(saved(settings)).quote === "EUR",
+    "CEX.IO manual quote edit was not saved after the quiet period",
+  );
   const applied = parseIndicator(saved(settings));
-  assert(applied.api === "cexio" && applied.quote === "EUR", "CEX.IO manual Apply lost edits");
+  assert(applied.api === "cexio" && applied.quote === "EUR", "CEX.IO manual edit was lost");
   setCatalogFetcherForTests(undefined);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
   button(page, "Discard and reload").emit("clicked");
@@ -244,10 +248,12 @@ async function checkRateBaseEdit(
   await settleCatalogPromises();
   assertOnlyCadenceDropdown(editor);
   assert(quote.text === "JPY", "Late rate completion changed the manual quote");
-  button(page, "Apply").emit("clicked");
-  await settleCatalogPromises();
+  await waitFor(
+    () => parseIndicator(saved(settings)).base === "ETH",
+    "Rate base edit was not saved after the quiet period",
+  );
   const applied = parseIndicator(saved(settings));
-  assert(applied.base === "ETH" && applied.quote === "JPY", "Rate editor Apply lost manual edits");
+  assert(applied.base === "ETH" && applied.quote === "JPY", "Rate editor lost manual edits");
   setCatalogFetcherForTests(undefined);
   settings.set_strv("indicators", [initial, "invalid JSON"]);
   button(page, "Discard and reload").emit("clicked");

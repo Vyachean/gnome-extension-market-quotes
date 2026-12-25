@@ -3,29 +3,22 @@ import Gtk from "gi://Gtk";
 import type Gio from "gi://Gio";
 import { INDICATORS_KEY, MAX_ACTIVE_INDICATORS } from "../settings.js";
 import {
-  canApplyDrafts,
   loadDrafts,
   moveDraft,
   newDraft,
   planSave,
+  promoteOverflow,
   sameSettings,
   type IndicatorDraft,
 } from "./drafts.js";
 import { disposeIndicatorEditor, indicatorEditor, type Translate } from "./indicator-editor.js";
 import { overflowRow } from "./overflow-row.js";
-import { storageRefusal, storeIndicators } from "./settings-write.js";
+import { storageRefusal, storeIndicators, type StoreOutcome } from "./settings-write.js";
 import { createCommitTimer } from "./commit-timer.js";
+import { markRow, saveStatus } from "./save-status.js";
 
 /** Quiet period after the last text edit before a valid value is written. */
 const COMMIT_DEBOUNCE_MS = 400;
-
-function markRow(draft: IndicatorDraft, row: Adw.ExpanderRow, translate: Translate): void {
-  if (draft.edited && !canApplyDrafts([draft])) {
-    row.subtitle = translate(
-      "Not saved: fix the highlighted values. Saved data is unchanged until then.",
-    );
-  }
-}
 
 /**
  * Saves valid edits reactively. Text entry is debounced; discrete changes, structural actions and
@@ -139,14 +132,17 @@ export class PreferencesController {
 
   /**
    * Runs a row or overflow action. A refused write rolls the action back so the saved
-   * configuration and the visible rows stay in agreement.
+   * configuration and the visible rows stay in agreement. A successful write also writes every
+   * valid pending edit, so the pending text timer is no longer needed.
    */
   private structural(mutate: () => void, expand?: IndicatorDraft): void {
     const previousDrafts = [...this.drafts];
     const previousOverflow = [...this.overflow];
     mutate();
     let shown = expand;
-    if (!this.commit(true)) {
+    if (this.commit(true)) {
+      this.commitTimer.cancel();
+    } else {
       this.drafts = previousDrafts;
       this.overflow = previousOverflow;
       shown = undefined;
@@ -238,21 +234,26 @@ export class PreferencesController {
       return !pending;
     }
     const plan = planSave(this.drafts, this.overflow);
+    let firstRunPending = false;
     if (!sameSettings(this.baseline, plan.raws)) {
       const refusal = storageRefusal(this.settings, plan.raws, this.translate);
       if (refusal !== undefined) {
         this.setStatus(refusal);
         return false;
       }
+      let outcome: StoreOutcome;
       this.writing = true;
       try {
-        if (!storeIndicators(this.settings, plan.raws)) {
-          this.setStatus(this.translate("Settings are not writable."));
-          return false;
-        }
+        outcome = storeIndicators(this.settings, plan.raws);
       } finally {
         this.writing = false;
       }
+      if (outcome === "refused") {
+        this.setStatus(this.translate("Settings are not writable."));
+        return false;
+      }
+      // The aggregate is stored, so the UI follows it even when the first-run marker failed.
+      firstRunPending = outcome === "partial";
       this.baseline = plan.raws;
     }
     for (const entry of plan.entries) {
@@ -262,13 +263,14 @@ export class PreferencesController {
         entry.draft.edited = false;
       }
     }
-    this.setStatus(
-      plan.invalid.length > 0
-        ? this.translate(
-            "Not saved: fix the highlighted values. Saved data is unchanged until then.",
-          )
-        : undefined,
-    );
+    // Stored order is active entries then overflow; move the boundary to match it.
+    const remaining = promoteOverflow(this.drafts, this.overflow);
+    const promoted = remaining.length !== this.overflow.length;
+    this.overflow = remaining;
+    if (promoted) {
+      this.render();
+    }
+    this.setStatus(saveStatus(this.translate, firstRunPending, plan.invalid.length));
     return true;
   }
 

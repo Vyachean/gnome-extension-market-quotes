@@ -283,6 +283,9 @@ msgstr "Solicitação da linha após o mínimo do provedor"
 msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr "Os dados salvos são preservados até que você os redefina ou remova."
 
+msgid "Saved, but the first-run setting could not be updated."
+msgstr "Salvo, mas não foi possível atualizar a configuração da primeira execução."
+
 msgid "Settings"
 msgstr "Configurações"
 

@@ -282,6 +282,10 @@ msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr ""
 "Сохранённые данные не изменяются, пока вы не сбросите или не удалите их."
 
+msgid "Saved, but the first-run setting could not be updated."
+msgstr ""
+"Сохранено, но не удалось обновить настройку первого запуска."
+
 msgid "Settings"
 msgstr "Настройки"
 

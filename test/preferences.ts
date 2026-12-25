@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  MAX_ACTIVE_INDICATORS,
   MAX_CONFIGURATION_LENGTH,
   configurationWithinLimit,
   parseIndicator,
@@ -13,9 +14,11 @@ import {
   moveDraft,
   newDraft,
   planSave,
+  promoteOverflow,
   sameSettings,
   serializeDrafts,
 } from "../src/prefs/drafts.js";
+import { storeIndicators, type IndicatorStore } from "../src/prefs/settings-write.js";
 
 await describe("preferences drafts", async () => {
   await it("uses fiat defaults for new indicators without rewriting legacy defaults", () => {
@@ -157,6 +160,88 @@ await describe("reactive save planning", async () => {
     drafts[0] = newDraft();
     assert.equal(planSave(drafts, []).raws.length, 1);
     assert.equal(parseIndicator(planSave(drafts, []).raws[0] ?? "").base, "USD");
+  });
+});
+
+/** Minimal GSettings stand-in recording each write attempt in order. */
+function fakeStore(
+  strvOk: boolean,
+  firstRun: boolean,
+  firstRunOk: boolean,
+): { calls: string[]; store: IndicatorStore } {
+  const calls: string[] = [];
+  return {
+    calls,
+    store: {
+      get_boolean: () => firstRun,
+      set_boolean: (key, value) => {
+        calls.push(`bool:${key}:${value}`);
+        return firstRunOk;
+      },
+      set_strv: (key, value) => {
+        calls.push(`strv:${key}:${value.length}`);
+        return strvOk;
+      },
+    },
+  };
+}
+
+await describe("overflow promotion and aggregate writes", async () => {
+  const active = '{"api":"coinbase","base":"BTC","quote":"USD"}';
+
+  await it("promotes preserved overflow into freed slots with exact stored bytes", () => {
+    const drafts = loadDrafts(Array.from({ length: MAX_ACTIVE_INDICATORS - 1 }, () => active));
+    const overflow = [' {"api": "coinbase", "base":"ETH","quote":"EUR"} ', "invalid JSON"];
+    const remaining = promoteOverflow(drafts, overflow);
+    assert.equal(drafts.length, MAX_ACTIVE_INDICATORS);
+    assert.deepEqual(remaining, ["invalid JSON"]);
+    assert.deepEqual(
+      drafts
+        .slice(-1)
+        .map((draft) => ({ edited: draft.edited, raw: draft.raw, saved: draft.saved })),
+      [{ edited: false, raw: overflow[0], saved: true }],
+    );
+    assert.deepEqual(serializeDrafts(drafts).slice(-1), [overflow[0]]);
+    assert.deepEqual(planSave(drafts, remaining).raws, [
+      ...Array.from({ length: MAX_ACTIVE_INDICATORS - 1 }, () => active),
+      ...overflow,
+    ]);
+  });
+
+  await it("keeps overflow inactive while the active list is full", () => {
+    const drafts = loadDrafts(Array.from({ length: MAX_ACTIVE_INDICATORS }, () => active));
+    assert.deepEqual(promoteOverflow(drafts, ["overflow"]), ["overflow"]);
+    assert.equal(drafts.length, MAX_ACTIVE_INDICATORS);
+  });
+
+  await it("promotes only as many entries as there are free active slots", () => {
+    const drafts = loadDrafts(Array.from({ length: MAX_ACTIVE_INDICATORS - 2 }, () => active));
+    assert.deepEqual(promoteOverflow(drafts, ["a", "b", "c", "d"]), ["c", "d"]);
+    assert.equal(drafts.length, MAX_ACTIVE_INDICATORS);
+  });
+
+  await it("clears first-run once after the aggregate write succeeds", () => {
+    const { store, calls } = fakeStore(true, true, true);
+    assert.equal(storeIndicators(store, [active]), "stored");
+    assert.deepEqual(calls, ["strv:indicators:1", "bool:first-run:false"]);
+  });
+
+  await it("reports a partial write when only the first-run marker fails", () => {
+    const { store, calls } = fakeStore(true, true, false);
+    assert.equal(storeIndicators(store, [active]), "partial");
+    assert.deepEqual(calls, ["strv:indicators:1", "bool:first-run:false"]);
+  });
+
+  await it("skips the first-run write when it is already cleared", () => {
+    const { store, calls } = fakeStore(true, false, false);
+    assert.equal(storeIndicators(store, [active]), "stored");
+    assert.deepEqual(calls, ["strv:indicators:1"]);
+  });
+
+  await it("stores nothing and skips first-run when the aggregate is refused", () => {
+    const { store, calls } = fakeStore(false, true, true);
+    assert.equal(storeIndicators(store, [active]), "refused");
+    assert.deepEqual(calls, ["strv:indicators:1"]);
   });
 });
 

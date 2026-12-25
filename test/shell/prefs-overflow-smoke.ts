@@ -1,7 +1,8 @@
 import Adw from "gi://Adw";
 import type Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
-import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
+import GLib from "gi://GLib";
+import { MAX_ACTIVE_INDICATORS, parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 
 function* walk(widget: Gtk.Widget): Generator<Gtk.Widget> {
@@ -11,56 +12,130 @@ function* walk(widget: Gtk.Widget): Generator<Gtk.Widget> {
   }
 }
 
-export async function checkExplicitOverflowRemoval(
+function settle(): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
+async function waitFor(condition: () => boolean, message: string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await settle();
+  }
+  assert(condition(), message);
+}
+
+function buttonNamed(root: Gtk.Widget, label: string): Gtk.Button | undefined {
+  const widget = [...walk(root)].find(
+    (candidate) => candidate instanceof Gtk.Button && candidate.label === label,
+  );
+  return widget instanceof Gtk.Button ? widget : undefined;
+}
+
+function button(root: Gtk.Widget, label: string): Gtk.Button {
+  const widget = buttonNamed(root, label);
+  assert(widget !== undefined, `${label} button missing`);
+  return widget;
+}
+
+function addButton(page: Adw.PreferencesPage): Gtk.Button {
+  const widget = [...walk(page)].find(
+    (candidate) => candidate instanceof Gtk.Button && candidate.icon_name === "list-add-symbolic",
+  );
+  assert(widget instanceof Gtk.Button, "Add button missing");
+  return widget;
+}
+
+function editorRows(page: Adw.PreferencesPage): Adw.ExpanderRow[] {
+  return [...walk(page)].filter(
+    (widget): widget is Adw.ExpanderRow => widget instanceof Adw.ExpanderRow,
+  );
+}
+
+function quoteEntry(row: Adw.ExpanderRow): Adw.EntryRow {
+  const entry = [...walk(row)].find(
+    (widget) => widget instanceof Adw.EntryRow && widget.title === "Quote",
+  );
+  assert(entry instanceof Adw.EntryRow, "Quote editor missing");
+  return entry;
+}
+
+/**
+ * Checks the active/overflow boundary against the persisted order: explicit removal of an active
+ * row promotes the first inactive entry with its exact stored bytes, and explicit removal of the
+ * remaining inactive entries keeps the promoted row. Add stays gated while the list is full.
+ */
+export async function checkOverflowPromotion(
   page: Adw.PreferencesPage,
   settings: Gio.Settings,
-  original: string[],
   initial: string,
 ): Promise<void> {
-  await Promise.resolve();
+  // Legacy spacing is deliberate: promotion must keep these bytes, not a re-serialized form.
+  const promoted = ' {"api": "coinbase", "base":"ETH","quote":"GEL","format":"{v}"} ';
+  const inactive =
+    '{"api":"coinbase","base":"ETH","quote":"EUR","format":"{v}","marker":"inactive"}';
+  const original = [
+    ...Array.from({ length: MAX_ACTIVE_INDICATORS }, () => initial),
+    promoted,
+    inactive,
+  ];
   settings.set_strv("indicators", original);
-  const reload = [...walk(page)].find(
-    (widget) => widget instanceof Gtk.Button && widget.label === "Discard and reload",
-  );
-  assert(reload instanceof Gtk.Button, "Reload button missing");
-  reload.emit("clicked");
-  const remove = [...walk(page)].find(
-    (widget) => widget instanceof Gtk.Button && widget.label === "Remove inactive entries",
-  );
-  assert(remove instanceof Gtk.Button, "Explicit inactive removal missing");
-  remove.emit("clicked");
+  button(page, "Discard and reload").emit("clicked");
+  assert(editorRows(page).length === MAX_ACTIVE_INDICATORS, "Preferences exceeded the row cap");
+  assert(!addButton(page).sensitive, "Adding indicators bypassed the overflow gate");
+
+  const [first] = editorRows(page);
+  assert(first !== undefined, "Missing first row");
+  first.expanded = true;
+  button(first, "Remove").emit("clicked");
+  // Removal is a discrete change: the boundary moves at once, and the first inactive entry activates.
+  const afterRemoval = settings.get_strv("indicators");
+  assert(afterRemoval.length === original.length - 1, "Active removal dropped preserved overflow");
+  assert(afterRemoval[MAX_ACTIVE_INDICATORS - 1] === promoted, "Promoted entry was not persisted");
+  assert(afterRemoval.at(-1) === inactive, "Remaining inactive entry changed");
   assert(
-    settings.get_strv("indicators").at(-1) === original.at(-1),
-    "Inactive entries changed before Apply",
+    editorRows(page).length === MAX_ACTIVE_INDICATORS,
+    "Promoted entry is not rendered as active",
   );
-  const apply = [...walk(page)].find(
-    (widget) => widget instanceof Gtk.Button && widget.label === "Apply",
+  const promotedRow = editorRows(page).at(-1);
+  assert(promotedRow !== undefined, "Promoted editor missing");
+  assert(quoteEntry(promotedRow).text === "GEL", "Promoted editor shows the wrong entry");
+  assert(
+    buttonNamed(page, "Remove inactive entries") !== undefined,
+    "Remaining overflow row missing",
   );
-  assert(apply instanceof Gtk.Button, "Apply button missing");
-  apply.emit("clicked");
+  assert(!addButton(page).sensitive, "Add enabled while the active list is full");
+
+  // Explicit overflow removal keeps the promoted row and its exact stored bytes.
+  button(page, "Remove inactive entries").emit("clicked");
+  const persisted = settings.get_strv("indicators");
+  assert(persisted.length === MAX_ACTIVE_INDICATORS, "Overflow removal did not persist");
+  assert(persisted.at(-1) === promoted, "Overflow removal rewrote the promoted entry");
+  assert(editorRows(page).length === MAX_ACTIVE_INDICATORS, "Promoted row disappeared");
+  assert(buttonNamed(page, "Remove inactive entries") === undefined, "Overflow row remained");
+
+  // The promoted row is an ordinary active row: a valid edit saves after the quiet period.
+  const editable = editorRows(page).at(-1);
+  assert(editable !== undefined, "Promoted editor missing after overflow removal");
+  editable.expanded = true;
+  quoteEntry(editable).text = "USD";
+  await waitFor(
+    () => parseIndicator(settings.get_strv("indicators").at(-1) ?? "").quote === "USD",
+    "Edit of the promoted row was not saved",
+  );
   assert(
     settings.get_strv("indicators").length === MAX_ACTIVE_INDICATORS,
-    "Explicit inactive removal was not applied",
+    "Edit changed the count",
   );
-  const first = [...walk(page)].find((widget) => widget instanceof Adw.ExpanderRow);
-  assert(first instanceof Adw.ExpanderRow, "Active row missing after overflow removal");
-  first.expanded = true;
-  const quote = [...walk(first)].find(
-    (widget) => widget instanceof Adw.EntryRow && widget.title === "Quote",
-  );
-  assert(quote instanceof Adw.EntryRow, "Quote editor missing after overflow removal");
-  quote.text = "EUR";
-  apply.emit("clicked");
-  const persisted = settings.get_strv("indicators");
-  assert(persisted.length === MAX_ACTIVE_INDICATORS, "Removed overflow returned on the next Apply");
-  assert(!persisted.includes(original.at(-1) ?? ""), "Removed overflow entry was restored");
-  const savedFirst = [...walk(page)].find((widget) => widget instanceof Adw.ExpanderRow);
-  assert(savedFirst instanceof Adw.ExpanderRow, "Active row missing after second Apply");
-  const savedQuote = [...walk(savedFirst)].find(
-    (widget) => widget instanceof Adw.EntryRow && widget.title === "Quote",
-  );
-  assert(savedQuote instanceof Adw.EntryRow, "Quote editor missing after second Apply");
-  assert(savedQuote.text === "EUR", "UI did not reflect the persisted edit");
+  assert(!addButton(page).sensitive, "Add enabled despite full configuration");
+
   settings.set_strv("indicators", [initial, "invalid JSON"]);
-  reload.emit("clicked");
+  button(page, "Discard and reload").emit("clicked");
 }

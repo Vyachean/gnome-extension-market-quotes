@@ -28,13 +28,26 @@ export function storageRefusal(
   return undefined;
 }
 
+/**
+ * `refused` means nothing was stored. `partial` means the aggregate was stored but the first-run
+ * marker could not be cleared; the stored configuration is then authoritative and must not roll back.
+ */
+export type StoreOutcome = "stored" | "partial" | "refused";
+
+/** The GSettings operations used for a write; `Gio.Settings` satisfies it structurally. */
+export interface IndicatorStore {
+  get_boolean: (key: string) => boolean;
+  set_boolean: (key: string, value: boolean) => boolean;
+  set_strv: (key: string, value: string[]) => boolean;
+}
+
 /** Writes the single aggregate strv and clears first-run only after the configuration is stored. */
-export function storeIndicators(settings: Gio.Settings, raws: readonly string[]): boolean {
+export function storeIndicators(settings: IndicatorStore, raws: readonly string[]): StoreOutcome {
   if (!settings.set_strv(INDICATORS_KEY, [...raws])) {
-    return false;
+    return "refused";
   }
-  if (settings.get_boolean(FIRST_RUN_KEY)) {
-    settings.set_boolean(FIRST_RUN_KEY, false);
+  if (settings.get_boolean(FIRST_RUN_KEY) && !settings.set_boolean(FIRST_RUN_KEY, false)) {
+    return "partial";
   }
-  return true;
+  return "stored";
 }

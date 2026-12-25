@@ -1,5 +1,10 @@
 import { NewIndicatorDefaults } from "../defaults.js";
-import { parseIndicator, validateEditedIndicator, type IndicatorOptions } from "../settings.js";
+import {
+  MAX_ACTIVE_INDICATORS,
+  parseIndicator,
+  validateEditedIndicator,
+  type IndicatorOptions,
+} from "../settings.js";
 
 export const MOVE_UP = -1;
 export const MOVE_DOWN = 1;
@@ -100,6 +105,18 @@ export function planSave(drafts: readonly IndicatorDraft[], overflow: readonly s
     invalid,
     raws: [...entries.map((entry) => entry.raw), ...overflow],
   };
+}
+
+/**
+ * Moves preserved overflow entries into free active slots, appending them as untouched drafts
+ * with their exact stored bytes. Returns the overflow that remains inactive. Call only after the
+ * same order has been written, so the active boundary matches what Shell activates.
+ */
+export function promoteOverflow(drafts: IndicatorDraft[], overflow: readonly string[]): string[] {
+  const slots = Math.max(0, MAX_ACTIVE_INDICATORS - drafts.length);
+  const promoted = overflow.slice(0, slots);
+  drafts.push(...loadDrafts(promoted));
+  return overflow.slice(promoted.length);
 }
 
 export function moveDraft(drafts: IndicatorDraft[], index: number, offset: MoveDirection): boolean {

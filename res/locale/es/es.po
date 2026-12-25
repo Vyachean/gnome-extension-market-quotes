@@ -289,6 +289,10 @@ msgid "Saved data is preserved until you explicitly reset or remove it."
 msgstr ""
 "Los datos guardados se conservan hasta que los restablezcas o elimines."
 
+msgid "Saved, but the first-run setting could not be updated."
+msgstr ""
+"Guardado, pero no se pudo actualizar la configuración de primer inicio."
+
 msgid "Settings"
 msgstr "Configuración"
 
