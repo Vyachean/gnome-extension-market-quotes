@@ -14,34 +14,72 @@ import type { Subscriber } from "./poll-types.js";
 
 export type { PriceData, Subscriber } from "./poll-types.js";
 
-const pollLoops = [...new Set(Object.values(Providers))]
-  .filter((provider) => !provider.retired)
-  .map((provider) => new PollLoop(provider));
-const networkMonitor = Gio.NetworkMonitor.get_default();
-const connectivity = new ConnectivityLifecycle({
-  connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
-  loops: pollLoops,
-  refreshTransport: HTTP.refreshTransport,
-  subscribeResume: (resumed) => {
-    try {
-      const connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, null);
-      return subscribePrepareForSleep(connection, resumed);
-    } catch {
-      // Logind is an optional resume hint; normal monitor-driven polling remains active.
-      return null;
+interface Service {
+  readonly loops: PollLoop[];
+  readonly networkMonitor: ReturnType<typeof Gio.NetworkMonitor.get_default>;
+  readonly connectivity: ConnectivityLifecycle;
+}
+
+let service: Service | undefined;
+
+/** Construct all dynamic polling and signal state for one extension enable generation. */
+export function enable(): void {
+  if (service !== undefined) {
+    return;
+  }
+  const loops: PollLoop[] = [];
+  let connectivity: ConnectivityLifecycle | undefined;
+  try {
+    for (const provider of new Set(Object.values(Providers))) {
+      if (!provider.retired) {
+        loops.push(new PollLoop(provider));
+      }
     }
-  },
-});
+    const networkMonitor = Gio.NetworkMonitor.get_default();
+    connectivity = new ConnectivityLifecycle({
+      connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
+      loops,
+      refreshTransport: HTTP.refreshTransport,
+      subscribeResume: (resumed, acquired) => {
+        try {
+          Gio.bus_get(Gio.BusType.SYSTEM, null, (_source, result) => {
+            try {
+              const connection = Gio.bus_get_finish(result);
+              acquired(subscribePrepareForSleep(connection, resumed));
+            } catch {
+              // Logind is an optional resume hint; network monitoring remains active.
+              acquired(null);
+            }
+          });
+        } catch {
+          // A synchronous bus setup failure must not disable network monitoring.
+          acquired(null);
+        }
+      },
+    });
+    service = { connectivity, loops, networkMonitor };
+    connectivity.start(networkMonitor.network_available);
+  } catch (error: unknown) {
+    service = undefined;
+    connectivity?.stop();
+    for (const loop of loops) {
+      loop.destroy();
+    }
+    throw error;
+  }
+}
 
 export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): void {
-  connectivity.start(networkMonitor.network_available);
+  const current = service;
+  if (current === undefined) {
+    return;
+  }
   const userAgent = HTTP.getDefaultUserAgent(metadata, Config.PACKAGE_VERSION);
   const valid: Subscriber[] = [];
   for (const subscriber of subscribers) {
     try {
       const provider = getProvider(subscriber.options.api);
       if (provider.retired) {
-        // Compatibility records throw a diagnostic without performing any I/O.
         provider.getUrl(subscriber.options);
         continue;
       }
@@ -52,17 +90,20 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
       });
     }
   }
-  for (const loop of pollLoops) {
+  for (const loop of current.loops) {
     loop.setSubscribers(valid, userAgent);
   }
 }
 
-/** Queue a refresh through the owning provider loop and its existing budgets. */
+/** Queue refresh through the current enable generation and provider budgets. */
 export function requestRefresh(subscriber: Subscriber): void {
+  const current = service;
+  if (current === undefined) {
+    return;
+  }
   try {
     const provider = getProvider(subscriber.options.api);
-    const loop = pollLoops.find((candidate) => candidate.owns(provider));
-    loop?.requestRefresh(subscriber);
+    current.loops.find((candidate) => candidate.owns(provider))?.requestRefresh(subscriber);
   } catch (error: unknown) {
     notify(subscriber, () => {
       subscriber.onUpdateError(toError(error));
@@ -70,13 +111,15 @@ export function requestRefresh(subscriber: Subscriber): void {
   }
 }
 
-/**
- * Extension disable. Keeps same-process per-URL cadence and last quote so re-enable
- * restores them without an early request; see PollLoop.suspend.
- */
+/** Retire every object owned by this enable generation. */
 export function destroy(): void {
-  connectivity.stop();
-  for (const loop of pollLoops) {
-    loop.suspend();
+  const current = service;
+  service = undefined;
+  if (current === undefined) {
+    return;
+  }
+  current.connectivity.stop();
+  for (const loop of current.loops) {
+    loop.destroy();
   }
 }

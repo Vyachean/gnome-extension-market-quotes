@@ -52,7 +52,10 @@ export interface ConnectivityLoop {
 export interface ConnectivityLifecycleOptions {
   readonly loops: readonly ConnectivityLoop[];
   readonly connectNetwork: (changed: (available: boolean) => void) => () => void;
-  readonly subscribeResume: (resumed: () => void) => (() => void) | null;
+  readonly subscribeResume: (
+    resumed: () => void,
+    acquired: (unsubscribe: (() => void) | null) => void,
+  ) => void;
   readonly refreshTransport: () => void;
 }
 
@@ -94,15 +97,31 @@ export class ConnectivityLifecycle {
     for (const loop of this.options.loops) {
       loop.setNetworkAvailable(initialAvailability);
     }
-    this.unsubscribeResume = this.options.subscribeResume(() => {
-      if (generation !== this.generation) {
-        return;
-      }
-      this.options.refreshTransport();
-      for (const loop of this.options.loops) {
-        loop.invalidateTransport();
-      }
-    });
+    this.options.subscribeResume(
+      () => {
+        if (generation !== this.generation) {
+          return;
+        }
+        this.options.refreshTransport();
+        for (const loop of this.options.loops) {
+          loop.invalidateTransport();
+        }
+      },
+      (unsubscribe) => {
+        if (generation !== this.generation) {
+          try {
+            unsubscribe?.();
+          } catch (error: unknown) {
+            logError(
+              error instanceof Error ? error : new Error(String(error)),
+              "Unable to retire late resume subscription",
+            );
+          }
+          return;
+        }
+        this.unsubscribeResume = unsubscribe;
+      },
+    );
   }
 
   public stop(): void {
@@ -115,13 +134,19 @@ export class ConnectivityLifecycle {
     // Retire both handles first, then let either cleanup fail independently.
     try {
       disconnectNetwork?.();
-    } catch {
-      // Continue cleanup of the other owned signal.
+    } catch (error: unknown) {
+      logError(
+        error instanceof Error ? error : new Error(String(error)),
+        "Unable to disconnect network monitor",
+      );
     }
     try {
       unsubscribeResume?.();
-    } catch {
-      // A missing D-Bus subscription must not prevent loop/HTTP destruction.
+    } catch (error: unknown) {
+      logError(
+        error instanceof Error ? error : new Error(String(error)),
+        "Unable to unsubscribe resume signal",
+      );
     }
   }
 }

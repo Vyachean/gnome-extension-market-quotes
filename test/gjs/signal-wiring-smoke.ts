@@ -165,8 +165,10 @@ function assertIndependentCleanup(): void {
     refreshTransport: () => {
       networkCleanup += 0;
     },
-    subscribeResume: () => () => {
-      resumeCleanup += 1;
+    subscribeResume: (_resumed, acquired) => {
+      acquired(() => {
+        resumeCleanup += 1;
+      });
     },
   });
   cleanupProbe.start(true);
@@ -174,6 +176,33 @@ function assertIndependentCleanup(): void {
   assert(
     networkCleanup === 1 && resumeCleanup === 1,
     "Failed network unsubscribe prevented resume cleanup",
+  );
+}
+function assertLateResumeAcquisition(): void {
+  let acquiredResume: ((unsubscribe: (() => void) | null) => void) | undefined;
+  let lateCleanup = 0;
+  let networkCleanup = 0;
+  let refreshCount = 0;
+  const lateProbe = new ConnectivityLifecycle({
+    connectNetwork: () => () => {
+      networkCleanup += 1;
+    },
+    loops: [],
+    refreshTransport: () => {
+      refreshCount += 1;
+    },
+    subscribeResume: (_resumed, acquired) => {
+      acquiredResume = acquired;
+    },
+  });
+  lateProbe.start(true);
+  lateProbe.stop();
+  acquiredResume?.(() => {
+    lateCleanup += 1;
+  });
+  assert(
+    lateCleanup === 1 && networkCleanup === 1 && refreshCount === 0,
+    "Late resume acquisition was not immediately retired",
   );
 }
 HTTP.setSessionFactoryForTests((userAgent) => {
@@ -189,17 +218,18 @@ const lifecycle = new ConnectivityLifecycle({
   },
   loops: [loop],
   refreshTransport: HTTP.refreshTransport,
-  subscribeResume: (resumed) => {
+  subscribeResume: (resumed, acquired) => {
     resumeHandler = resumed;
-    return () => {
+    acquired(() => {
       resumeHandler = null;
-    };
+    });
   },
 });
 
 async function main(): Promise<void> {
   try {
     assertIndependentCleanup();
+    assertLateResumeAcquisition();
     verifyResumePayloads();
     lifecycle.start(true);
     loop.setSubscribers([target], "signal-wiring-smoke");
