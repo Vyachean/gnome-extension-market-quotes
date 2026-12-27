@@ -50,6 +50,7 @@ export class PollLoop extends PollLoopCore {
       now: this.now,
       provider: this.provider,
       restoredAttemptBasis: this.restoredAttemptBasis,
+      restoredIdentities: this.restoredIdentities,
       targets: this.targets,
     };
   }
@@ -68,6 +69,7 @@ export class PollLoop extends PollLoopCore {
     this.attempts.clear();
     this.completed.clear();
     this.restoredAttemptBasis.clear();
+    this.restoredIdentities.clear();
   }
   public setSubscribers(
     subscribers: readonly Subscriber[],
@@ -85,6 +87,7 @@ export class PollLoop extends PollLoopCore {
       this.due,
       this.completed,
       this.restoredAttemptBasis,
+      this.restoredIdentities,
       this.activeUrl,
       () => {
         this.cancelRequest();

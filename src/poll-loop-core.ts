@@ -36,6 +36,7 @@ export class PollLoopCore {
   protected readonly due = new Map<string, number>();
   protected readonly completed = new Map<string, number>();
   protected readonly restoredAttemptBasis = new Map<string, number>();
+  protected readonly restoredIdentities = new Set<string>();
   protected targets: Target[] = [];
   protected source: number | undefined;
   protected cancellable: Gio.Cancellable | undefined;
@@ -198,6 +199,7 @@ export class PollLoopCore {
       },
       request: this.request,
       restoredAttemptBasis: this.restoredAttemptBasis,
+      restoredIdentities: this.restoredIdentities,
       schedule: this.schedule.bind(this),
       setActiveUrl: (url) => {
         this.activeUrl = url;

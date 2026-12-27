@@ -1,7 +1,8 @@
-import type Gio from "gi://Gio";
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { CheckpointWriter } from "../../src/checkpoint-writer.js";
 import type { Checkpoint } from "../../src/quote-checkpoint-model.js";
+import { CheckpointCancelledError, writeCheckpoint } from "../../src/quote-checkpoint.js";
 
 interface PendingWrite {
   readonly tag: string;
@@ -23,7 +24,8 @@ function tagOf(snapshot: Checkpoint): string {
   return snapshot.bootId ?? "";
 }
 
-/** Writes block until the test releases them; every started write is recorded in order. */
+const realCheckpoint: Checkpoint = { bootId: null, entries: [], version: 1 };
+
 function blockingWriter(): {
   readonly started: string[];
   readonly pending: PendingWrite[];
@@ -50,16 +52,12 @@ function blockingWriter(): {
   };
 }
 
-/** Saves whose receipts a scenario does not inspect; a settled receipt must never reject. */
-function ignoreReceipt(): null {
-  return null;
-}
+const ignoreReceipt = (): null => null;
 
 function lazySave(writer: CheckpointWriter, snapshot: Checkpoint): void {
   writer.save(snapshot).then(ignoreReceipt, ignoreReceipt);
 }
 
-/** Let every queued microtask and idle callback run before observing state. */
 function flush(): Promise<void> {
   return new Promise<void>((resolve) => {
     GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -75,6 +73,22 @@ function nextPending(writes: { readonly pending: PendingWrite[] }): PendingWrite
   return write;
 }
 
+function removeTree(file: Gio.File): void {
+  const info = file.query_info("standard::type", Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+  if (info.get_file_type() === Gio.FileType.DIRECTORY) {
+    const children = file.enumerate_children(
+      "standard::name",
+      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+      null,
+    );
+    for (let child = children.next_file(null); child !== null; child = children.next_file(null)) {
+      removeTree(file.get_child(child.get_name()));
+    }
+    children.close(null);
+  }
+  file.delete(null);
+}
+
 async function checkNewestSnapshotWins(): Promise<void> {
   const writes = blockingWriter();
   const writer = new CheckpointWriter(writes.write);
@@ -82,7 +96,6 @@ async function checkNewestSnapshotWins(): Promise<void> {
   lazySave(writer, tagged("s2"));
   lazySave(writer, tagged("s3"));
   await flush();
-  // Saves before the drain starts coalesce: only the newest snapshot is written.
   assert(
     writes.started.join(",") === "s3",
     `coalescing wrote ${writes.started.join(",")} instead of only the newest snapshot`,
@@ -98,7 +111,7 @@ async function checkNewestSnapshotWins(): Promise<void> {
   );
   nextPending(writes).finish();
   await flush();
-  assert(writes.pending.length === 0, "a write remained pending after the queue drained");
+  assert(writes.pending.length === 0, "write remained pending after drain");
 }
 
 async function checkSaveDuringFinishingWrite(): Promise<void> {
@@ -106,7 +119,6 @@ async function checkSaveDuringFinishingWrite(): Promise<void> {
   const writer = new CheckpointWriter(writes.write);
   lazySave(writer, tagged("a1"));
   await flush();
-  // A save that lands as the in-flight write completes must not be dropped.
   nextPending(writes).finish();
   lazySave(writer, tagged("a2"));
   await flush();
@@ -115,7 +127,7 @@ async function checkSaveDuringFinishingWrite(): Promise<void> {
   await flush();
   lazySave(writer, tagged("a3"));
   await flush();
-  assert(writes.started.join(",") === "a1,a2,a3", "writer wedged after draining");
+  assert(writes.started.join(",") === "a1,a2,a3", "writer wedged");
   nextPending(writes).finish();
   await flush();
 }
@@ -154,7 +166,6 @@ async function checkNewGenerationWaitsForOldWrite(): Promise<void> {
   const retired = oldWriter.retire().then(() => {
     oldFinished = true;
   });
-  // The new generation may only start writing once the retired write has really settled.
   const newWrites = blockingWriter();
   const started = retired.then(async () => {
     const newWriter = new CheckpointWriter(newWrites.write);
@@ -215,7 +226,69 @@ async function checkReceiptsReportSettlement(): Promise<void> {
   assert(!failure.ok, "failed write reported success");
 }
 
+async function checkStorageReceiptsAreActual(): Promise<void> {
+  const writer = new CheckpointWriter(writeCheckpoint);
+  const root = GLib.build_filenamev([
+    GLib.get_home_dir(),
+    `market-quotes-writer-${GLib.uuid_string_random()}`,
+  ]);
+  GLib.mkdir_with_parents(root, 0o700);
+  GLib.setenv("XDG_CACHE_HOME", root, true);
+  const directory = Gio.File.new_for_path(`${root}/market-quotes`);
+  try {
+    const invalid = await writer.save({ bootId: "x".repeat(5000), entries: [], version: 1 });
+    assert(!invalid.ok, "invalid snapshot reported a durable write");
+    const firstRun = await writer.save(realCheckpoint);
+    assert(firstRun.ok, "first write into a missing owned cache directory failed");
+
+    let releaseCancellation!: () => void;
+    const cancellationGate = new Promise<void>((resolve) => {
+      releaseCancellation = resolve;
+    });
+    const cancellationWriter = new CheckpointWriter(async (snapshot, token) => {
+      await cancellationGate;
+      await writeCheckpoint(snapshot, token);
+    });
+    const cancellationPending = cancellationWriter.save(realCheckpoint);
+    await flush();
+    const cancellationRetirement = cancellationWriter.retire();
+    releaseCancellation();
+    await cancellationRetirement;
+    const cancellation = await cancellationPending;
+    assert(!cancellation.ok, "cancelled storage write reported success");
+    assert(
+      cancellation.error instanceof CheckpointCancelledError,
+      "cancelled storage write did not preserve a distinguishable error",
+    );
+
+    directory.set_attribute_uint32(
+      "unix::mode",
+      0o777,
+      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+      null,
+    );
+    const unsafe = await writer.save(realCheckpoint);
+    assert(!unsafe.ok, "unsafe directory reported a durable write");
+
+    directory.set_attribute_uint32(
+      "unix::mode",
+      0o700,
+      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+      null,
+    );
+    directory.get_child("quote-state-v1.json").delete(null);
+    const leafDirectory = directory.get_child("quote-state-v1.json");
+    leafDirectory.make_directory(null);
+    const refused = await writer.save(realCheckpoint);
+    assert(!refused.ok, "refused replacement reported a durable write");
+    leafDirectory.delete(null);
+  } finally {
+    removeTree(Gio.File.new_for_path(root));
+  }
+}
+
 await checkReceiptsReportSettlement();
+await checkStorageReceiptsAreActual();
 await checkNewestSnapshotWins();
 await checkSaveDuringFinishingWrite();
 await checkRetireCancelsAndWaitsForRealFinish();

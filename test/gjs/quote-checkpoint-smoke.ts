@@ -115,9 +115,21 @@ const directoryPath = `${root}/market-quotes`;
 const filePath = `${directoryPath}/quote-state-v1.json`;
 
 try {
-  const { readCheckpoint, writeCheckpoint } = await import("../../src/quote-checkpoint.js");
+  const { CheckpointCancelledError, readCheckpoint, writeCheckpoint } =
+    await import("../../src/quote-checkpoint.js");
   const now = Date.now();
   const checkpoint = sampleCheckpoint(now);
+
+  let readStatus = "";
+  assert(
+    (await readCheckpoint(new Gio.Cancellable(), {
+      onStatus: (status) => {
+        readStatus = status;
+      },
+    })) === undefined,
+    "missing first-run checkpoint unexpectedly restored",
+  );
+  assert(readStatus === "missing", `missing checkpoint reported ${readStatus}`);
 
   await writeCheckpoint(checkpoint);
   const restored = await readCheckpoint();
@@ -140,7 +152,13 @@ try {
 
   const cancelled = new Gio.Cancellable();
   cancelled.cancel();
-  await writeCheckpoint(sampleCheckpoint(now, 1), cancelled);
+  let cancellationError: unknown;
+  try {
+    await writeCheckpoint(sampleCheckpoint(now, 1), cancelled);
+  } catch (error: unknown) {
+    cancellationError = error;
+  }
+  assert(cancellationError instanceof CheckpointCancelledError, "cancelled write was not distinct");
   assert((await readCheckpoint()) === undefined, "cancelled write created checkpoint");
 
   // Refuse before accepting bytes: oversized, corrupt, wrong mode, non-regular leaves.
@@ -151,6 +169,13 @@ try {
   removeIfPresent(filePath);
   writeRaw(filePath, new TextEncoder().encode("{not json"));
   assert((await readCheckpoint()) === undefined, "corrupt checkpoint accepted");
+  readStatus = "";
+  await readCheckpoint(new Gio.Cancellable(), {
+    onStatus: (status) => {
+      readStatus = status;
+    },
+  });
+  assert(readStatus === "malformed-or-unsafe", `corrupt checkpoint reported ${readStatus}`);
 
   removeIfPresent(filePath);
   writeRaw(filePath, encoded(checkpoint));

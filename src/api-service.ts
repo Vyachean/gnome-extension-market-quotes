@@ -17,6 +17,7 @@ import {
   readCheckpoint,
   writeCheckpoint,
   type Checkpoint,
+  type CheckpointReadStatus,
 } from "./quote-checkpoint.js";
 
 export type { PriceData, Subscriber } from "./poll-types.js";
@@ -34,13 +35,12 @@ interface Service {
   userAgent: string;
   ready: boolean;
   checkpointWriteFailed: boolean;
+  checkpointReadStatus: CheckpointReadStatus | null;
   bootId: string | null;
-  /** Bootstrap read; checkpoint writes are tracked by `writer`. */
   io: Promise<void>;
 }
 
 let service: Service | undefined;
-/** Settles when every retired generation's bootstrap read and checkpoint write have finished. */
 let retiredIO: Promise<void> = Promise.resolve();
 
 function makeSnapshot(current: Service): Checkpoint {
@@ -48,15 +48,10 @@ function makeSnapshot(current: Service): Checkpoint {
   return { bootId: current.bootId, entries, version: 1 };
 }
 
-/** The sentinel "unknown" (and absent IDs) never match each other, so it maps to null. */
 function knownBootId(value: string | null | undefined): string | null {
   return value === undefined || value === null || value === "unknown" ? null : value;
 }
 
-/**
- * Save the current generation's state. A failed write only means this session cannot guarantee
- * cross-enable persistence; the in-memory state stays correct. Retirement is not a failure to log.
- */
 async function persist(current: Service): Promise<void> {
   if (service !== current || !current.ready) {
     return;
@@ -67,7 +62,7 @@ async function persist(current: Service): Promise<void> {
       current.checkpointWriteFailed = true;
       logError(toError(receipt.error), "Quote checkpoint write failed; state is not persisted");
     }
-  } else if (receipt.ok) {
+  } else if (receipt.ok && service === current) {
     if (current.checkpointWriteFailed) {
       log("Quote checkpoint writes have recovered");
     }
@@ -119,23 +114,38 @@ function createConnectivity(
   });
 }
 
-/** Restore the checkpoint for one generation; a cache miss starts cold and never blocks it. */
 async function bootstrapGeneration(current: Service): Promise<void> {
-  // A new generation never reads the checkpoint while a retired one may still write it.
   await retiredIO;
   if (service !== current) {
     return;
   }
   const [bootId, checkpoint] = await Promise.all([
     readBootId(current.cancellable),
-    readCheckpoint(current.cancellable),
+    readCheckpoint(current.cancellable, {
+      onStatus: (status) => {
+        if (service !== current || current.checkpointReadStatus === status) {
+          return;
+        }
+        const previous = current.checkpointReadStatus;
+        current.checkpointReadStatus = status;
+        if (status === "ok" || status === "missing") {
+          if (previous !== null && previous !== "missing") {
+            log("Quote checkpoint read recovered");
+          }
+          return;
+        }
+        logError(
+          new Error(`checkpoint read status: ${status}`),
+          "Quote checkpoint unavailable; starting with validated state only",
+        );
+      },
+    }),
   ]);
   if (service !== current) {
     return;
   }
   const currentBootId = knownBootId(bootId);
   current.bootId = currentBootId;
-  // A missing checkpoint is the normal first-enable state; it starts cold without a warning.
   const wallNow = Date.now();
   const entries = checkpoint?.entries ?? [];
   const savedBootId = knownBootId(checkpoint?.bootId);
@@ -152,7 +162,6 @@ async function bootstrapGeneration(current: Service): Promise<void> {
   await persist(current);
 }
 
-/** Construct all dynamic polling and signal state for one extension enable generation. */
 export function enable(): void {
   if (service !== undefined) {
     return;
@@ -168,6 +177,7 @@ export function enable(): void {
     const current: Service = {
       bootId: null,
       cancellable: new Gio.Cancellable(),
+      checkpointReadStatus: null,
       checkpointWriteFailed: false,
       connectivity,
       io: Promise.resolve(),
@@ -246,7 +256,6 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
   }
 }
 
-/** Queue refresh through the current enable generation and provider budgets. */
 export function requestRefresh(subscriber: Subscriber): void {
   const current = service;
   if (current === undefined) {
@@ -262,7 +271,6 @@ export function requestRefresh(subscriber: Subscriber): void {
   }
 }
 
-/** Retire every object owned by this enable generation. */
 export function destroy(): void {
   const current = service;
   service = undefined;

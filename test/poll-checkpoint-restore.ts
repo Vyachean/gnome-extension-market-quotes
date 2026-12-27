@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getProvider } from "../src/providers/index.js";
-import { restorePollCheckpoint, type PollCheckpointState } from "../src/poll-checkpoint.js";
+import {
+  exportPollCheckpoint,
+  restorePollCheckpoint,
+  type PollCheckpointState,
+} from "../src/poll-checkpoint.js";
 import type { FailureState, PriceData, Subscriber, Target } from "../src/poll-types.js";
 import { collectTargets } from "../src/poll-targets.js";
 import {
@@ -92,6 +96,7 @@ function restore(
     now: () => now,
     provider,
     restoredAttemptBasis: new Map(),
+    restoredIdentities: new Set(),
     targets,
   };
   restorePollCheckpoint(state, entries, wall, BOOT, BOOT);
@@ -117,6 +122,34 @@ await test("an attempt newer than its completion (disable mid-request) is the co
 await test("a shared URL restores with its fastest cadence, not the slow sibling", () => {
   const { due } = restore([fastTarget, slowTarget], [entry(slowTarget.key, 900, null)]);
   assert.equal(due.get(URL), 900 + FAST);
+});
+
+await test("negative reboot monotonic basis falls back to wall time on export", () => {
+  const state: PollCheckpointState = {
+    attempts: new Map([[URL, -10]]),
+    completed: new Map(),
+    due: new Map(),
+    failureState: {
+      blockedError: undefined,
+      blockedUntil: 0,
+      failures: 0,
+      rateLimitUntil: 0,
+      serverBlockedUntil: 0,
+    },
+    history: new QuoteHistory(),
+    now: () => -5,
+    provider,
+    restoredAttemptBasis: new Map(),
+    restoredIdentities: new Set(),
+    targets: [fastTarget],
+  };
+  const exported = exportPollCheckpoint(state, wall);
+  const [first] = exported;
+  assert.ok(first);
+  const { attempted } = first;
+  assert.ok(attempted);
+  assert.equal(attempted.wallMs, wall - 5);
+  assert.equal(attempted.monotonicMs, null);
 });
 
 await test("duplicate entries for one URL keep the latest event regardless of order", () => {

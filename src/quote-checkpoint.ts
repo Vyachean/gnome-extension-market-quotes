@@ -11,14 +11,17 @@ import {
   GROUP_OR_OTHER_ACCESS,
   GROUP_OR_OTHER_WRITE,
   hasBits,
+  isMissingDirectory,
   isNotFound,
   makePrivateDirectory,
   openRead,
   queryInfo,
   readBounded,
   readChunk,
+  readFailureStatus,
   replaceContents,
   streamInfo,
+  type CheckpointReadStatus,
 } from "./quote-checkpoint-io.js";
 export type { Checkpoint, CheckpointEntry } from "./quote-checkpoint-model.js";
 
@@ -27,9 +30,7 @@ export type { Checkpoint, CheckpointEntry } from "./quote-checkpoint-model.js";
  * writable) and the private current-uid `market-quotes` directory deny cross-user modification.
  * A process running as the same uid already can read and change the user's files, and Gio's
  * path-based async APIs cannot provide an absolute race-free O_NOFOLLOW guarantee against it.
- * Reads therefore compare metadata before and after open and refuse any mismatch before accepting
- * bytes; writes replace the leaf with rename semantics, so a link at the leaf is replaced rather
- * than followed.
+ * Reads compare metadata before and after open; writes replace the leaf with rename semantics.
  */
 
 const FILE_NAME = "quote-state-v1.json";
@@ -41,6 +42,20 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 /** Test seam: lets fixtures change the file between metadata capture and open. */
 export interface ReadHooks {
   readonly afterMetadata?: () => void;
+  readonly onStatus?: (status: CheckpointReadStatus) => void;
+}
+
+function reportReadStatus(hooks: ReadHooks, status: CheckpointReadStatus): void {
+  hooks.onStatus?.(status);
+}
+
+export type { CheckpointReadStatus } from "./quote-checkpoint-io.js";
+
+export class CheckpointCancelledError extends Error {
+  public constructor() {
+    super("checkpoint write cancelled");
+    this.name = "CheckpointCancelledError";
+  }
 }
 
 function currentUid(): number {
@@ -179,10 +194,27 @@ export async function readCheckpoint(
     const owner = currentUid();
     const file = await cacheFile(false, owner, cancel);
     if (file === undefined) {
+      const rootPath = cacheRoot();
+      if (
+        rootPath !== undefined &&
+        (await trustedAncestors(rootPath, owner, cancel)) &&
+        (await isMissingDirectory(rootPath, cancel))
+      ) {
+        reportReadStatus(hooks, "missing");
+        return undefined;
+      }
+      reportReadStatus(hooks, cancel.is_cancelled() ? "cancelled" : "malformed-or-unsafe");
       return undefined;
     }
-    const before = await queryInfo(file, cancel);
+    let before: Gio.FileInfo;
+    try {
+      before = await queryInfo(file, cancel);
+    } catch (error: unknown) {
+      reportReadStatus(hooks, readFailureStatus(error, cancel));
+      return undefined;
+    }
     if (!isRegularPrivate(before, owner) || before.get_size() > MAX_CHECKPOINT_BYTES) {
+      reportReadStatus(hooks, "malformed-or-unsafe");
       return undefined;
     }
     hooks.afterMetadata?.();
@@ -200,8 +232,19 @@ export async function readCheckpoint(
     } finally {
       await closeStream(stream);
     }
-    return bytes === null ? undefined : decodeCheckpoint(bytes);
-  } catch {
+    if (bytes === null) {
+      reportReadStatus(hooks, "malformed-or-unsafe");
+      return undefined;
+    }
+    const decoded = decodeCheckpoint(bytes);
+    if (decoded === undefined) {
+      reportReadStatus(hooks, "malformed-or-unsafe");
+      return undefined;
+    }
+    reportReadStatus(hooks, "ok");
+    return decoded;
+  } catch (error: unknown) {
+    reportReadStatus(hooks, readFailureStatus(error, cancel));
     return undefined;
   }
 }
@@ -211,17 +254,26 @@ export async function writeCheckpoint(
   cancel = new Gio.Cancellable(),
 ): Promise<void> {
   const bytes = encodeCheckpoint(checkpoint);
-  if (bytes === undefined || cancel.is_cancelled()) {
-    return;
+  if (bytes === undefined) {
+    throw new Error("checkpoint snapshot failed validation");
+  }
+  if (cancel.is_cancelled()) {
+    throw new CheckpointCancelledError();
   }
   try {
     const file = await cacheFile(true, currentUid(), cancel);
-    if (file === undefined || cancel.is_cancelled()) {
-      return;
+    if (cancel.is_cancelled()) {
+      throw new CheckpointCancelledError();
+    }
+    if (file === undefined) {
+      throw new Error("checkpoint path refused by cache safety checks");
     }
     await replaceContents(file, bytes, cancel);
-  } catch {
-    /* Cache failure is a cold miss. */
+  } catch (error: unknown) {
+    if (cancel.is_cancelled() && !(error instanceof CheckpointCancelledError)) {
+      throw new CheckpointCancelledError();
+    }
+    throw error;
   }
 }
 

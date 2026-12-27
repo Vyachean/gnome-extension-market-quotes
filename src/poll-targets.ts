@@ -74,6 +74,7 @@ export function retainTargetState(
   due: Map<string, number>,
   completed: Map<string, number>,
   restoredAttemptBasis: Map<string, number>,
+  restoredIdentities: Set<string>,
 ): Set<string> {
   const urls = new Set(next.map((target) => target.url));
   history.retain(next);
@@ -101,6 +102,12 @@ export function retainTargetState(
   for (const url of restoredAttemptBasis.keys()) {
     if (!urls.has(url)) {
       restoredAttemptBasis.delete(url);
+    }
+  }
+  const identities = new Set(next.map((target) => `${target.url}\n${target.key}`));
+  for (const identity of restoredIdentities) {
+    if (!identities.has(identity)) {
+      restoredIdentities.delete(identity);
     }
   }
   return urls;
@@ -133,6 +140,7 @@ export function configureTargets(
   due: Map<string, number>,
   completed: Map<string, number>,
   restoredAttemptBasis: Map<string, number>,
+  restoredIdentities: Set<string>,
   activeUrl: string | undefined,
   cancel: () => void,
   clearAge: () => void,
@@ -148,13 +156,19 @@ export function configureTargets(
     due,
     completed,
     restoredAttemptBasis,
+    restoredIdentities,
   );
   const cadence = effectiveCadence(next);
   // A pair with no retained quote on an already-fetched URL is acquired now, paced as usual.
   // The shared request also serves existing subscribers of that URL.
   const acquiring = new Set(
     next
-      .filter((target) => completed.has(target.url) && !history.hasQuoteFor(target))
+      .filter(
+        (target) =>
+          completed.has(target.url) &&
+          !history.hasQuoteFor(target) &&
+          !restoredIdentities.has(`${target.url}\n${target.key}`),
+      )
       .map((target) => target.url),
   );
   for (const target of next) {

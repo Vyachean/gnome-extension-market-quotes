@@ -18,6 +18,7 @@ export interface PollCheckpointState {
   readonly attempts: Map<string, number>;
   readonly completed: Map<string, number>;
   readonly restoredAttemptBasis: Map<string, number>;
+  readonly restoredIdentities: Set<string>;
   readonly due: Map<string, number>;
   /** Updated in place so that the owning loop keeps the same failure-state object. */
   readonly failureState: FailureState;
@@ -42,6 +43,7 @@ export function restorePollCheckpoint(
     if (target === undefined) {
       continue;
     }
+    state.restoredIdentities.add(`${entry.url}\n${entry.key}`);
     const attempted = restoreClockStamp(entry.attempted, savedBootId, currentBootId, wallNow, now);
     const completed = restoreClockStamp(entry.completed, savedBootId, currentBootId, wallNow, now);
     if (attempted !== undefined) {
@@ -93,9 +95,19 @@ export function exportPollCheckpoint(
     const monotonicNow = state.now();
     const failure = state.failureState;
     const deadlineStamp = (deadline: number): ClockStamp | null =>
-      deadline > monotonicNow ? makeClockStamp(wallNow + deadline - monotonicNow, deadline) : null;
+      deadline > monotonicNow
+        ? makeClockStamp(
+            wallNow + deadline - monotonicNow,
+            Number.isFinite(deadline) && deadline >= 0 ? deadline : null,
+          )
+        : null;
     const eventStamp = (event: number | undefined): ClockStamp | null =>
-      event === undefined ? null : makeClockStamp(wallNow + event - monotonicNow, event);
+      event === undefined
+        ? null
+        : makeClockStamp(
+            wallNow + event - monotonicNow,
+            Number.isFinite(event) && event >= 0 ? event : null,
+          );
     const quote = state.history.export([target], wallNow, monotonicNow);
     return {
       attempted: eventStamp(state.attempts.get(target.url)),

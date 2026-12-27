@@ -14,6 +14,7 @@ export interface PollRunner {
   readonly due: Map<string, number>;
   readonly completed: Map<string, number>;
   readonly restoredAttemptBasis: Map<string, number>;
+  readonly restoredIdentities?: Set<string>;
   readonly queue: RefreshQueue;
   readonly now: () => number;
   readonly deadlines: () => readonly number[];
@@ -31,6 +32,18 @@ export interface PollRunner {
    */
   readonly beforeRequest?: ((url: string) => Promise<void>) | undefined;
   readonly afterRequest?: (() => Promise<void>) | undefined;
+}
+
+function clearRestoredIdentities(runner: PollRunner, url: string): void {
+  const identities = runner.restoredIdentities;
+  if (identities === undefined) {
+    return;
+  }
+  for (const identity of identities) {
+    if (identity.startsWith(`${url}\n`)) {
+      identities.delete(identity);
+    }
+  }
 }
 
 export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner): Promise<void> {
@@ -83,6 +96,7 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
         runner.setNextAllowed(completed + runner.interval);
         runner.completed.set(url, completed);
         runner.restoredAttemptBasis.delete(url);
+        clearRestoredIdentities(runner, url);
         runner.due.set(
           url,
           completed + (effectiveCadence(runner.targets()).get(url) ?? runner.interval),

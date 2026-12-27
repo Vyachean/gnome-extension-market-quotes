@@ -10,6 +10,13 @@ export const GROUP_OR_OTHER_ACCESS = 0o077;
 export const GROUP_OR_OTHER_WRITE = 0o022;
 const CHUNK_BYTES = 16_384;
 const PRIVATE_DIRECTORY_MODE = 0o700;
+
+export type CheckpointReadStatus =
+  | "ok"
+  | "missing"
+  | "malformed-or-unsafe"
+  | "read-io-failure"
+  | "cancelled";
 function combineFlags(
   first: Gio.FileCreateFlags,
   second: Gio.FileCreateFlags,
@@ -35,6 +42,13 @@ export function isNotFound(error: unknown): boolean {
   return (
     cause instanceof GLib.Error && cause.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND)
   );
+}
+
+export function readFailureStatus(error: unknown, cancel: Gio.Cancellable): CheckpointReadStatus {
+  if (cancel.is_cancelled()) {
+    return "cancelled";
+  }
+  return isNotFound(error) ? "missing" : "read-io-failure";
 }
 
 export function hasBits(value: number, bits: number): boolean {
@@ -70,6 +84,18 @@ export function queryInfo(file: Gio.File, cancel: Gio.Cancellable): Promise<Gio.
     },
     (result) => file.query_info_finish(result),
   );
+}
+
+export async function isMissingDirectory(
+  rootPath: string,
+  cancel: Gio.Cancellable,
+): Promise<boolean> {
+  try {
+    await queryInfo(Gio.File.new_for_path(rootPath).get_child("market-quotes"), cancel);
+    return false;
+  } catch (error: unknown) {
+    return isNotFound(error);
+  }
 }
 
 /** Metadata of the already-open descriptor, compared against the pre-open NOFOLLOW query. */

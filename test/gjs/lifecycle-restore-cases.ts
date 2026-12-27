@@ -202,7 +202,8 @@ async function checkInterruptedAttemptBasis(): Promise<void> {
     await advance(rig, 0, 10_000);
     const entries = rig.loop.checkpoint(100_000);
     for (const entry of entries) {
-      Object.assign(entry, { attempted: makeClockStamp(120_000, 20_000) });
+      // Retain prior completion and later interrupted attempt with no quote.
+      Object.assign(entry, { attempted: makeClockStamp(120_000, 20_000), quotes: [] });
     }
     rig.loop.suspend();
     rig.clock.now = 30_000;
@@ -250,6 +251,26 @@ async function checkInterruptedAttemptBasis(): Promise<void> {
   });
 }
 
+/** A restored selected pair with a completion but no quote remains on its saved cadence. */
+async function checkRestoredMissingQuoteIdentity(): Promise<void> {
+  await withRig(alwaysResponder, async (rig) => {
+    const selected = watch(rig, "BTC", "USD", CACHE_HOUR_S);
+    rig.loop.setSubscribers([selected], "restore-cases");
+    await advance(rig, 0, 10_000);
+    const entries = rig.loop.checkpoint(100_000);
+    for (const entry of entries) {
+      Object.assign(entry, { quotes: [] });
+    }
+    rig.loop.suspend();
+    rig.clock.now = 20_000;
+    rig.loop.setSubscribers([selected], "restore-cases", false);
+    rig.loop.restoreCheckpoint(entries, 110_000, "same-boot", "same-boot");
+    rig.loop.setSubscribers([selected], "restore-cases");
+    await advance(rig, 20_000, 21_000);
+    expectTimes(times(rig, "BTC"), [0], "Saved pair without quote was acquired as new");
+  });
+}
+
 export async function checkRestoreCases(): Promise<void> {
   await checkStaleAfterDisable();
   await checkRefreshAfterRestore();
@@ -259,5 +280,6 @@ export async function checkRestoreCases(): Promise<void> {
   await checkNewPairSharedUrl();
   await checkGenuineRemoval();
   await checkInterruptedAttemptBasis();
+  await checkRestoredMissingQuoteIdentity();
   assert(activeSourceCount() === 0, "Restore cases left GLib sources running");
 }
