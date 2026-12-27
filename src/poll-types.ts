@@ -18,6 +18,15 @@ export interface Subscriber {
   ) => void;
 }
 
+/** Provider-level failure and cooldown deadlines on the monotonic clock. */
+export interface FailureState {
+  readonly failures: number;
+  readonly blockedUntil: number;
+  readonly rateLimitUntil: number;
+  readonly serverBlockedUntil: number;
+  readonly blockedError: Error | undefined;
+}
+
 export interface Target {
   readonly key: string;
   readonly ticker: BaseProvider.Ticker;

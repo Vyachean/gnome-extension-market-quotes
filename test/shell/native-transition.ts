@@ -60,7 +60,10 @@ export async function transition(input: TransitionInput): Promise<TransitionReco
   await count(2);
   await assertLiveRows(harness, rows, `${mode} restored owner options`);
   assert(actor(0) !== before[0] && actor(1) !== before[1], `${mode} did not recreate panel actors`);
-  assert(valueLabel(0).text === quoteText, `${mode} changed the received quote text on restore`);
+  await until(
+    () => valueLabel(0).text === quoteText,
+    `${mode} restores the same received quote text`,
+  );
   await wait(IMMEDIATE_WINDOW_MS);
   const btcRequestsInRestoreWindow = btcRequestsSince(fixture, restoredAt);
   assert(

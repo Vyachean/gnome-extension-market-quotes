@@ -2,6 +2,8 @@ import { createContextualError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { PriceData, Target } from "./poll-types.js";
 import { notify } from "./poll-targets.js";
+import { makeClockStamp, restoreClockStamp, type ClockStamp } from "./quote-checkpoint-model.js";
+import { hasRestorableHeader, restorePrices, toStoredPrice } from "./quote-history-codec.js";
 
 const MAX_HISTORY = 2;
 
@@ -38,6 +40,18 @@ interface History {
   stale?: boolean;
 }
 
+export interface StoredQuote {
+  readonly key: string;
+  readonly url: string;
+  readonly prices: readonly {
+    readonly date: number;
+    readonly observedAt?: number;
+    readonly value: number;
+  }[];
+  readonly receivedAt: ClockStamp;
+  readonly stale: boolean;
+}
+
 function identityOf(target: Target): string {
   return JSON.stringify([target.key, target.url]);
 }
@@ -47,6 +61,61 @@ export class QuoteHistory {
 
   public clear(): void {
     this.entries.clear();
+  }
+
+  public export(targets: readonly Target[], wallNow: number, monotonicNow: number): StoredQuote[] {
+    return targets.flatMap((target) => {
+      const entry = this.entryFor(target);
+      if (entry === undefined || entry.prices.length === 0 || entry.receivedAt === undefined) {
+        return [];
+      }
+      return [
+        {
+          key: target.key,
+          prices: entry.prices.map((price) => toStoredPrice(price)),
+          // Preserve same-boot wall-jump safety. A negative restored basis stays wall-only.
+          receivedAt: makeClockStamp(
+            wallNow - Math.max(0, monotonicNow - entry.receivedAt),
+            Number.isFinite(entry.receivedAt) && entry.receivedAt >= 0 ? entry.receivedAt : null,
+          ),
+          stale: entry.stale === true,
+          url: target.url,
+        },
+      ];
+    });
+  }
+
+  public restore(
+    target: Target,
+    stored: StoredQuote,
+    wallNow: number,
+    monotonicNow: number,
+    savedBootId: string | null = null,
+    currentBootId: string | null = null,
+  ): boolean {
+    const sameBoot =
+      savedBootId !== null && currentBootId !== null && savedBootId === currentBootId;
+    const receiptAge =
+      sameBoot && stored.receivedAt.monotonicMs !== null
+        ? Math.max(0, monotonicNow - stored.receivedAt.monotonicMs)
+        : wallNow - stored.receivedAt.wallMs;
+    if (!hasRestorableHeader(target, stored, wallNow, receiptAge, sameBoot)) {
+      return false;
+    }
+    const prices = restorePrices(stored.prices, wallNow, sameBoot);
+    if (prices === undefined) {
+      return false;
+    }
+    this.entries.set(target.key, {
+      error: undefined,
+      prices,
+      receivedAt:
+        restoreClockStamp(stored.receivedAt, savedBootId, currentBootId, wallNow, monotonicNow) ??
+        monotonicNow,
+      stale: stored.stale,
+      url: target.url,
+    });
+    return true;
   }
 
   /**

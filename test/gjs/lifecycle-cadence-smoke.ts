@@ -31,8 +31,8 @@ import {
 /*
  * Regression for the owner report that Coinbase USD/GEL (6h) refreshed early after a
  * GNOME extension disable/enable while BTC/USD (1h) was configured. Uses the production
- * PollLoop with a controlled clock and transport. The loop instance is reused across
- * disable/enable exactly as the production module-level singleton is.
+ * PollLoop with a controlled clock and transport. This fixture pins PollLoop's live
+ * suspend/cancel semantics; the native lifecycle fixture exercises real enable-owned generations.
  *
  * This is controlled timing only. Native GNOME 51 lifecycle and real screen-lock
  * behaviour are covered by the isolated shell integration, not by this file.
@@ -104,12 +104,12 @@ async function runScenario(options: ScenarioOptions): Promise<Run> {
     loop.setSubscribers(initial, "cadence-regression");
     if (options.disable) {
       await runUntil(timer, clock, RECONFIGURE_MS + STEP_MS, LOCK_MS);
-      // Mirrors production disable: actors are released, then ApiService.destroy -> PollLoop.suspend.
+      // Exercise live PollLoop suspension and cancellation under a controlled clock.
       run.suspendedAt = clock.now;
       loop.suspend();
       await runUntil(timer, clock, LOCK_MS + STEP_MS, UNLOCK_MS - STEP_MS);
       clock.now = UNLOCK_MS;
-      // Mirrors enable: a new IndicatorCollection calls ApiService.setSubscribers with new subscribers.
+      // Resume this loop to isolate cadence behavior; production generations are covered natively.
       run.restoredAt = clock.now;
       loop.setSubscribers(
         pairs(clock, prices, options.restore ?? DEFAULT_RESTORE),

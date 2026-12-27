@@ -2,14 +2,9 @@ import { createCategorizedError, type CircuitBreaker } from "./api-service-utils
 import { HTTPError, isErrTooManyRequests, isPairRequestError } from "./http-error.js";
 import { retryDelay } from "./retry-policy.js";
 import * as PollConstants from "./poll-constants.js";
+import type { FailureState } from "./poll-types.js";
 
-export interface FailureState {
-  readonly failures: number;
-  readonly blockedUntil: number;
-  readonly rateLimitUntil: number;
-  readonly serverBlockedUntil: number;
-  readonly blockedError: Error | undefined;
-}
+export type { FailureState } from "./poll-types.js";
 
 export function currentFailureState(
   failures: number,

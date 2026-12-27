@@ -13,6 +13,8 @@ export interface PollRunner {
   readonly attempts: Map<string, number>;
   readonly due: Map<string, number>;
   readonly completed: Map<string, number>;
+  readonly restoredAttemptBasis: Map<string, number>;
+  readonly restoredIdentities?: Set<string>;
   readonly queue: RefreshQueue;
   readonly now: () => number;
   readonly deadlines: () => readonly number[];
@@ -24,9 +26,28 @@ export interface PollRunner {
   readonly setActiveUrl: (url: string | undefined) => void;
   readonly setNextAllowed: (time: number) => void;
   readonly schedule: (cancellable: Gio.Cancellable) => void;
+  /**
+   * Persist the attempt and pacing before network I/O when a checkpoint is wired. The owner
+   * reports write failures itself; the hook never rejects.
+   */
+  readonly beforeRequest?: ((url: string) => Promise<void>) | undefined;
+  readonly afterRequest?: (() => Promise<void>) | undefined;
+}
+
+function clearRestoredIdentities(runner: PollRunner, url: string): void {
+  const identities = runner.restoredIdentities;
+  if (identities === undefined) {
+    return;
+  }
+  for (const identity of identities) {
+    if (identity.startsWith(`${url}\n`)) {
+      identities.delete(identity);
+    }
+  }
 }
 
 export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner): Promise<void> {
+  let requested = false;
   try {
     if (runner.cancellable() !== cancellable) {
       return;
@@ -48,10 +69,18 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
     runner.setActiveUrl(url);
     runner.setNextAllowed(now + runner.interval);
     startUpdates(runner.targets(), url);
+    // Without a checkpoint hook the request is issued in the same turn, as before persistence.
+    if (runner.beforeRequest !== undefined) {
+      await runner.beforeRequest(url);
+    }
     if (runner.cancellable() !== cancellable) {
       return;
     }
+    if (!runner.targets().some((target) => target.url === url)) {
+      return;
+    }
     try {
+      requested = true;
       const data = await runner.request(url, { cancellable, userAgent: runner.userAgent() });
       if (runner.cancellable() === cancellable) {
         runner.receive(url, data);
@@ -66,6 +95,8 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
         const completed = runner.now();
         runner.setNextAllowed(completed + runner.interval);
         runner.completed.set(url, completed);
+        runner.restoredAttemptBasis.delete(url);
+        clearRestoredIdentities(runner, url);
         runner.due.set(
           url,
           completed + (effectiveCadence(runner.targets()).get(url) ?? runner.interval),
@@ -73,6 +104,9 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       }
     }
   } finally {
+    if (requested && runner.cancellable() === cancellable) {
+      await runner.afterRequest?.();
+    }
     runner.schedule(cancellable);
   }
 }

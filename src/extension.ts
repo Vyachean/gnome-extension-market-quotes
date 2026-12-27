@@ -12,8 +12,10 @@ export default class MarketQuotesExtension extends Extension {
       return;
     }
     try {
+      ApiService.enable();
       this.indicatorCollection = new IndicatorCollection(this);
     } catch (error) {
+      ApiService.destroy();
       this.getLogger().warn("Unable to enable extension", error);
     }
   }
