@@ -38,6 +38,18 @@ interface History {
   stale?: boolean;
 }
 
+export interface StoredQuote {
+  readonly key: string;
+  readonly url: string;
+  readonly prices: readonly {
+    readonly date: number;
+    readonly observedAt?: number;
+    readonly value: number;
+  }[];
+  readonly receivedAt: number;
+  readonly stale: boolean;
+}
+
 function identityOf(target: Target): string {
   return JSON.stringify([target.key, target.url]);
 }
@@ -47,6 +59,69 @@ export class QuoteHistory {
 
   public clear(): void {
     this.entries.clear();
+  }
+
+  public export(targets: readonly Target[], wallNow: number, monotonicNow: number): StoredQuote[] {
+    return targets.flatMap((target) => {
+      const entry = this.entryFor(target);
+      if (entry === undefined || entry.prices.length === 0 || entry.receivedAt === undefined)
+        {return [];}
+      return [
+        {
+          key: target.key,
+          prices: entry.prices.map((price) => ({
+            date: price.date.getTime(),
+            ...(price.observedAt === undefined ? {} : { observedAt: price.observedAt.getTime() }),
+            value: price.value,
+          })),
+          receivedAt: wallNow - Math.max(0, monotonicNow - entry.receivedAt),
+          stale: entry.stale === true,
+          url: target.url,
+        },
+      ];
+    });
+  }
+
+  public restore(
+    target: Target,
+    stored: StoredQuote,
+    wallNow: number,
+    monotonicNow: number,
+  ): boolean {
+    if (
+      stored.key !== target.key ||
+      stored.url !== target.url ||
+      stored.prices.length > MAX_HISTORY ||
+      !Number.isFinite(stored.receivedAt) ||
+      stored.receivedAt > wallNow + 60_000 ||
+      wallNow - stored.receivedAt > 7 * 24 * 60 * 60 * 1000
+    )
+      {return false;}
+    const prices: PriceData[] = [];
+    for (const item of stored.prices) {
+      if (
+        !Number.isFinite(item.value) ||
+        !Number.isFinite(item.date) ||
+        item.date > wallNow + 60_000 ||
+        (item.observedAt !== undefined &&
+          (!Number.isFinite(item.observedAt) || item.observedAt > wallNow + 60_000))
+      )
+        {return false;}
+      prices.push({
+        date: new Date(item.date),
+        value: item.value,
+        ...(item.observedAt === undefined ? {} : { observedAt: new Date(item.observedAt) }),
+      });
+    }
+    if (prices.length === 0) {return false;}
+    this.entries.set(target.key, {
+      error: undefined,
+      prices,
+      receivedAt: monotonicNow - (wallNow - stored.receivedAt),
+      stale: stored.stale || wallNow - stored.receivedAt > 6 * 60 * 60 * 1000,
+      url: target.url,
+    });
+    return true;
   }
 
   /**

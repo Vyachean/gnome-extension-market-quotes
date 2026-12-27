@@ -20,6 +20,7 @@ import { resetFailureState, type FailureState } from "./poll-failures.js";
 import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
 import * as Intervals from "./intervals.js";
+import type { CheckpointEntry } from "./quote-checkpoint.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -47,6 +48,7 @@ export class PollLoop {
   private online = true;
   private readonly refreshQueue = new RefreshQueue();
   private readonly refreshIntents = new Set<string>();
+  private stateChanged: (() => void) | undefined;
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,
@@ -62,6 +64,58 @@ export class PollLoop {
   }
   public owns(provider: BaseProvider.Api): boolean {
     return this.provider === provider;
+  }
+  public onStateChanged(callback: () => void): void {
+    this.stateChanged = callback;
+  }
+  public restoreCheckpoint(entries: readonly CheckpointEntry[], wallNow: number): void {
+    const now = this.now();
+    const targetsByUrl = new Map(this.targets.map((target) => [target.url, target]));
+    for (const entry of entries) {
+      const target = targetsByUrl.get(entry.url);
+      if (target === undefined) {continue;}
+      const remaining = (deadline: number): number =>
+        Math.max(0, Math.min(7 * 24 * 60 * 60 * 1000, deadline - wallNow));
+      this.attempts.set(
+        entry.url,
+        now - Math.min(7 * 24 * 60 * 60 * 1000, Math.max(0, wallNow - entry.attemptedAt)),
+      );
+      this.completed.set(
+        entry.url,
+        now - Math.min(7 * 24 * 60 * 60 * 1000, Math.max(0, wallNow - entry.completedAt)),
+      );
+      this.due.set(entry.url, now + remaining(entry.completedAt + target.interval));
+      this.failureState = {
+        ...this.failureState,
+        blockedUntil: now + remaining(entry.blockedUntil),
+        rateLimitUntil: now + remaining(entry.rateLimitUntil),
+        serverBlockedUntil: now + remaining(entry.serverBlockedUntil),
+      };
+      for (const quote of entry.quotes) {this.history.restore(target, quote, wallNow, now);}
+    }
+  }
+
+  public checkpoint(wallNow: number): CheckpointEntry[] {
+    const byUrl = new Map<string, CheckpointEntry>();
+    for (const target of this.targets) {
+      const prior = byUrl.get(target.url);
+      const attempt = this.attempts.get(target.url) ?? this.now();
+      const completed = this.completed.get(target.url) ?? this.now();
+      const convert = (time: number): number =>
+        wallNow +
+        Math.max(-7 * 24 * 60 * 60 * 1000, Math.min(7 * 24 * 60 * 60 * 1000, time - this.now()));
+      const quote = this.history.export([target], wallNow, this.now());
+      byUrl.set(target.url, {
+        attemptedAt: Math.max(prior?.attemptedAt ?? 0, convert(attempt)),
+        blockedUntil: convert(this.failureState.blockedUntil),
+        completedAt: Math.max(prior?.completedAt ?? 0, convert(completed)),
+        quotes: [...(prior?.quotes ?? []), ...quote].slice(-128),
+        rateLimitUntil: convert(this.failureState.rateLimitUntil),
+        serverBlockedUntil: convert(this.failureState.serverBlockedUntil),
+        url: target.url,
+      });
+    }
+    return [...byUrl.values()];
   }
   private cancelRequest(): void {
     if (this.source !== undefined) {
@@ -91,7 +145,11 @@ export class PollLoop {
     this.attempts.clear();
     this.completed.clear();
   }
-  public setSubscribers(subscribers: readonly Subscriber[], userAgent: string): void {
+  public setSubscribers(
+    subscribers: readonly Subscriber[],
+    userAgent: string,
+    schedule = true,
+  ): void {
     this.userAgent = userAgent;
     const next = configureTargets(
       this.provider,
@@ -112,7 +170,7 @@ export class PollLoop {
       this.now(),
     );
     this.targets = next;
-    if (next.length === 0) {
+    if (next.length === 0 || !schedule) {
       return;
     }
     this.checkAge();
@@ -295,5 +353,6 @@ export class PollLoop {
       targets: () => this.targets,
       userAgent: () => this.userAgent,
     });
+    if (this.cancellable === cancellable) {this.stateChanged?.();}
   }
 }

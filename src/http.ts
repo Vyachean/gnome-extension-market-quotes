@@ -18,8 +18,6 @@ const HOST_REQUEST_LIMIT = 8;
 const STATUS_OK = 200;
 const MICROSECONDS_PER_MILLISECOND = 1000;
 
-const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
-let session: Soup.Session | null = null;
 let sessionFactory: ((userAgent: string) => Soup.Session) | null = null;
 
 export function setSessionFactoryForTests(
@@ -30,21 +28,7 @@ export function setSessionFactoryForTests(
 
 export { getDefaultUserAgent } from "./user-agent.js";
 
-export function destroy(): void {
-  const active = session;
-  session = null;
-  active?.abort();
-  rateLimiter.clear();
-}
-
-/** Retire pooled connections after a network transition without resetting request budgets. */
-export function refreshTransport(): void {
-  const active = session;
-  session = null;
-  active?.abort();
-}
-
-function requestMessage(url: string): Soup.Message {
+function requestMessage(url: string, rateLimiter: RateLimiter): Soup.Message {
   const uri = GLib.Uri.parse(url, GLib.UriFlags.NONE);
   const host = uri.get_host();
   if (
@@ -90,40 +74,79 @@ interface RequestOptions {
   readonly cancellable: Gio.Cancellable | null;
 }
 
-export async function getJSON(
-  url: string,
-  { userAgent, cancellable }: RequestOptions,
-): Promise<unknown> {
-  const message = requestMessage(url);
-  session ??=
-    sessionFactory === null
-      ? new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent })
-      : sessionFactory(userAgent);
-  const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
-  let stream: Gio.InputStream | undefined;
-  try {
-    stream = await openStream(session, message, deadline.cancellable);
-    const status = message.status_code;
-    if (status !== STATUS_OK) {
-      const retryAfter = parseRetryAfter(
-        message.get_response_headers().get_one("Retry-After"),
-        Date.now(),
-      );
-      throw new HTTPError("Unexpected HTTP status", status, retryAfter);
-    }
-    if (message.get_response_headers().get_content_length() > MAX_RESPONSE_BYTES) {
-      throw new HTTPError("JSON response too large", status);
-    }
-    return await readJson(stream, deadline.cancellable);
-  } catch (error: unknown) {
-    if (deadline.expired()) {
-      throw new Error("Network request timed out", { cause: error });
-    }
-    throw toError(error);
-  } finally {
-    deadline.dispose();
-    if (stream !== undefined) {
-      closeStream(stream);
+export interface HttpTransport {
+  readonly getJSON: typeof getJSON;
+  readonly refreshTransport: () => void;
+  readonly destroy: () => void;
+}
+
+/** Construct connection pools and host budgets for one enable generation. */
+export function createTransport(): HttpTransport {
+  const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
+  let session: Soup.Session | null = null;
+  let retired = false;
+  function refreshTransport(): void {
+    const active = session;
+    session = null;
+    active?.abort();
+  }
+  function destroy(): void {
+    retired = true;
+    refreshTransport();
+    rateLimiter.clear();
+  }
+  async function getJSON(
+    url: string,
+    { userAgent, cancellable }: RequestOptions,
+  ): Promise<unknown> {
+    if (retired) {throw new Error("HTTP transport is retired");}
+    const message = requestMessage(url, rateLimiter);
+    const active = (session ??=
+      sessionFactory === null
+        ? new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent })
+        : sessionFactory(userAgent));
+    const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
+    let stream: Gio.InputStream | undefined;
+    try {
+      stream = await openStream(active, message, deadline.cancellable);
+      const status = message.status_code;
+      if (status !== STATUS_OK) {
+        const retryAfter = parseRetryAfter(
+          message.get_response_headers().get_one("Retry-After"),
+          Date.now(),
+        );
+        throw new HTTPError("Unexpected HTTP status", status, retryAfter);
+      }
+      if (message.get_response_headers().get_content_length() > MAX_RESPONSE_BYTES) {
+        throw new HTTPError("JSON response too large", status);
+      }
+      return await readJson(stream, deadline.cancellable);
+    } catch (error: unknown) {
+      if (deadline.expired()) {
+        throw new Error("Network request timed out", { cause: error });
+      }
+      throw toError(error);
+    } finally {
+      deadline.dispose();
+      if (stream !== undefined) {
+        closeStream(stream);
+      }
     }
   }
+  return { destroy, getJSON, refreshTransport };
+}
+
+// Standalone transport supports the existing deterministic HTTP tests. Runtime callers
+// Always construct an enable-owned transport through createTransport().
+let testTransport: HttpTransport | undefined;
+export function getJSON(url: string, options: RequestOptions): Promise<unknown> {
+  testTransport ??= createTransport();
+  return testTransport.getJSON(url, options);
+}
+export function destroy(): void {
+  testTransport?.destroy();
+  testTransport = undefined;
+}
+export function refreshTransport(): void {
+  testTransport?.refreshTransport();
 }

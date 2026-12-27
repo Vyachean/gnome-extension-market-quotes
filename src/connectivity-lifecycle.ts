@@ -55,6 +55,7 @@ export interface ConnectivityLifecycleOptions {
   readonly subscribeResume: (
     resumed: () => void,
     acquired: (unsubscribe: (() => void) | null) => void,
+    cancellable: Gio.Cancellable,
   ) => void;
   readonly refreshTransport: () => void;
 }
@@ -66,6 +67,7 @@ export class ConnectivityLifecycle {
   private unsubscribeResume: (() => void) | null = null;
   private networkAvailable: boolean | undefined;
   private generation = 0;
+  private readonly cancellable = new Gio.Cancellable();
 
   public constructor(options: ConnectivityLifecycleOptions) {
     this.options = options;
@@ -121,11 +123,13 @@ export class ConnectivityLifecycle {
         }
         this.unsubscribeResume = unsubscribe;
       },
+      this.cancellable,
     );
   }
 
   public stop(): void {
     this.generation += 1;
+    this.cancellable.cancel();
     const { disconnectNetwork, unsubscribeResume } = this;
     this.disconnectNetwork = null;
     this.unsubscribeResume = null;
