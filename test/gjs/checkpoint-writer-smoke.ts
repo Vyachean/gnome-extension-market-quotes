@@ -50,6 +50,15 @@ function blockingWriter(): {
   };
 }
 
+/** Saves whose receipts a scenario does not inspect; a settled receipt must never reject. */
+function ignoreReceipt(): null {
+  return null;
+}
+
+function lazySave(writer: CheckpointWriter, snapshot: Checkpoint): void {
+  writer.save(snapshot).then(ignoreReceipt, ignoreReceipt);
+}
+
 /** Let every queued microtask and idle callback run before observing state. */
 function flush(): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -69,16 +78,16 @@ function nextPending(writes: { readonly pending: PendingWrite[] }): PendingWrite
 async function checkNewestSnapshotWins(): Promise<void> {
   const writes = blockingWriter();
   const writer = new CheckpointWriter(writes.write);
-  writer.save(tagged("s1"));
-  writer.save(tagged("s2"));
-  writer.save(tagged("s3"));
+  lazySave(writer, tagged("s1"));
+  lazySave(writer, tagged("s2"));
+  lazySave(writer, tagged("s3"));
   await flush();
   // Saves before the drain starts coalesce: only the newest snapshot is written.
   assert(
     writes.started.join(",") === "s3",
     `coalescing wrote ${writes.started.join(",")} instead of only the newest snapshot`,
   );
-  writer.save(tagged("s4"));
+  lazySave(writer, tagged("s4"));
   await flush();
   assert(writes.started.join(",") === "s3", "a second write started while one was in flight");
   nextPending(writes).finish();
@@ -95,16 +104,16 @@ async function checkNewestSnapshotWins(): Promise<void> {
 async function checkSaveDuringFinishingWrite(): Promise<void> {
   const writes = blockingWriter();
   const writer = new CheckpointWriter(writes.write);
-  writer.save(tagged("a1"));
+  lazySave(writer, tagged("a1"));
   await flush();
   // A save that lands as the in-flight write completes must not be dropped.
   nextPending(writes).finish();
-  writer.save(tagged("a2"));
+  lazySave(writer, tagged("a2"));
   await flush();
   assert(writes.started.join(",") === "a1,a2", "save racing a finishing write was dropped");
   nextPending(writes).finish();
   await flush();
-  writer.save(tagged("a3"));
+  lazySave(writer, tagged("a3"));
   await flush();
   assert(writes.started.join(",") === "a1,a2,a3", "writer wedged after draining");
   nextPending(writes).finish();
@@ -114,9 +123,9 @@ async function checkSaveDuringFinishingWrite(): Promise<void> {
 async function checkRetireCancelsAndWaitsForRealFinish(): Promise<void> {
   const writes = blockingWriter();
   const writer = new CheckpointWriter(writes.write);
-  writer.save(tagged("r1"));
+  lazySave(writer, tagged("r1"));
   await flush();
-  writer.save(tagged("r2"));
+  lazySave(writer, tagged("r2"));
   const inFlight = nextPending(writes);
   const retired = writer.retire();
   assert(inFlight.cancellable.is_cancelled(), "retire did not cancel the in-flight write");
@@ -124,7 +133,7 @@ async function checkRetireCancelsAndWaitsForRealFinish(): Promise<void> {
   const tracked = retired.then(() => {
     settled = true;
   });
-  writer.save(tagged("r3"));
+  lazySave(writer, tagged("r3"));
   await flush();
   assert(!settled, "retire resolved before the cancelled write really finished");
   assert(writes.started.join(",") === "r1", "a write started after retirement");
@@ -138,7 +147,7 @@ async function checkRetireCancelsAndWaitsForRealFinish(): Promise<void> {
 async function checkNewGenerationWaitsForOldWrite(): Promise<void> {
   const oldWrites = blockingWriter();
   const oldWriter = new CheckpointWriter(oldWrites.write);
-  oldWriter.save(tagged("old"));
+  lazySave(oldWriter, tagged("old"));
   await flush();
   let oldFinished = false;
   const oldInFlight = nextPending(oldWrites);
@@ -150,7 +159,7 @@ async function checkNewGenerationWaitsForOldWrite(): Promise<void> {
   const started = retired.then(async () => {
     const newWriter = new CheckpointWriter(newWrites.write);
     assert(oldFinished, "new generation started before the old write settled");
-    newWriter.save(tagged("new"));
+    lazySave(newWriter, tagged("new"));
     await flush();
   });
   await flush();
@@ -172,9 +181,9 @@ async function checkFailedWriteDoesNotWedge(): Promise<void> {
     }
     return Promise.resolve();
   });
-  writer.save(tagged("bad"));
+  lazySave(writer, tagged("bad"));
   await flush();
-  writer.save(tagged("good"));
+  lazySave(writer, tagged("good"));
   await flush();
   assert(started.join(",") === "bad,good", "a failed write wedged later saves");
 }
@@ -183,11 +192,30 @@ async function checkNoWriteAfterRetireWithoutInFlight(): Promise<void> {
   const writes = blockingWriter();
   const writer = new CheckpointWriter(writes.write);
   await writer.retire();
-  writer.save(tagged("late"));
+  lazySave(writer, tagged("late"));
   await flush();
   assert(writes.started.length === 0, "a write started after retirement without a pending save");
 }
 
+async function checkReceiptsReportSettlement(): Promise<void> {
+  const writes = blockingWriter();
+  const writer = new CheckpointWriter(writes.write);
+  const inFlight = writer.save(tagged("c1"));
+  await flush();
+  const queued = writer.save(tagged("c2"));
+  const retired = writer.retire();
+  nextPending(writes).finish();
+  await retired;
+  const covered = await inFlight;
+  assert(covered.ok, "in-flight save did not report its write");
+  const uncovered = await queued;
+  assert(!uncovered.ok, "queued save reported success after retirement");
+  const failing = new CheckpointWriter(() => Promise.reject(new Error("fixture write failure")));
+  const failure = await failing.save(tagged("f1"));
+  assert(!failure.ok, "failed write reported success");
+}
+
+await checkReceiptsReportSettlement();
 await checkNewestSnapshotWins();
 await checkSaveDuringFinishingWrite();
 await checkRetireCancelsAndWaitsForRealFinish();

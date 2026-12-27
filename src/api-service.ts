@@ -52,11 +52,18 @@ function knownBootId(value: string | null | undefined): string | null {
   return value === undefined || value === null || value === "unknown" ? null : value;
 }
 
-function persist(current: Service): void {
+/**
+ * Save the current generation's state. A failed write only means this session cannot guarantee
+ * cross-enable persistence; the in-memory state stays correct. Retirement is not a failure to log.
+ */
+async function persist(current: Service): Promise<void> {
   if (service !== current || !current.ready) {
     return;
   }
-  current.writer.save(makeSnapshot(current));
+  const receipt = await current.writer.save(makeSnapshot(current));
+  if (!receipt.ok && service === current) {
+    logError(toError(receipt.error), "Quote checkpoint write failed; state is not persisted");
+  }
 }
 
 function createLoops(transport: HTTP.HttpTransport): PollLoop[] {
@@ -119,9 +126,7 @@ async function bootstrapGeneration(current: Service): Promise<void> {
   }
   const currentBootId = knownBootId(bootId);
   current.bootId = currentBootId;
-  if (checkpoint === undefined) {
-    logError(new Error("no valid quote checkpoint"), "Quote checkpoint miss; starting cold");
-  }
+  // A missing checkpoint is the normal first-enable state; it starts cold without a warning.
   const wallNow = Date.now();
   const entries = checkpoint?.entries ?? [];
   const savedBootId = knownBootId(checkpoint?.bootId);
@@ -135,7 +140,7 @@ async function bootstrapGeneration(current: Service): Promise<void> {
   for (const loop of current.loops) {
     loop.setSubscribers(current.subscribers, current.userAgent);
   }
-  persist(current);
+  await persist(current);
 }
 
 /** Construct all dynamic polling and signal state for one extension enable generation. */
@@ -166,12 +171,12 @@ export function enable(): void {
     };
     service = current;
     for (const loop of loops) {
-      loop.onStateChanged(() => {
-        persist(current);
+      loop.onStateChanged(async () => {
+        await persist(current);
       });
     }
     connectivity.start(networkMonitor.network_available);
-    current.io = bootstrapGeneration(current).catch((error: unknown) => {
+    current.io = bootstrapGeneration(current).catch(async (error: unknown) => {
       if (service !== current) {
         return;
       }
@@ -184,7 +189,7 @@ export function enable(): void {
       for (const loop of current.loops) {
         loop.setSubscribers(current.subscribers, current.userAgent);
       }
-      persist(current);
+      await persist(current);
     });
   } catch (error: unknown) {
     service = undefined;

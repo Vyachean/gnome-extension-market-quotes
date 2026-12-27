@@ -1,6 +1,6 @@
 import type { BaseProvider } from "./providers/index.js";
-import type { FailureState } from "./poll-failures.js";
-import type { Target } from "./poll-types.js";
+import { effectiveCadence } from "./poll-targets.js";
+import type { FailureState, Target } from "./poll-types.js";
 import type { QuoteHistory } from "./quote-history.js";
 import {
   makeClockStamp,
@@ -44,11 +44,26 @@ export function restorePollCheckpoint(
     const attempted = restoreClockStamp(entry.attempted, savedBootId, currentBootId, wallNow, now);
     const completed = restoreClockStamp(entry.completed, savedBootId, currentBootId, wallNow, now);
     if (attempted !== undefined) {
-      state.attempts.set(entry.url, attempted);
+      state.attempts.set(
+        entry.url,
+        Math.max(attempted, state.attempts.get(entry.url) ?? attempted),
+      );
     }
     if (completed !== undefined) {
-      state.completed.set(entry.url, completed);
-      state.due.set(entry.url, Math.max(now, completed + target.interval));
+      state.completed.set(
+        entry.url,
+        Math.max(completed, state.completed.get(entry.url) ?? completed),
+      );
+    }
+    // A durable attempt without a newer completion (disable mid-request) also sets the cadence basis.
+    // Conservatively, the restored URL is never due earlier than its last attempt allows.
+    const events = [attempted, completed].filter((event): event is number => event !== undefined);
+    if (events.length > 0) {
+      const cadence = effectiveCadence(state.targets).get(entry.url) ?? target.interval;
+      state.due.set(
+        entry.url,
+        Math.max(now, Math.max(...events) + cadence, state.due.get(entry.url) ?? now),
+      );
     }
     const remaining = (stamp: CheckpointEntry["cooldownUntil"]): number =>
       remainingClockStamp(stamp, savedBootId, currentBootId, wallNow, now);

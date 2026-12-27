@@ -50,7 +50,8 @@ export class PollLoopCore {
   protected online = true;
   protected readonly refreshQueue = new RefreshQueue();
   protected readonly refreshIntents = new Set<string>();
-  protected stateChanged: (() => void) | undefined;
+  /** Persists the current state; resolves once the write settles and never rejects. */
+  protected stateChanged: (() => Promise<void>) | undefined;
   protected constructor(
     provider: BaseProvider.Api,
     request: typeof HTTP.getJSON,
@@ -149,8 +150,16 @@ export class PollLoopCore {
     );
   }
   protected async run(cancellable: Gio.Cancellable): Promise<void> {
+    const persist = this.stateChanged;
     await runPoll(cancellable, {
       attempts: this.attempts,
+      // The attempt must be durable before any network I/O for it starts.
+      beforeRequest:
+        persist === undefined
+          ? undefined
+          : async () => {
+              await persist();
+            },
       breakerOpen: () => this.breaker.isOpen(),
       cancellable: () => this.cancellable,
       completed: this.completed,
@@ -189,8 +198,8 @@ export class PollLoopCore {
       targets: () => this.targets,
       userAgent: () => this.userAgent,
     });
-    if (this.cancellable === cancellable) {
-      this.stateChanged?.();
+    if (persist !== undefined && this.cancellable === cancellable) {
+      await persist();
     }
   }
 }

@@ -25,7 +25,7 @@ export class PollLoop extends PollLoopCore {
   public owns(provider: BaseProvider.Api): boolean {
     return this.provider === provider;
   }
-  public onStateChanged(callback?: () => void): void {
+  public onStateChanged(callback?: () => Promise<void>): void {
     this.stateChanged = callback;
   }
   public restoreCheckpoint(

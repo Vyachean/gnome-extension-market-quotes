@@ -24,6 +24,11 @@ export interface PollRunner {
   readonly setActiveUrl: (url: string | undefined) => void;
   readonly setNextAllowed: (time: number) => void;
   readonly schedule: (cancellable: Gio.Cancellable) => void;
+  /**
+   * Persist the attempt and pacing before network I/O when a checkpoint is wired. The owner
+   * reports write failures itself; the hook never rejects.
+   */
+  readonly beforeRequest?: ((url: string) => Promise<void>) | undefined;
 }
 
 export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner): Promise<void> {
@@ -48,7 +53,14 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
     runner.setActiveUrl(url);
     runner.setNextAllowed(now + runner.interval);
     startUpdates(runner.targets(), url);
+    // Without a checkpoint hook the request is issued in the same turn, as before persistence.
+    if (runner.beforeRequest !== undefined) {
+      await runner.beforeRequest(url);
+    }
     if (runner.cancellable() !== cancellable) {
+      return;
+    }
+    if (!runner.targets().some((target) => target.url === url)) {
       return;
     }
     try {
