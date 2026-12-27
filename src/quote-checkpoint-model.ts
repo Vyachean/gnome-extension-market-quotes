@@ -76,13 +76,14 @@ function validQuote(value: unknown, key: string, url: string): value is StoredQu
     if (
       !record(item) ||
       !finiteBounded(item["date"], 0, 8.64e15) ||
+      typeof item["value"] !== "number" ||
       !validPrice(item["value"]) ||
       (item["observedAt"] !== undefined && !finiteBounded(item["observedAt"], 0, 8.64e15)) ||
-      item["date"] > previousDate
+      (item["observedAt"] ?? item["date"]) > previousDate
     ) {
       return false;
     }
-    previousDate = item["date"];
+    previousDate = item["observedAt"] ?? item["date"];
   }
   return true;
 }

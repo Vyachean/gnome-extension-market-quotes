@@ -117,9 +117,7 @@ export class QuoteHistory {
         !Number.isFinite(item.value) ||
         !Number.isFinite(item.date) ||
         (!sameBoot && item.date > wallNow + 60_000) ||
-        (item.observedAt !== undefined &&
-          (!Number.isFinite(item.observedAt) ||
-            (!sameBoot && item.observedAt > stored.receivedAt.wallMs + 60_000)))
+        (item.observedAt !== undefined && !Number.isFinite(item.observedAt))
       ) {
         return false;
       }

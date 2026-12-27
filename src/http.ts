@@ -99,7 +99,9 @@ export function createTransport(): HttpTransport {
     url: string,
     { userAgent, cancellable }: RequestOptions,
   ): Promise<unknown> {
-    if (retired) {throw new Error("HTTP transport is retired");}
+    if (retired) {
+      throw new Error("HTTP transport is retired");
+    }
     const message = requestMessage(url, rateLimiter);
     const active = (session ??=
       sessionFactory === null

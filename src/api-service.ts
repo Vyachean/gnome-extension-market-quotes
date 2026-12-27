@@ -24,10 +24,19 @@ interface Service {
   userAgent: string;
   ready: boolean;
   bootId: string | null;
-  write: Promise<void>;
+  readonly cancellable: Gio.Cancellable;
+  io: Promise<void>;
+  desired: ReturnType<typeof makeSnapshot> | undefined;
+  writing: boolean;
 }
 
 let service: Service | undefined;
+let retiredIO: Promise<void> = Promise.resolve();
+
+function makeSnapshot(current: Service) {
+  const entries = current.loops.flatMap((loop) => loop.checkpoint(Date.now()));
+  return { bootId: current.bootId, entries, version: 1 as const };
+}
 
 /** Construct all dynamic polling and signal state for one extension enable generation. */
 export function enable(): void {
@@ -81,7 +90,10 @@ export function enable(): void {
       subscribers: [],
       transport,
       userAgent: "",
-      write: Promise.resolve(),
+      cancellable: new Gio.Cancellable(),
+      io: Promise.resolve(),
+      desired: undefined,
+      writing: false,
     };
     service = current;
     for (const loop of loops) {
@@ -90,8 +102,13 @@ export function enable(): void {
       });
     }
     connectivity.start(networkMonitor.network_available);
-    void (async () => {
-      const [bootId, checkpoint] = await Promise.all([readBootId(), readCheckpoint()]);
+    const bootstrap = (async () => {
+      await retiredIO;
+      if (service !== current || current.cancellable.is_cancelled()) return;
+      const [bootId, checkpoint] = await Promise.all([
+        readBootId(),
+        readCheckpoint(current.cancellable),
+      ]);
       if (service !== current) {
         return;
       }
@@ -115,6 +132,7 @@ export function enable(): void {
       }
       persist(current);
     })();
+    current.io = bootstrap.catch(() => {});
   } catch (error: unknown) {
     service = undefined;
     connectivity?.stop();
@@ -158,14 +176,24 @@ function persist(current: Service): void {
   if (service !== current || !current.ready) {
     return;
   }
-  const wallNow = Date.now();
-  const entries = current.loops.flatMap((loop) => loop.checkpoint(wallNow));
-  const next = current.write.then(() =>
-    service === current
-      ? writeCheckpoint({ bootId: current.bootId, entries, version: 1 })
-      : undefined,
-  );
-  current.write = next.catch(() => {});
+  current.desired = makeSnapshot(current);
+  if (current.writing) return;
+  current.writing = true;
+  current.io = (async () => {
+    while (
+      current.desired !== undefined &&
+      service === current &&
+      !current.cancellable.is_cancelled()
+    ) {
+      const snapshot = current.desired;
+      current.desired = undefined;
+      await writeCheckpoint(snapshot, current.cancellable);
+    }
+  })()
+    .catch(() => {})
+    .finally(() => {
+      current.writing = false;
+    });
 }
 
 /** Queue refresh through the current enable generation and provider budgets. */
@@ -187,16 +215,13 @@ export function requestRefresh(subscriber: Subscriber): void {
 /** Retire every object owned by this enable generation. */
 export function destroy(): void {
   const current = service;
-  if (current !== undefined && current.ready) {
-    const entries = current.loops.flatMap((loop) => loop.checkpoint(Date.now()));
-    current.write = current.write
-      .then(() => writeCheckpoint({ bootId: current.bootId, entries, version: 1 }))
-      .catch(() => {});
-  }
   service = undefined;
   if (current === undefined) {
     return;
   }
+  current.desired = undefined;
+  current.cancellable.cancel();
+  retiredIO = current.io.catch(() => {});
   current.connectivity.stop();
   for (const loop of current.loops) {
     loop.destroy();

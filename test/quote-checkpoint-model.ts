@@ -283,6 +283,30 @@ await test("decodes valid siblings independently and rejects nonpositive checkpo
   );
 });
 
+await test("requires numeric wire prices and orders reference dates independently of receipt time", () => {
+  const good = entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price");
+  const quoteValue = good.quotes[0]!;
+  const numericString = {
+    ...good,
+    quotes: [{ ...quoteValue, prices: [{ ...quoteValue.prices[0]!, value: "42.5" }] }],
+  };
+  assert.equal(validateCheckpoint({ bootId: null, entries: [numericString], version: 1 }), false);
+  const backwardsReceipt = {
+    ...good,
+    quotes: [
+      {
+        ...quoteValue,
+        receivedAt: makeClockStamp(wall - 86_400_000, mono),
+        prices: [
+          { date: wall - 2_000, observedAt: wall - 1_000, value: 42.5 },
+          { date: wall - 4_000, observedAt: wall - 3_000, value: 41.5 },
+        ],
+      },
+    ],
+  };
+  assert.equal(validateCheckpoint(checkpoint(backwardsReceipt)), true);
+});
+
 await test("preserves two quote observations in newest-first order", () => {
   const prices = [
     quote(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", wall - 1000).prices[0]!,
