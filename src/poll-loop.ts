@@ -20,7 +20,12 @@ import { resetFailureState, type FailureState } from "./poll-failures.js";
 import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
 import * as Intervals from "./intervals.js";
-import type { CheckpointEntry } from "./quote-checkpoint.js";
+import {
+  makeClockStamp,
+  remainingClockStamp,
+  restoreClockStamp,
+  type CheckpointEntry,
+} from "./quote-checkpoint-model.js";
 export class PollLoop {
   private readonly provider: BaseProvider.Api;
   private readonly request: typeof HTTP.getJSON;
@@ -68,54 +73,71 @@ export class PollLoop {
   public onStateChanged(callback: () => void): void {
     this.stateChanged = callback;
   }
-  public restoreCheckpoint(entries: readonly CheckpointEntry[], wallNow: number): void {
+  public restoreCheckpoint(
+    entries: readonly CheckpointEntry[],
+    wallNow: number,
+    bootId: string | null = null,
+  ): void {
     const now = this.now();
-    const targetsByUrl = new Map(this.targets.map((target) => [target.url, target]));
     for (const entry of entries) {
-      const target = targetsByUrl.get(entry.url);
-      if (target === undefined) {continue;}
-      const remaining = (deadline: number): number =>
-        Math.max(0, Math.min(7 * 24 * 60 * 60 * 1000, deadline - wallNow));
-      this.attempts.set(
-        entry.url,
-        now - Math.min(7 * 24 * 60 * 60 * 1000, Math.max(0, wallNow - entry.attemptedAt)),
+      const target = this.targets.find(
+        (candidate) => candidate.key === entry.key && candidate.url === entry.url,
       );
-      this.completed.set(
-        entry.url,
-        now - Math.min(7 * 24 * 60 * 60 * 1000, Math.max(0, wallNow - entry.completedAt)),
-      );
-      this.due.set(entry.url, now + remaining(entry.completedAt + target.interval));
+      if (target === undefined) {
+        continue;
+      }
+      const attempted = restoreClockStamp(entry.attempted, bootId, bootId, wallNow, now);
+      const completed = restoreClockStamp(entry.completed, bootId, bootId, wallNow, now);
+      if (attempted !== undefined) {this.attempts.set(entry.url, attempted);}
+      if (completed !== undefined) {
+        this.completed.set(entry.url, completed);
+        this.due.set(entry.url, Math.max(now, completed + target.interval));
+      }
+      const remaining = (stamp: CheckpointEntry["cooldownUntil"]): number =>
+        remainingClockStamp(stamp, bootId, bootId, wallNow, now);
       this.failureState = {
         ...this.failureState,
-        blockedUntil: now + remaining(entry.blockedUntil),
-        rateLimitUntil: now + remaining(entry.rateLimitUntil),
-        serverBlockedUntil: now + remaining(entry.serverBlockedUntil),
+        blockedUntil: Math.max(
+          this.failureState.blockedUntil,
+          now + remaining(entry.cooldownUntil),
+        ),
+        rateLimitUntil: Math.max(
+          this.failureState.rateLimitUntil,
+          now + remaining(entry.rateLimitUntil),
+        ),
+        serverBlockedUntil: Math.max(
+          this.failureState.serverBlockedUntil,
+          now + remaining(entry.serverCooldownUntil),
+        ),
       };
-      for (const quote of entry.quotes) {this.history.restore(target, quote, wallNow, now);}
+      for (const quote of entry.quotes) {
+        this.history.restore(target, quote, wallNow, now);
+      }
     }
   }
 
   public checkpoint(wallNow: number): CheckpointEntry[] {
-    const byUrl = new Map<string, CheckpointEntry>();
-    for (const target of this.targets) {
-      const prior = byUrl.get(target.url);
-      const attempt = this.attempts.get(target.url) ?? this.now();
-      const completed = this.completed.get(target.url) ?? this.now();
-      const convert = (time: number): number =>
-        wallNow +
-        Math.max(-7 * 24 * 60 * 60 * 1000, Math.min(7 * 24 * 60 * 60 * 1000, time - this.now()));
-      const quote = this.history.export([target], wallNow, this.now());
-      byUrl.set(target.url, {
-        attemptedAt: Math.max(prior?.attemptedAt ?? 0, convert(attempt)),
-        blockedUntil: convert(this.failureState.blockedUntil),
-        completedAt: Math.max(prior?.completedAt ?? 0, convert(completed)),
-        quotes: [...(prior?.quotes ?? []), ...quote].slice(-128),
-        rateLimitUntil: convert(this.failureState.rateLimitUntil),
-        serverBlockedUntil: convert(this.failureState.serverBlockedUntil),
+    return this.targets.map((target) => {
+      const monotonicNow = this.now();
+      const deadlineStamp = (deadline: number) =>
+        deadline > monotonicNow
+          ? makeClockStamp(wallNow + deadline - monotonicNow, deadline)
+          : null;
+      const eventStamp = (event: number | undefined) =>
+        event === undefined ? null : makeClockStamp(wallNow + event - monotonicNow, event);
+      const quote = this.history.export([target], wallNow, monotonicNow);
+      return {
+        attempted: eventStamp(this.attempts.get(target.url)),
+        completed: eventStamp(this.completed.get(target.url)),
+        cooldownUntil: deadlineStamp(this.failureState.blockedUntil),
+        key: target.key,
+        provider: this.provider.apiName,
+        quotes: quote,
+        rateLimitUntil: deadlineStamp(this.failureState.rateLimitUntil),
+        serverCooldownUntil: deadlineStamp(this.failureState.serverBlockedUntil),
         url: target.url,
-      });
-    }
-    return [...byUrl.values()];
+      };
+    });
   }
   private cancelRequest(): void {
     if (this.source !== undefined) {
@@ -353,6 +375,8 @@ export class PollLoop {
       targets: () => this.targets,
       userAgent: () => this.userAgent,
     });
-    if (this.cancellable === cancellable) {this.stateChanged?.();}
+    if (this.cancellable === cancellable) {
+      this.stateChanged?.();
+    }
   }
 }

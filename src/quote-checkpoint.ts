@@ -1,32 +1,20 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
-import type { StoredQuote } from "./quote-history.js";
+import { decodeCheckpoint, encodeCheckpoint, type Checkpoint } from "./quote-checkpoint-model.js";
+export type { Checkpoint, CheckpointEntry } from "./quote-checkpoint-model.js";
 
-const MAX_BYTES = 128 * 1024;
-const MAX_ENTRIES = 128;
 const FILE_NAME = "quote-state-v1.json";
-
-export interface CheckpointEntry {
-  readonly url: string;
-  readonly attemptedAt: number;
-  readonly completedAt: number;
-  readonly blockedUntil: number;
-  readonly serverBlockedUntil: number;
-  readonly rateLimitUntil: number;
-  readonly quotes: readonly StoredQuote[];
-}
-export interface Checkpoint {
-  readonly version: 1;
-  readonly bootId: string;
-  readonly entries: readonly CheckpointEntry[];
-}
 
 function fileFor(create: boolean): Gio.File | undefined {
   const root = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
-  if (!GLib.path_is_absolute(root)) {return undefined;}
+  if (!GLib.path_is_absolute(root)) {
+    return undefined;
+  }
   const dir = Gio.File.new_for_path(GLib.build_filenamev([root, "market-quotes"]));
   const path = dir.get_path();
-  if (path === null || !path.startsWith(`${root}/`)) {return undefined;}
+  if (path === null || !path.startsWith(`${root}/`)) {
+    return undefined;
+  }
   try {
     const info = dir.query_info(
       "standard::type,unix::uid,unix::mode",
@@ -37,12 +25,17 @@ function fileFor(create: boolean): Gio.File | undefined {
       info.get_file_type() !== Gio.FileType.DIRECTORY ||
       info.get_attribute_uint32("unix::uid") !== new Gio.Credentials().get_unix_user() ||
       (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
-    )
-      {return undefined;}
+    ) {
+      return undefined;
+    }
   } catch {
-    if (!create) {return undefined;}
+    if (!create) {
+      return undefined;
+    }
     const parent = dir.get_parent();
-    if (parent === null || !parent.query_exists(null)) {return undefined;}
+    if (parent === null || !parent.query_exists(null)) {
+      return undefined;
+    }
     try {
       dir.make_directory_with_parents(null);
     } catch {
@@ -57,29 +50,12 @@ function fileFor(create: boolean): Gio.File | undefined {
   return dir.get_child(FILE_NAME);
 }
 
-function validEntry(value: unknown): value is CheckpointEntry {
-  if (typeof value !== "object" || value === null) {return false;}
-  const row = value as Record<string, unknown>;
-  return (
-    typeof row["url"] === "string" &&
-    row["url"].startsWith("https://") &&
-    row["url"].length <= 2048 &&
-    [
-      row["attemptedAt"],
-      row["completedAt"],
-      row["blockedUntil"],
-      row["serverBlockedUntil"],
-      row["rateLimitUntil"],
-    ].every(Number.isFinite) &&
-    Array.isArray(row["quotes"]) &&
-    row["quotes"].length <= MAX_ENTRIES
-  );
-}
-
 export async function readCheckpoint(): Promise<Checkpoint | undefined> {
   try {
     const file = fileFor(false);
-    if (file === undefined) {return undefined;}
+    if (file === undefined) {
+      return undefined;
+    }
     const info = file.query_info(
       "standard::type,standard::size,unix::uid,unix::mode",
       Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
@@ -89,37 +65,26 @@ export async function readCheckpoint(): Promise<Checkpoint | undefined> {
       info.get_file_type() !== Gio.FileType.REGULAR ||
       info.get_attribute_uint32("unix::uid") !== new Gio.Credentials().get_unix_user() ||
       (info.get_attribute_uint32("unix::mode") & 0o077) !== 0 ||
-      info.get_size() > MAX_BYTES
-    )
-      {return undefined;}
+      info.get_size() > 128 * 1024
+    ) {
+      return undefined;
+    }
     const [bytes] = await file.load_bytes_async(null);
-    if (bytes.get_size() > MAX_BYTES) {return undefined;}
-    const text = new TextDecoder().decode(bytes.toArray());
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== "object" || parsed === null) {return undefined;}
-    const root = parsed as Record<string, unknown>;
-    if (
-      root["version"] !== 1 ||
-      typeof root["bootId"] !== "string" ||
-      root["bootId"].length > 128 ||
-      !Array.isArray(root["entries"]) ||
-      root["entries"].length > MAX_ENTRIES
-    )
-      {return undefined;}
-    return { bootId: root["bootId"], entries: root["entries"].filter(validEntry), version: 1 };
+    return decodeCheckpoint(bytes.toArray());
   } catch {
     return undefined;
   }
 }
 
 export async function writeCheckpoint(checkpoint: Checkpoint): Promise<void> {
-  const entries = checkpoint.entries.slice(0, MAX_ENTRIES);
-  const bytes = new TextEncoder().encode(
-    JSON.stringify({ bootId: checkpoint.bootId, entries, version: 1 }),
-  );
-  if (bytes.length > MAX_BYTES) {return;}
+  const bytes = encodeCheckpoint(checkpoint);
+  if (bytes === undefined) {
+    return;
+  }
   const file = fileFor(true);
-  if (file === undefined) {return;}
+  if (file === undefined) {
+    return;
+  }
   await new Promise<void>((resolve) => {
     file.replace_contents_async(
       bytes,
