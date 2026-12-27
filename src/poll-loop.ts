@@ -49,6 +49,7 @@ export class PollLoop extends PollLoopCore {
       history: this.history,
       now: this.now,
       provider: this.provider,
+      restoredAttemptBasis: this.restoredAttemptBasis,
       targets: this.targets,
     };
   }
@@ -66,6 +67,7 @@ export class PollLoop extends PollLoopCore {
     this.history.clear();
     this.attempts.clear();
     this.completed.clear();
+    this.restoredAttemptBasis.clear();
   }
   public setSubscribers(
     subscribers: readonly Subscriber[],
@@ -82,6 +84,7 @@ export class PollLoop extends PollLoopCore {
       this.attempts,
       this.due,
       this.completed,
+      this.restoredAttemptBasis,
       this.activeUrl,
       () => {
         this.cancelRequest();

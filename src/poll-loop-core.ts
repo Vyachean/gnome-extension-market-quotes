@@ -35,6 +35,7 @@ export class PollLoopCore {
   protected readonly attempts = new Map<string, number>();
   protected readonly due = new Map<string, number>();
   protected readonly completed = new Map<string, number>();
+  protected readonly restoredAttemptBasis = new Map<string, number>();
   protected targets: Target[] = [];
   protected source: number | undefined;
   protected cancellable: Gio.Cancellable | undefined;
@@ -152,6 +153,12 @@ export class PollLoopCore {
   protected async run(cancellable: Gio.Cancellable): Promise<void> {
     const persist = this.stateChanged;
     await runPoll(cancellable, {
+      afterRequest:
+        persist === undefined
+          ? undefined
+          : async () => {
+              await persist();
+            },
       attempts: this.attempts,
       // The attempt must be durable before any network I/O for it starts.
       beforeRequest:
@@ -190,6 +197,7 @@ export class PollLoopCore {
         );
       },
       request: this.request,
+      restoredAttemptBasis: this.restoredAttemptBasis,
       schedule: this.schedule.bind(this),
       setActiveUrl: (url) => {
         this.activeUrl = url;
@@ -198,8 +206,5 @@ export class PollLoopCore {
       targets: () => this.targets,
       userAgent: () => this.userAgent,
     });
-    if (persist !== undefined && this.cancellable === cancellable) {
-      await persist();
-    }
   }
 }

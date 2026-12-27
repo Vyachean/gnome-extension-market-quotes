@@ -1,4 +1,5 @@
-import type Gio from "gi://Gio";
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import type { FixtureTransport } from "./fixture-transport.js";
@@ -63,6 +64,36 @@ async function receiveBtcQuote(
     () => hasBtcRequest() && valueLabel(0).text !== placeholder && /\d/u.test(valueLabel(0).text),
     "BTC/USD quote received through the installed module",
   );
+  const checkpointPath = GLib.build_filenamev([
+    GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir(),
+    "market-quotes",
+    "quote-state-v1.json",
+  ]);
+  await until(() => {
+    try {
+      const [, bytes] = Gio.File.new_for_path(checkpointPath).load_contents(null);
+      const state: unknown = JSON.parse(new TextDecoder().decode(bytes));
+      if (typeof state !== "object" || state === null || !("entries" in state)) {
+        return false;
+      }
+      const entries: unknown = state.entries;
+      return (
+        Array.isArray(entries) &&
+        entries.some(
+          (entry: unknown) =>
+            typeof entry === "object" &&
+            entry !== null &&
+            "key" in entry &&
+            entry.key === JSON.stringify(["BTC", "USD"]) &&
+            "quotes" in entry &&
+            Array.isArray(entry.quotes) &&
+            entry.quotes.length > 0,
+        )
+      );
+    } catch {
+      return false;
+    }
+  }, "received BTC/USD quote is persisted in the live checkpoint");
   return {
     quoteText: valueLabel(0).text,
     requests: fixture.requests.filter((request) => request.url.includes(BTC_CURRENCY_QUERY)).length,

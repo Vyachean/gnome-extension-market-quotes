@@ -17,6 +17,7 @@ export interface PollCheckpointState {
   readonly history: QuoteHistory;
   readonly attempts: Map<string, number>;
   readonly completed: Map<string, number>;
+  readonly restoredAttemptBasis: Map<string, number>;
   readonly due: Map<string, number>;
   /** Updated in place so that the owning loop keeps the same failure-state object. */
   readonly failureState: FailureState;
@@ -55,15 +56,17 @@ export function restorePollCheckpoint(
         Math.max(completed, state.completed.get(entry.url) ?? completed),
       );
     }
-    // A durable attempt without a newer completion (disable mid-request) also sets the cadence basis.
-    // Conservatively, the restored URL is never due earlier than its last attempt allows.
-    const events = [attempted, completed].filter((event): event is number => event !== undefined);
-    if (events.length > 0) {
-      const cadence = effectiveCadence(state.targets).get(entry.url) ?? target.interval;
-      state.due.set(
+    // Keep a restored interrupted attempt separate from live cancellation pacing.
+    if (attempted !== undefined && (completed === undefined || attempted > completed)) {
+      state.restoredAttemptBasis.set(
         entry.url,
-        Math.max(now, Math.max(...events) + cadence, state.due.get(entry.url) ?? now),
+        Math.max(attempted, state.restoredAttemptBasis.get(entry.url) ?? attempted),
       );
+      const cadence = effectiveCadence(state.targets).get(entry.url) ?? target.interval;
+      state.due.set(entry.url, Math.max(now, attempted + cadence, state.due.get(entry.url) ?? now));
+    } else if (completed !== undefined) {
+      const cadence = effectiveCadence(state.targets).get(entry.url) ?? target.interval;
+      state.due.set(entry.url, Math.max(now, completed + cadence, state.due.get(entry.url) ?? now));
     }
     const remaining = (stamp: CheckpointEntry["cooldownUntil"]): number =>
       remainingClockStamp(stamp, savedBootId, currentBootId, wallNow, now);

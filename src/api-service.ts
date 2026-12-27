@@ -33,6 +33,7 @@ interface Service {
   subscribers: Subscriber[];
   userAgent: string;
   ready: boolean;
+  checkpointWriteFailed: boolean;
   bootId: string | null;
   /** Bootstrap read; checkpoint writes are tracked by `writer`. */
   io: Promise<void>;
@@ -62,7 +63,15 @@ async function persist(current: Service): Promise<void> {
   }
   const receipt = await current.writer.save(makeSnapshot(current));
   if (!receipt.ok && service === current) {
-    logError(toError(receipt.error), "Quote checkpoint write failed; state is not persisted");
+    if (!current.checkpointWriteFailed) {
+      current.checkpointWriteFailed = true;
+      logError(toError(receipt.error), "Quote checkpoint write failed; state is not persisted");
+    }
+  } else if (receipt.ok) {
+    if (current.checkpointWriteFailed) {
+      log("Quote checkpoint writes have recovered");
+    }
+    current.checkpointWriteFailed = false;
   }
 }
 
@@ -159,6 +168,7 @@ export function enable(): void {
     const current: Service = {
       bootId: null,
       cancellable: new Gio.Cancellable(),
+      checkpointWriteFailed: false,
       connectivity,
       io: Promise.resolve(),
       loops,
@@ -232,6 +242,7 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
     for (const loop of current.loops) {
       loop.setSubscribers(valid, userAgent);
     }
+    current.io = current.io.then(() => persist(current));
   }
 }
 

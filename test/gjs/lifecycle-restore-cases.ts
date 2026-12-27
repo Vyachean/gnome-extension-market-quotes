@@ -1,4 +1,5 @@
 import { HTTPError } from "../../src/http-error.js";
+import { makeClockStamp } from "../../src/quote-checkpoint-model.js";
 import { activeSourceCount } from "../../src/timeouts.js";
 import { assert, responseFor } from "./cadence-regression-support.js";
 import {
@@ -194,6 +195,61 @@ async function checkGenuineRemoval(): Promise<void> {
   });
 }
 
+/** A restored interrupted attempt after a success remains the cadence basis across reconfigure. */
+async function checkInterruptedAttemptBasis(): Promise<void> {
+  await withRig(alwaysResponder, async (rig) => {
+    rig.loop.setSubscribers([watch(rig, "BTC", "USD", CACHE_HOUR_S)], "restore-cases");
+    await advance(rig, 0, 10_000);
+    const entries = rig.loop.checkpoint(100_000);
+    for (const entry of entries) {
+      Object.assign(entry, { attempted: makeClockStamp(120_000, 20_000) });
+    }
+    rig.loop.suspend();
+    rig.clock.now = 30_000;
+    rig.loop.setSubscribers([watch(rig, "BTC", "USD", CACHE_HOUR_S)], "restore-cases", false);
+    rig.loop.restoreCheckpoint(entries, 130_000, "same-boot", "same-boot");
+    rig.loop.setSubscribers([watch(rig, "BTC", "USD", CACHE_HOUR_S)], "restore-cases");
+    await advance(rig, 30_000, 3_000_000);
+    expectTimes(times(rig, "BTC"), [0], "Restored interrupted attempt was ignored");
+    rig.loop.setSubscribers([watch(rig, "BTC", "USD", 2 * CACHE_HOUR_S)], "restore-cases");
+    await advance(rig, 3_000_000, 7_219_999);
+    expectTimes(times(rig, "BTC"), [0], "Reconfiguration shortened restored attempt floor");
+    await advance(rig, 7_219_999, 7_221_000);
+    expectTimes(
+      times(rig, "BTC"),
+      [0, 7_220_999],
+      "Reconfigured floor did not use current cadence",
+    );
+  });
+  await withRig(sharedUrlResponder, async (rig) => {
+    rig.loop.setSubscribers([watch(rig, "USD", "GEL", SIX_HOUR_S)], "restore-cases");
+    await advance(rig, 0, 10_000);
+    const entries = rig.loop.checkpoint(100_000);
+    for (const entry of entries) {
+      Object.assign(entry, { attempted: makeClockStamp(120_000, 20_000) });
+    }
+    rig.loop.suspend();
+    const restoredAt = 2 * MINUTE_MS;
+    rig.clock.now = restoredAt;
+    rig.loop.setSubscribers([watch(rig, "USD", "GEL", SIX_HOUR_S)], "restore-cases", false);
+    rig.loop.restoreCheckpoint(entries, 130_000, "same-boot", "same-boot");
+    rig.loop.setSubscribers(
+      [watch(rig, "USD", "GEL", SIX_HOUR_S), watch(rig, "USD", "EUR", SIX_HOUR_S)],
+      "restore-cases",
+    );
+    await advance(rig, restoredAt, restoredAt + 1000);
+    expectTimes(
+      times(rig, "USD"),
+      [0, restoredAt],
+      "New shared pair acquisition was delayed by restore floor",
+    );
+    assert(
+      eventsAt(rig, "USD/EUR", "price", restoredAt).length === 1,
+      "New shared pair did not receive immediate acquisition",
+    );
+  });
+}
+
 export async function checkRestoreCases(): Promise<void> {
   await checkStaleAfterDisable();
   await checkRefreshAfterRestore();
@@ -202,5 +258,6 @@ export async function checkRestoreCases(): Promise<void> {
   await checkNewPairDuringInactivity();
   await checkNewPairSharedUrl();
   await checkGenuineRemoval();
+  await checkInterruptedAttemptBasis();
   assert(activeSourceCount() === 0, "Restore cases left GLib sources running");
 }

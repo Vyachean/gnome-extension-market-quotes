@@ -13,6 +13,7 @@ export interface PollRunner {
   readonly attempts: Map<string, number>;
   readonly due: Map<string, number>;
   readonly completed: Map<string, number>;
+  readonly restoredAttemptBasis: Map<string, number>;
   readonly queue: RefreshQueue;
   readonly now: () => number;
   readonly deadlines: () => readonly number[];
@@ -29,9 +30,11 @@ export interface PollRunner {
    * reports write failures itself; the hook never rejects.
    */
   readonly beforeRequest?: ((url: string) => Promise<void>) | undefined;
+  readonly afterRequest?: (() => Promise<void>) | undefined;
 }
 
 export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner): Promise<void> {
+  let requested = false;
   try {
     if (runner.cancellable() !== cancellable) {
       return;
@@ -64,6 +67,7 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       return;
     }
     try {
+      requested = true;
       const data = await runner.request(url, { cancellable, userAgent: runner.userAgent() });
       if (runner.cancellable() === cancellable) {
         runner.receive(url, data);
@@ -78,6 +82,7 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
         const completed = runner.now();
         runner.setNextAllowed(completed + runner.interval);
         runner.completed.set(url, completed);
+        runner.restoredAttemptBasis.delete(url);
         runner.due.set(
           url,
           completed + (effectiveCadence(runner.targets()).get(url) ?? runner.interval),
@@ -85,6 +90,9 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       }
     }
   } finally {
+    if (requested && runner.cancellable() === cancellable) {
+      await runner.afterRequest?.();
+    }
     runner.schedule(cancellable);
   }
 }

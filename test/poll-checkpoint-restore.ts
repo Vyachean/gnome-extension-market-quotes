@@ -91,6 +91,7 @@ function restore(
     history: new QuoteHistory(),
     now: () => now,
     provider,
+    restoredAttemptBasis: new Map(),
     targets,
   };
   restorePollCheckpoint(state, entries, wall, BOOT, BOOT);

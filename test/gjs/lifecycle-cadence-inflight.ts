@@ -20,7 +20,7 @@ import {
 } from "./cadence-regression-support.js";
 
 /**
- * A response held while disabled must neither deliver a quote nor move the completion
+ * A response held while suspended must neither deliver a quote nor move the completion
  * time. Re-enable is then overdue from the last real success, not from the cancelled request.
  */
 export async function checkInFlightCancellation(): Promise<void> {
@@ -58,7 +58,7 @@ export async function checkInFlightCancellation(): Promise<void> {
     loop.suspend();
     assert(
       inFlight.cancellable?.is_cancelled() === true,
-      "Disable did not cancel the in-flight request",
+      "Suspend did not cancel the in-flight request",
     );
     inFlight.resolve(responseFor("USD"));
     await settle();

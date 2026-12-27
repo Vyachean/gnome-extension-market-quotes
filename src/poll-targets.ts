@@ -73,6 +73,7 @@ export function retainTargetState(
   attempts: Map<string, number>,
   due: Map<string, number>,
   completed: Map<string, number>,
+  restoredAttemptBasis: Map<string, number>,
 ): Set<string> {
   const urls = new Set(next.map((target) => target.url));
   history.retain(next);
@@ -95,6 +96,11 @@ export function retainTargetState(
   for (const url of completed.keys()) {
     if (!urls.has(url)) {
       completed.delete(url);
+    }
+  }
+  for (const url of restoredAttemptBasis.keys()) {
+    if (!urls.has(url)) {
+      restoredAttemptBasis.delete(url);
     }
   }
   return urls;
@@ -126,13 +132,23 @@ export function configureTargets(
   attempts: Map<string, number>,
   due: Map<string, number>,
   completed: Map<string, number>,
+  restoredAttemptBasis: Map<string, number>,
   activeUrl: string | undefined,
   cancel: () => void,
   clearAge: () => void,
   now: number,
 ): Target[] {
   const next = collectTargets(provider, subscribers);
-  const urls = retainTargetState(next, history, queue, intents, attempts, due, completed);
+  const urls = retainTargetState(
+    next,
+    history,
+    queue,
+    intents,
+    attempts,
+    due,
+    completed,
+    restoredAttemptBasis,
+  );
   const cadence = effectiveCadence(next);
   // A pair with no retained quote on an already-fetched URL is acquired now, paced as usual.
   // The shared request also serves existing subscribers of that URL.
@@ -143,8 +159,13 @@ export function configureTargets(
   );
   for (const target of next) {
     const last = completed.get(target.url);
-    if (last !== undefined) {
-      const cadenceDue = last + (cadence.get(target.url) ?? target.interval);
+    const restoredAttempt = restoredAttemptBasis.get(target.url);
+    const basis = Math.max(
+      last ?? Number.NEGATIVE_INFINITY,
+      restoredAttempt ?? Number.NEGATIVE_INFINITY,
+    );
+    if (basis !== Number.NEGATIVE_INFINITY) {
+      const cadenceDue = basis + (cadence.get(target.url) ?? target.interval);
       due.set(target.url, acquiring.has(target.url) ? now : cadenceDue);
     }
   }
