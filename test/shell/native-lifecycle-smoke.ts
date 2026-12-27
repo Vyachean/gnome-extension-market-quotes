@@ -64,11 +64,26 @@ async function receiveBtcQuote(
     () => hasBtcRequest() && valueLabel(0).text !== placeholder && /\d/u.test(valueLabel(0).text),
     "BTC/USD quote received through the installed module",
   );
-  const checkpointPath = GLib.build_filenamev([
-    GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir(),
-    "market-quotes",
-    "quote-state-v1.json",
-  ]);
+  const cacheRoot = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
+  const checkpointPath = GLib.build_filenamev([cacheRoot, "market-quotes", "quote-state-v1.json"]);
+  print(`NATIVE_CHECKPOINT_CACHE_ROOT ${cacheRoot}`);
+  let ancestor = Gio.File.new_for_path("/");
+  for (const component of cacheRoot.split("/").filter(Boolean)) {
+    ancestor = ancestor.get_child(component);
+    try {
+      const info = ancestor.query_info(
+        "standard::type,unix::uid,unix::mode",
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        null,
+      );
+      print(
+        `NATIVE_CHECKPOINT_ANCESTOR ${ancestor.get_path()} type=${info.get_file_type()} uid=${info.get_attribute_uint32("unix::uid")} mode=${info.get_attribute_uint32("unix::mode").toString(8)}`,
+      );
+    } catch {
+      print(`NATIVE_CHECKPOINT_ANCESTOR ${ancestor.get_path()} missing-or-unreadable`);
+      break;
+    }
+  }
   await until(() => {
     try {
       const [, bytes] = Gio.File.new_for_path(checkpointPath).load_contents(null);

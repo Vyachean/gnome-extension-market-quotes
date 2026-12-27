@@ -1,5 +1,4 @@
 import Gio from "gi://Gio";
-import GLib from "gi://GLib";
 import {
   decodeCheckpoint,
   encodeCheckpoint,
@@ -8,8 +7,8 @@ import {
 } from "./quote-checkpoint-model.js";
 import {
   closeStream,
+  cacheRoot,
   GROUP_OR_OTHER_ACCESS,
-  GROUP_OR_OTHER_WRITE,
   hasBits,
   isMissingDirectory,
   isNotFound,
@@ -21,6 +20,7 @@ import {
   readFailureStatus,
   replaceContents,
   streamInfo,
+  trustedCacheAncestors,
   type CheckpointReadStatus,
 } from "./quote-checkpoint-io.js";
 export type { Checkpoint, CheckpointEntry } from "./quote-checkpoint-model.js";
@@ -88,49 +88,6 @@ function isSameOpenFile(before: Gio.FileInfo, opened: Gio.FileInfo, owner: numbe
   );
 }
 
-function cacheRoot(): string | undefined {
-  const rootPath = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
-  if (!GLib.path_is_absolute(rootPath) || rootPath.includes("\0")) {
-    return undefined;
-  }
-  const normalized = rootPath.replace(/\/+$/u, "");
-  return normalized.length > 0 && Gio.File.new_for_path(normalized).get_path() === normalized
-    ? normalized
-    : undefined;
-}
-
-async function isSafeAncestor(
-  file: Gio.File,
-  owner: number,
-  cancel: Gio.Cancellable,
-): Promise<boolean> {
-  try {
-    const info = await queryInfo(file, cancel);
-    return (
-      info.get_file_type() === Gio.FileType.DIRECTORY &&
-      [0, owner].includes(info.get_attribute_uint32("unix::uid")) &&
-      !hasBits(info.get_attribute_uint32("unix::mode"), GROUP_OR_OTHER_WRITE)
-    );
-  } catch {
-    return false;
-  }
-}
-
-async function trustedAncestors(
-  rootPath: string,
-  owner: number,
-  cancel: Gio.Cancellable,
-): Promise<boolean> {
-  const checks: Promise<boolean>[] = [];
-  let ancestor = Gio.File.new_for_path("/");
-  for (const part of rootPath.split("/").filter(Boolean)) {
-    ancestor = ancestor.get_child(part);
-    checks.push(isSafeAncestor(ancestor, owner, cancel));
-  }
-  const results = await Promise.all(checks);
-  return results.every(Boolean);
-}
-
 /** Verify (or, when creating, create and then verify) the private cache directory. */
 async function trustedDirectory(
   create: boolean,
@@ -138,7 +95,7 @@ async function trustedDirectory(
   cancel: Gio.Cancellable,
 ): Promise<Gio.File | undefined> {
   const rootPath = cacheRoot();
-  if (rootPath === undefined || !(await trustedAncestors(rootPath, owner, cancel))) {
+  if (rootPath === undefined || !(await trustedCacheAncestors(rootPath, owner, cancel, create))) {
     return undefined;
   }
   const directory = Gio.File.new_for_path(rootPath).get_child(DIRECTORY_NAME);
@@ -197,7 +154,7 @@ export async function readCheckpoint(
       const rootPath = cacheRoot();
       if (
         rootPath !== undefined &&
-        (await trustedAncestors(rootPath, owner, cancel)) &&
+        (await trustedCacheAncestors(rootPath, owner, cancel, false)) &&
         (await isMissingDirectory(rootPath, cancel))
       ) {
         reportReadStatus(hooks, "missing");

@@ -256,6 +256,31 @@ try {
   );
   assert((await readCheckpoint()) !== undefined, "created directory did not persist checkpoint");
 
+  // A clean first run may not have an XDG cache root yet. Create exactly that owned leaf.
+  const missingRoot = `${root}/fresh-cache-root`;
+  GLib.setenv("XDG_CACHE_HOME", missingRoot, true);
+  await writeCheckpoint(sampleCheckpoint(now, 6));
+  const rootInfo = Gio.File.new_for_path(missingRoot).query_info(
+    "standard::type,unix::uid,unix::mode",
+    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+    null,
+  );
+  assert(rootInfo.get_file_type() === Gio.FileType.DIRECTORY, "missing cache root was not created");
+  assert(
+    rootInfo.get_attribute_uint32("unix::uid") === new Gio.Credentials().get_unix_user(),
+    "created cache root has wrong owner",
+  );
+  assert(
+    rootInfo.get_attribute_uint32("unix::mode") % MODE_BITS === PRIVATE_DIRECTORY_MODE,
+    "created cache root is not private",
+  );
+  const freshRootCheckpoint = await readCheckpoint();
+  assert(
+    freshRootCheckpoint?.entries[0]?.quotes[0]?.prices[0]?.value === 6,
+    "missing cache root did not persist checkpoint",
+  );
+  GLib.setenv("XDG_CACHE_HOME", root, true);
+
   // A group- or world-writable ancestor of the cache root makes the cache untrusted.
   setMode(root, WORLD_WRITABLE_ROOT_MODE);
   assert((await readCheckpoint()) === undefined, "untrusted cache root accepted");

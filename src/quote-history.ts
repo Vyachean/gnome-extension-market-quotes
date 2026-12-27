@@ -73,10 +73,9 @@ export class QuoteHistory {
         {
           key: target.key,
           prices: entry.prices.map((price) => toStoredPrice(price)),
-          receivedAt: makeClockStamp(
-            wallNow - Math.max(0, monotonicNow - entry.receivedAt),
-            monotonicNow - Math.max(0, monotonicNow - entry.receivedAt),
-          ),
+          // Quote receipts survive reboot using wall time. A monotonic receipt from the current
+          // Process cannot be compared with a future process's monotonic clock.
+          receivedAt: makeClockStamp(wallNow - Math.max(0, monotonicNow - entry.receivedAt), null),
           stale: entry.stale === true,
           url: target.url,
         },

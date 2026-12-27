@@ -14,11 +14,47 @@ import { collectTargets } from "../src/poll-targets.js";
 import { getProvider } from "../src/providers/index.js";
 import { QuoteHistory, type StoredQuote } from "../src/quote-history.js";
 import type { Subscriber, Target } from "../src/poll-types.js";
+import { exportPollCheckpoint } from "../src/poll-checkpoint.js";
 
 type Provider = ReturnType<typeof getProvider>;
 
 const wall = Date.UTC(2026, 11, 27, 12);
 const mono = 80_000;
+function assertQuoteReceiptHasNoMonotonicBasis(
+  entries: readonly CheckpointEntry[],
+  message: string,
+): void {
+  for (const storedQuote of entries.flatMap((item) => item.quotes)) {
+    assert.equal(storedQuote.receivedAt.monotonicMs, null, message);
+  }
+}
+function exportHistoryForReboot(
+  history: QuoteHistory,
+  targets: readonly Target[],
+  provider: Provider,
+): CheckpointEntry[] {
+  return exportPollCheckpoint(
+    {
+      attempts: new Map(),
+      completed: new Map(),
+      due: new Map(),
+      failureState: {
+        blockedError: undefined,
+        blockedUntil: 0,
+        failures: 0,
+        rateLimitUntil: 0,
+        serverBlockedUntil: 0,
+      },
+      history,
+      now: () => mono + 10_000,
+      provider,
+      restoredAttemptBasis: new Map(),
+      restoredIdentities: new Set(),
+      targets,
+    },
+    wall + 86_400_000,
+  );
+}
 const quote = (key: string, url: string, date = wall - 10_000): StoredQuote => ({
   key,
   prices: [{ date, observedAt: date - 1000, value: 42.5 }],
@@ -116,16 +152,25 @@ await test("round trips real Coinbase BTC/USD and USD/GEL history through target
   assert.ok(encoded);
   const decoded = required(decodeCheckpoint(encoded));
   assert.equal(decoded.entries.length, 2);
+  assertQuoteReceiptHasNoMonotonicBasis(
+    decoded.entries,
+    "quote receipt persisted a reboot-invalid monotonic value",
+  );
   const restored = new QuoteHistory();
   for (const target of targets) {
     const stored: StoredQuote | undefined = decoded.entries.find((item) => item.key === target.key)
       ?.quotes[0];
     assert.ok(stored);
     assert.equal(
-      restored.restore(target, stored, wall + 86_400_000, mono + 10_000, "boot-a", "boot-a"),
+      restored.restore(target, stored, wall + 86_400_000, mono + 10_000, "boot-a", "boot-b"),
       true,
     );
   }
+  const rebootEntry = exportHistoryForReboot(restored, targets, provider);
+  assertQuoteReceiptHasNoMonotonicBasis(
+    rebootEntry,
+    "re-export added a reboot-invalid monotonic value",
+  );
   const firstTarget = required(targets[0]);
   const storedFirst = decoded.entries.find((item) => item.key === firstTarget.key)?.quotes[0];
   assert.ok(storedFirst);

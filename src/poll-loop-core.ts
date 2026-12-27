@@ -19,6 +19,8 @@ import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
 import * as Intervals from "./intervals.js";
 
+const STARTUP_PACING_MS = 5000;
+
 /**
  * Internal state, request cycle and transport bridge of PollLoop. PollLoop extends this
  * class and keeps the public API; nothing here is exported beyond the module.
@@ -65,6 +67,8 @@ export class PollLoopCore {
     this.interval =
       Math.max(Intervals.MINIMUM_INTERVAL_SECONDS, provider.interval) *
       PollConstants.MILLISECONDS_PER_SECOND;
+    // Allow the Shell, settings backend and provider transports to settle before startup traffic.
+    this.timing.deferUntil(now() + STARTUP_PACING_MS);
     this.breaker = new CircuitBreaker(now);
   }
   protected cancelRequest(): void {

@@ -15,6 +15,7 @@ import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transp
 import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 import { readOwnerRows } from "./owner-rows.js";
 import { liveIndicator } from "./indicator-access.js";
+import { cleanupNativeCache, createNativeCacheRoot } from "./native-cache-root.js";
 import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
@@ -110,7 +111,6 @@ async function checkCalculatorInput(base: St.Entry, quote: St.Entry): Promise<vo
   keyboard.notify_keyval(GLib.get_monotonic_time(), KEY_Control_L, RELEASED);
   await until(() => base.clutter_text.get_selection() === base.text, "calculator select all");
 }
-
 async function checkRefreshMenu(): Promise<void> {
   const button = Main.panel.statusArea[`${PREFIX}0`];
   assert(button instanceof St.Widget && "menu" in button, "Indicator menu unavailable");
@@ -247,6 +247,9 @@ async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
 }
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
+  await toggle(false);
+  const cacheRoot = createNativeCacheRoot();
+  await toggle(true);
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
   const original = settings.get_strv("indicators");
   const firstRun = settings.get_boolean("first-run");
@@ -254,7 +257,6 @@ export async function run(): Promise<void> {
   try {
     settings.set_boolean("first-run", false);
     const owner = readOwnerRows();
-    // Runs first so the owner BTC/USD quote is the first Coinbase attempt of this Shell session.
     const seam = await loadInstalledHttpSeam(installedExtensionPath());
     const fixture = installFixtureTransport(seam);
     try {
@@ -293,5 +295,6 @@ export async function run(): Promise<void> {
     await count(0);
     settings.set_strv("indicators", original);
     settings.set_boolean("first-run", firstRun);
+    cleanupNativeCache(cacheRoot);
   }
 }

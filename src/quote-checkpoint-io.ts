@@ -11,6 +11,17 @@ export const GROUP_OR_OTHER_WRITE = 0o022;
 const CHUNK_BYTES = 16_384;
 const PRIVATE_DIRECTORY_MODE = 0o700;
 
+export function cacheRoot(): string | undefined {
+  const rootPath = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
+  if (!GLib.path_is_absolute(rootPath) || rootPath.includes("\0")) {
+    return undefined;
+  }
+  const normalized = rootPath.replace(/\/+$/u, "");
+  return normalized.length > 0 && Gio.File.new_for_path(normalized).get_path() === normalized
+    ? normalized
+    : undefined;
+}
+
 export type CheckpointReadStatus =
   | "ok"
   | "missing"
@@ -201,6 +212,55 @@ export function makePrivateDirectory(directory: Gio.File, cancel: Gio.Cancellabl
       (result) => directory.set_attributes_finish(result),
     );
   });
+}
+
+export async function trustedCacheAncestors(
+  rootPath: string,
+  owner: number,
+  cancel: Gio.Cancellable,
+  createRoot: boolean,
+): Promise<boolean> {
+  const trusted = async (path: string): Promise<boolean> => {
+    try {
+      const info = await queryInfo(Gio.File.new_for_path(path), cancel);
+      return (
+        info.get_file_type() === Gio.FileType.DIRECTORY &&
+        [0, owner].includes(info.get_attribute_uint32("unix::uid")) &&
+        !hasBits(info.get_attribute_uint32("unix::mode"), GROUP_OR_OTHER_WRITE)
+      );
+    } catch {
+      return false;
+    }
+  };
+  const check = async (path: string): Promise<boolean> => {
+    const checks: Promise<boolean>[] = [];
+    let ancestor = Gio.File.new_for_path("/");
+    for (const part of path.split("/").filter(Boolean)) {
+      ancestor = ancestor.get_child(part);
+      checks.push(trusted(ancestor.get_path() ?? ""));
+    }
+    const results = await Promise.all(checks);
+    return results.every(Boolean);
+  };
+  if (await check(rootPath)) {
+    return true;
+  }
+  if (!createRoot) {
+    return false;
+  }
+  const parent = GLib.path_get_dirname(rootPath);
+  const leaf = GLib.path_get_basename(rootPath);
+  if (leaf === "." || leaf === "/" || parent === rootPath || !(await check(parent))) {
+    return false;
+  }
+  try {
+    await makePrivateDirectory(Gio.File.new_for_path(rootPath), cancel);
+  } catch (error: unknown) {
+    if (!isNotFound(error)) {
+      return false;
+    }
+  }
+  return check(rootPath);
 }
 
 /** Atomic replacement: a link at the destination is replaced, never written through. */
