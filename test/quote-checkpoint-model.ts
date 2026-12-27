@@ -20,12 +20,12 @@ type Provider = ReturnType<typeof getProvider>;
 
 const wall = Date.UTC(2026, 11, 27, 12);
 const mono = 80_000;
-function assertQuoteReceiptHasNoMonotonicBasis(
+function assertQuoteReceiptHasMonotonicBasis(
   entries: readonly CheckpointEntry[],
   message: string,
 ): void {
   for (const storedQuote of entries.flatMap((item) => item.quotes)) {
-    assert.equal(storedQuote.receivedAt.monotonicMs, null, message);
+    assert.ok(storedQuote.receivedAt.monotonicMs !== null, message);
   }
 }
 function exportHistoryForReboot(
@@ -152,9 +152,9 @@ await test("round trips real Coinbase BTC/USD and USD/GEL history through target
   assert.ok(encoded);
   const decoded = required(decodeCheckpoint(encoded));
   assert.equal(decoded.entries.length, 2);
-  assertQuoteReceiptHasNoMonotonicBasis(
+  assertQuoteReceiptHasMonotonicBasis(
     decoded.entries,
-    "quote receipt persisted a reboot-invalid monotonic value",
+    "same-boot quote receipt lost its monotonic value",
   );
   const restored = new QuoteHistory();
   for (const target of targets) {
@@ -167,9 +167,11 @@ await test("round trips real Coinbase BTC/USD and USD/GEL history through target
     );
   }
   const rebootEntry = exportHistoryForReboot(restored, targets, provider);
-  assertQuoteReceiptHasNoMonotonicBasis(
-    rebootEntry,
-    "re-export added a reboot-invalid monotonic value",
+  assert.ok(
+    rebootEntry
+      .flatMap((item) => item.quotes)
+      .every((item) => item.receivedAt.monotonicMs === null),
+    "negative reboot-restored receipt basis was persisted",
   );
   const firstTarget = required(targets[0]);
   const storedFirst = decoded.entries.find((item) => item.key === firstTarget.key)?.quotes[0];

@@ -12,6 +12,21 @@ import { getProvider } from "../src/providers/index.js";
 import { QuoteHistory } from "../src/quote-history.js";
 import type { Subscriber } from "../src/poll-types.js";
 
+function checkNegativeRebootBasis(
+  target: NonNullable<ReturnType<typeof collectTargets>[number]>,
+  stored: NonNullable<ReturnType<QuoteHistory["export"]>[number]>,
+  prices: readonly { readonly date: number; readonly value: number }[],
+  wall: number,
+): void {
+  const history = new QuoteHistory();
+  const rebootWall = wall + 3 * 86_400_000;
+  assert.equal(history.restore(target, stored, rebootWall, 1000, "boot-a", "boot-b"), true);
+  const [exported] = history.export([target], rebootWall, 1000);
+  assert.ok(exported);
+  assert.equal(exported.receivedAt.monotonicMs, null);
+  assert.deepEqual(exported.prices, prices);
+}
+
 await test("quote and event receipts round trip with wall fallback across reboot", () => {
   const wall = Date.UTC(2026, 11, 27, 12);
   const monotonic = 80_000;
@@ -73,6 +88,7 @@ await test("quote and event receipts round trip with wall fallback across reboot
   assert.equal(history.restore(target, storedQuote, wall, monotonic, "boot-a", "boot-b"), true);
   const receipt = history.export([target], wall, monotonic)[0]?.receivedAt;
   assert.ok(receipt);
-  assert.equal(receipt.monotonicMs, null);
+  assert.equal(receipt.monotonicMs, monotonic - 10_000);
   assert.deepEqual(history.export([target], wall, monotonic)[0]?.prices, prices);
+  checkNegativeRebootBasis(target, storedQuote, prices, wall);
 });

@@ -209,6 +209,7 @@ async function checkInterruptedAttemptBasis(): Promise<void> {
     rig.clock.now = 30_000;
     rig.loop.setSubscribers([watch(rig, "BTC", "USD", CACHE_HOUR_S)], "restore-cases", false);
     rig.loop.restoreCheckpoint(entries, 130_000, "same-boot", "same-boot");
+    rig.loop.beginGeneration();
     rig.loop.setSubscribers([watch(rig, "BTC", "USD", CACHE_HOUR_S)], "restore-cases");
     await advance(rig, 30_000, 3_000_000);
     expectTimes(times(rig, "BTC"), [0], "Restored interrupted attempt was ignored");

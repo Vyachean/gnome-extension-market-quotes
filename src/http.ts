@@ -13,7 +13,7 @@ export { HTTPError, isErrTooManyRequests } from "./http-error.js";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const SOCKET_TIMEOUT_SECONDS = 30;
-const HOST_WINDOW_MS = 1000;
+export const HOST_WINDOW_MS = 1000;
 const HOST_REQUEST_LIMIT = 8;
 const STATUS_OK = 200;
 const MICROSECONDS_PER_MILLISECOND = 1000;

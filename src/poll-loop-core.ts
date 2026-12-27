@@ -1,5 +1,5 @@
 import Gio from "gi://Gio";
-import type * as HTTP from "./http.js";
+import * as HTTP from "./http.js";
 import { CircuitBreaker, toError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { Target } from "./poll-types.js";
@@ -18,8 +18,6 @@ import { resetFailureState, type FailureState } from "./poll-failures.js";
 import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
 import * as Intervals from "./intervals.js";
-
-const STARTUP_PACING_MS = 5000;
 
 /**
  * Internal state, request cycle and transport bridge of PollLoop. PollLoop extends this
@@ -67,9 +65,22 @@ export class PollLoopCore {
     this.interval =
       Math.max(Intervals.MINIMUM_INTERVAL_SECONDS, provider.interval) *
       PollConstants.MILLISECONDS_PER_SECOND;
-    // Allow the Shell, settings backend and provider transports to settle before startup traffic.
-    this.timing.deferUntil(now() + STARTUP_PACING_MS);
     this.breaker = new CircuitBreaker(now);
+  }
+  /** Apply the host window and restored provider cadence when a real service generation starts. */
+  public beginGeneration(): void {
+    const now = this.now();
+    const restoredBasis = Math.max(
+      Number.NEGATIVE_INFINITY,
+      ...this.attempts.values(),
+      ...this.completed.values(),
+    );
+    this.timing.deferUntil(
+      Math.max(
+        now + HTTP.HOST_WINDOW_MS,
+        restoredBasis === Number.NEGATIVE_INFINITY ? now : restoredBasis + this.interval,
+      ),
+    );
   }
   protected cancelRequest(): void {
     if (this.source !== undefined) {

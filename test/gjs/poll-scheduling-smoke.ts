@@ -236,4 +236,44 @@ async function checkActualSchedulingScenario(): Promise<void> {
 
 export async function checkActualScheduling(): Promise<void> {
   await checkActualSchedulingScenario();
+  let now = 0;
+  const timer = controlledTimer(() => now);
+  setPollTimerForTests(timer);
+  const requests: number[] = [];
+  const callbacks: string[] = [];
+  const loop = new PollLoop(
+    getProvider("coinbase"),
+    () => {
+      requests.push(now);
+      return Promise.resolve({ data: { currency: "BTC", rates: { USD: "42.5" } } });
+    },
+    () => now,
+  );
+  try {
+    loop.beginGeneration();
+    loop.setSubscribers(
+      [
+        fixtureSubscriber(
+          "USD",
+          () => {
+            callbacks.push("price");
+          },
+          () => {
+            callbacks.push("error");
+          },
+        ),
+      ],
+      "generation-window",
+    );
+    timer.advanceTo(999);
+    assert(requests.length === 0, "Generation host window did not gate first request");
+    now = 1000;
+    timer.advanceTo(now);
+    await flushPromises();
+    assert(requests[0] === 1000, "Fresh provider/new pair missed the host window");
+  } finally {
+    loop.destroy();
+    setPollTimerForTests(undefined);
+  }
+  assertNoSources();
 }

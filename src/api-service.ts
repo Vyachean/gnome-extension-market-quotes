@@ -154,6 +154,7 @@ async function bootstrapGeneration(current: Service): Promise<void> {
   }
   for (const loop of current.loops) {
     loop.restoreCheckpoint(entries, wallNow, savedBootId, currentBootId);
+    loop.beginGeneration();
   }
   current.ready = true;
   for (const loop of current.loops) {
@@ -207,6 +208,7 @@ export function enable(): void {
       }
       current.ready = true;
       for (const loop of current.loops) {
+        loop.beginGeneration();
         loop.setSubscribers(current.subscribers, current.userAgent);
       }
       await persist(current);
@@ -287,7 +289,6 @@ export function destroy(): void {
     loop.destroy();
   }
   current.transport.destroy();
-  // A new generation waits for this bootstrap read and any in-flight checkpoint write to settle.
   const settling: Promise<void> = Promise.allSettled([current.io, current.writer.retire()]).then(
     () => {
       if (retiredIO === settling) {
