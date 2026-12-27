@@ -10,13 +10,18 @@ import {
   type Checkpoint,
   type CheckpointEntry,
 } from "../src/quote-checkpoint-model.js";
+import { collectTargets } from "../src/poll-targets.js";
+import { getProvider } from "../src/providers/index.js";
+import { QuoteHistory } from "../src/quote-history.js";
+import type { Subscriber } from "../src/poll-types.js";
+import type { StoredQuote } from "../src/quote-history.js";
 
 const wall = Date.UTC(2026, 11, 27, 12);
 const mono = 80_000;
 const quote = (key: string, url: string, date = wall - 10_000) => ({
   key,
   prices: [{ date, observedAt: date - 1000, value: 42.5 }],
-  receivedAt: wall - 10_000,
+  receivedAt: makeClockStamp(wall - 10_000, mono - 10_000),
   stale: false,
   url,
 });
@@ -42,13 +47,95 @@ const checkpoint = (...entries: CheckpointEntry[]): Checkpoint => ({
   version: 1,
 });
 
+await test("round trips real Coinbase BTC/USD and USD/GEL history through target restore", () => {
+  const subscriber = (base: string, quoteSymbol: string): Subscriber => ({
+    onUpdateError: () => {},
+    onUpdatePriceData: () => {},
+    onUpdateStart: () => {},
+    options: { api: "coinbase", attribute: "last", base, format: "{v}", quote: quoteSymbol },
+  });
+  const provider = getProvider("coinbase");
+  const targets = collectTargets(provider, [subscriber("BTC", "USD"), subscriber("USD", "GEL")]);
+  const history = new QuoteHistory();
+  for (const [i, target] of targets.entries()) {
+    const date = new Date(wall - 20_000 + i * 1000);
+    assert.equal(
+      history.receive(
+        provider,
+        target,
+        { data: { currency: target.ticker.base, rates: { [target.ticker.quote]: "42.5" } } },
+        date,
+        mono - 20_000 + i * 1000,
+      ),
+      true,
+    );
+    const nextDate = new Date(date.getTime() + 1000);
+    assert.equal(
+      history.receive(
+        provider,
+        target,
+        { data: { currency: target.ticker.base, rates: { [target.ticker.quote]: "43.5" } } },
+        nextDate,
+        mono - 10_000 + i * 1000,
+      ),
+      true,
+    );
+  }
+  const entries = targets.map((target) =>
+    entry(target.key, target.url, {
+      provider: provider.apiName,
+      quotes: history.export([target], wall, mono),
+    }),
+  );
+  const encoded = encodeCheckpoint(checkpoint(...entries));
+  assert.ok(encoded);
+  const decoded = decodeCheckpoint(encoded);
+  assert.equal(decoded?.entries.length, 2);
+  const restored = new QuoteHistory();
+  for (const target of targets) {
+    const stored: StoredQuote | undefined = decoded?.entries.find((item) => item.key === target.key)
+      ?.quotes[0];
+    assert.ok(stored);
+    assert.equal(
+      restored.restore(target, stored, wall + 86_400_000, mono + 10_000, "boot-a", "boot-a"),
+      true,
+    );
+  }
+  const firstTarget = targets[0]!;
+  const storedFirst = decoded?.entries.find((item) => item.key === firstTarget.key)?.quotes[0];
+  assert.ok(storedFirst);
+  const backwardWall = new QuoteHistory();
+  assert.equal(
+    backwardWall.restore(
+      firstTarget,
+      storedFirst,
+      wall - 86_400_000,
+      mono + 10_000,
+      "boot-a",
+      "boot-a",
+    ),
+    true,
+  );
+  for (const target of targets) {
+    assert.deepEqual(
+      restored
+        .export([target], wall + 86_400_000, mono + 10_000)[0]
+        ?.prices.map((item) => item.value),
+      [43.5, 42.5],
+    );
+  }
+  const empty = entry(targets[0]!.key, targets[0]!.url, { quotes: [] });
+  assert.equal(empty.attempted, null);
+  assert.equal(empty.completed, null);
+});
+
 await test("round trips hourly BTC/USD and six-hour USD/GEL with absent initial attempt/completion", () => {
   const value = checkpoint(
-    entry("BTC/USD", "https://api.example.test/price", {
+    entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
       attempted: makeClockStamp(wall - 3_600_000, null),
       completed: makeClockStamp(wall - 3_600_000, null),
     }),
-    entry("USD/GEL", "https://api.example.test/price", {
+    entry(JSON.stringify(["USD", "GEL"]), "https://api.example.test/price", {
       attempted: makeClockStamp(wall - 21_600_000, null),
       completed: makeClockStamp(wall - 21_600_000, null),
     }),
@@ -56,24 +143,26 @@ await test("round trips hourly BTC/USD and six-hour USD/GEL with absent initial 
   const encoded = encodeCheckpoint(value);
   assert.ok(encoded);
   assert.deepEqual(decodeCheckpoint(encoded), value);
-  const initiallyEmpty = entry("BTC/USD", "https://api.example.test/price", { quotes: [] });
+  const initiallyEmpty = entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
+    quotes: [],
+  });
   assert.equal(initiallyEmpty.attempted, null);
   assert.equal(initiallyEmpty.completed, null);
 });
 
 await test("keeps distinct pair and URL identities sharing one endpoint", () => {
   const value = checkpoint(
-    entry("BTC/USD", "https://api.example.test/shared"),
-    entry("USD/GEL", "https://api.example.test/shared"),
-    entry("BTC/USD", "https://api.example.test/alternate"),
+    entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/shared"),
+    entry(JSON.stringify(["USD", "GEL"]), "https://api.example.test/shared"),
+    entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/alternate"),
   );
   assert.equal(validateCheckpoint(value), true);
   assert.equal(validateCheckpoint(checkpoint(value.entries[0]!, value.entries[0]!)), false);
   assert.equal(
     validateCheckpoint(
       checkpoint(
-        entry("BTC/USD", "https://api.example.test/shared", {
-          quotes: [quote("USD/GEL", "https://api.example.test/shared")],
+        entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/shared", {
+          quotes: [quote(JSON.stringify(["USD", "GEL"]), "https://api.example.test/shared")],
         }),
       ),
     ),
@@ -85,7 +174,7 @@ await test("restores before and after due deadlines and persists 429 cooldown", 
   const due = makeClockStamp(wall + 60_000, mono + 60_000);
   assert.equal(remainingClockStamp(due, "boot-a", "boot-a", wall, mono), 60_000);
   assert.equal(remainingClockStamp(due, "boot-a", "boot-a", wall, mono + 60_001), 0);
-  const limited = entry("BTC/USD", "https://api.example.test/price", {
+  const limited = entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
     rateLimitUntil: due,
   });
   assert.equal(
@@ -120,15 +209,15 @@ await test("missing completion remains absent and reboot fallback is conservativ
 });
 
 await test("rejects malformed, duplicate, mismatched, unordered, oversized and nonfinite records", () => {
-  const base = checkpoint(entry("BTC/USD", "https://api.example.test/price"));
+  const base = checkpoint(entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price"));
   const bad = [
     { ...base, version: 2 },
     { ...base, entries: [...base.entries, base.entries[0]] },
-    { ...base, entries: [entry("BTC/USD", "http://api.example.test/price")] },
+    { ...base, entries: [entry(JSON.stringify(["BTC", "USD"]), "http://api.example.test/price")] },
     {
       ...base,
       entries: [
-        entry("BTC/USD", "https://api.example.test/price", {
+        entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
           attempted: { monotonicMs: null, wallMs: NaN },
         }),
       ],
@@ -136,18 +225,18 @@ await test("rejects malformed, duplicate, mismatched, unordered, oversized and n
     {
       ...base,
       entries: [
-        entry("BTC/USD", "https://api.example.test/price", {
-          quotes: [quote("BTC/USD", "https://wrong.test")],
+        entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
+          quotes: [quote(JSON.stringify(["BTC", "USD"]), "https://wrong.test")],
         }),
       ],
     },
     {
       ...base,
       entries: [
-        entry("BTC/USD", "https://api.example.test/price", {
+        entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
           quotes: [
-            quote("BTC/USD", "https://api.example.test/price", wall - 1),
-            quote("BTC/USD", "https://api.example.test/price", wall),
+            quote(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", wall - 1),
+            quote(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", wall),
           ],
         }),
       ],
@@ -159,24 +248,53 @@ await test("rejects malformed, duplicate, mismatched, unordered, oversized and n
       ),
     },
   ];
-  for (const value of bad) {assert.equal(validateCheckpoint(value), false);}
+  for (const value of bad) {
+    assert.equal(validateCheckpoint(value), false);
+  }
   const invalidJson = new TextEncoder().encode('{"version":1,"bootId":"x","entries":[]} trailing');
   assert.equal(decodeCheckpoint(invalidJson), undefined);
   assert.ok(encodeCheckpoint({ ...base, bootId: "x" }));
 });
 
+await test("decodes valid siblings independently and rejects nonpositive checkpoint prices", () => {
+  const good = entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price");
+  const invalid = {
+    ...good,
+    quotes: [{ ...good.quotes[0]!, prices: [{ ...good.quotes[0]!.prices[0]!, value: -1 }] }],
+  };
+  const duplicate = { ...good, attempted: makeClockStamp(wall - 1, mono - 1) };
+  const wire = new TextEncoder().encode(
+    JSON.stringify(
+      checkpoint(
+        good,
+        invalid,
+        duplicate,
+        entry(JSON.stringify(["USD", "GEL"]), "https://api.example.test/other"),
+      ),
+    ),
+  );
+  const decoded = decodeCheckpoint(wire);
+  assert.deepEqual(
+    decoded?.entries.map((item) => [item.key, item.url]),
+    [
+      [good.key, good.url],
+      [JSON.stringify(["USD", "GEL"]), "https://api.example.test/other"],
+    ],
+  );
+});
+
 await test("preserves two quote observations in newest-first order", () => {
   const prices = [
-    quote("BTC/USD", "https://api.example.test/price", wall - 1000).prices[0]!,
-    quote("BTC/USD", "https://api.example.test/price", wall - 2000).prices[0]!,
+    quote(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", wall - 1000).prices[0]!,
+    quote(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", wall - 2000).prices[0]!,
   ];
   const value = checkpoint(
-    entry("BTC/USD", "https://api.example.test/price", {
+    entry(JSON.stringify(["BTC", "USD"]), "https://api.example.test/price", {
       quotes: [
         {
-          key: "BTC/USD",
+          key: JSON.stringify(["BTC", "USD"]),
           prices,
-          receivedAt: wall,
+          receivedAt: makeClockStamp(wall, mono),
           stale: false,
           url: "https://api.example.test/price",
         },

@@ -76,25 +76,43 @@ export class PollLoop {
   public restoreCheckpoint(
     entries: readonly CheckpointEntry[],
     wallNow: number,
-    bootId: string | null = null,
+    savedBootId: string | null = null,
+    currentBootId: string | null = null,
   ): void {
     const now = this.now();
     for (const entry of entries) {
       const target = this.targets.find(
-        (candidate) => candidate.key === entry.key && candidate.url === entry.url,
+        (candidate) =>
+          candidate.key === entry.key &&
+          candidate.url === entry.url &&
+          entry.provider === this.provider.apiName,
       );
       if (target === undefined) {
         continue;
       }
-      const attempted = restoreClockStamp(entry.attempted, bootId, bootId, wallNow, now);
-      const completed = restoreClockStamp(entry.completed, bootId, bootId, wallNow, now);
-      if (attempted !== undefined) {this.attempts.set(entry.url, attempted);}
+      const attempted = restoreClockStamp(
+        entry.attempted,
+        savedBootId,
+        currentBootId,
+        wallNow,
+        now,
+      );
+      const completed = restoreClockStamp(
+        entry.completed,
+        savedBootId,
+        currentBootId,
+        wallNow,
+        now,
+      );
+      if (attempted !== undefined) {
+        this.attempts.set(entry.url, attempted);
+      }
       if (completed !== undefined) {
         this.completed.set(entry.url, completed);
         this.due.set(entry.url, Math.max(now, completed + target.interval));
       }
       const remaining = (stamp: CheckpointEntry["cooldownUntil"]): number =>
-        remainingClockStamp(stamp, bootId, bootId, wallNow, now);
+        remainingClockStamp(stamp, savedBootId, currentBootId, wallNow, now);
       this.failureState = {
         ...this.failureState,
         blockedUntil: Math.max(
@@ -111,7 +129,7 @@ export class PollLoop {
         ),
       };
       for (const quote of entry.quotes) {
-        this.history.restore(target, quote, wallNow, now);
+        this.history.restore(target, quote, wallNow, now, savedBootId, currentBootId);
       }
     }
   }

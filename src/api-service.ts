@@ -23,7 +23,7 @@ interface Service {
   subscribers: Subscriber[];
   userAgent: string;
   ready: boolean;
-  bootId: string;
+  bootId: string | null;
   write: Promise<void>;
 }
 
@@ -52,10 +52,14 @@ export function enable(): void {
       subscribeResume: (resumed, acquired, cancellable) => {
         try {
           Gio.bus_get(Gio.BusType.SYSTEM, cancellable, (_source, result) => {
-            if (cancellable.is_cancelled()) {return;}
+            if (cancellable.is_cancelled()) {
+              return;
+            }
             try {
               const connection = Gio.bus_get_finish(result);
-              if (cancellable.is_cancelled()) {return;}
+              if (cancellable.is_cancelled()) {
+                return;
+              }
               acquired(subscribePrepareForSleep(connection, resumed));
             } catch {
               // Logind is an optional resume hint; network monitoring remains active.
@@ -69,7 +73,7 @@ export function enable(): void {
       },
     });
     const current: Service = {
-      bootId: "unknown",
+      bootId: null,
       connectivity,
       loops,
       networkMonitor,
@@ -80,21 +84,35 @@ export function enable(): void {
       write: Promise.resolve(),
     };
     service = current;
-    for (const loop of loops) {loop.onStateChanged(() =>{  persist(current); });}
+    for (const loop of loops) {
+      loop.onStateChanged(() => {
+        persist(current);
+      });
+    }
     connectivity.start(networkMonitor.network_available);
     void (async () => {
       const [bootId, checkpoint] = await Promise.all([readBootId(), readCheckpoint()]);
-      if (service !== current) {return;}
-      current.bootId = bootId;
+      if (service !== current) {
+        return;
+      }
+      current.bootId = bootId === "unknown" ? null : bootId;
       const wallNow = Date.now();
       const entries = checkpoint?.entries ?? [];
       if (checkpoint?.bootId !== bootId && bootId !== "unknown") {
         // Across reboot, wall deadlines are accepted only when still within a bounded future window.
       }
-      for (const loop of loops) {loop.setSubscribers(current.subscribers, current.userAgent, false);}
-      for (const loop of loops) {loop.restoreCheckpoint(entries, wallNow);}
+      for (const loop of loops) {
+        loop.setSubscribers(current.subscribers, current.userAgent, false);
+      }
+      const currentBootId = bootId === "unknown" ? null : bootId;
+      const savedBootId = checkpoint?.bootId === "unknown" ? null : (checkpoint?.bootId ?? null);
+      for (const loop of loops) {
+        loop.restoreCheckpoint(entries, wallNow, savedBootId, currentBootId);
+      }
       current.ready = true;
-      for (const loop of loops) {loop.setSubscribers(current.subscribers, current.userAgent);}
+      for (const loop of loops) {
+        loop.setSubscribers(current.subscribers, current.userAgent);
+      }
       persist(current);
     })();
   } catch (error: unknown) {
@@ -131,11 +149,15 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
     }
   }
   current.subscribers = valid;
-  if (current.ready) {for (const loop of current.loops) loop.setSubscribers(valid, userAgent);}
+  if (current.ready) {
+    for (const loop of current.loops) loop.setSubscribers(valid, userAgent);
+  }
 }
 
 function persist(current: Service): void {
-  if (service !== current || !current.ready) {return;}
+  if (service !== current || !current.ready) {
+    return;
+  }
   const wallNow = Date.now();
   const entries = current.loops.flatMap((loop) => loop.checkpoint(wallNow));
   const next = current.write.then(() =>

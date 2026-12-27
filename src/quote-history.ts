@@ -2,6 +2,7 @@ import { createContextualError } from "./api-service-utils.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { PriceData, Target } from "./poll-types.js";
 import { notify } from "./poll-targets.js";
+import { makeClockStamp, restoreClockStamp, type ClockStamp } from "./quote-checkpoint-model.js";
 
 const MAX_HISTORY = 2;
 
@@ -46,7 +47,7 @@ export interface StoredQuote {
     readonly observedAt?: number;
     readonly value: number;
   }[];
-  readonly receivedAt: number;
+  readonly receivedAt: ClockStamp;
   readonly stale: boolean;
 }
 
@@ -64,8 +65,9 @@ export class QuoteHistory {
   public export(targets: readonly Target[], wallNow: number, monotonicNow: number): StoredQuote[] {
     return targets.flatMap((target) => {
       const entry = this.entryFor(target);
-      if (entry === undefined || entry.prices.length === 0 || entry.receivedAt === undefined)
-        {return [];}
+      if (entry === undefined || entry.prices.length === 0 || entry.receivedAt === undefined) {
+        return [];
+      }
       return [
         {
           key: target.key,
@@ -74,7 +76,10 @@ export class QuoteHistory {
             ...(price.observedAt === undefined ? {} : { observedAt: price.observedAt.getTime() }),
             value: price.value,
           })),
-          receivedAt: wallNow - Math.max(0, monotonicNow - entry.receivedAt),
+          receivedAt: makeClockStamp(
+            wallNow - Math.max(0, monotonicNow - entry.receivedAt),
+            monotonicNow - Math.max(0, monotonicNow - entry.receivedAt),
+          ),
           stale: entry.stale === true,
           url: target.url,
         },
@@ -87,38 +92,53 @@ export class QuoteHistory {
     stored: StoredQuote,
     wallNow: number,
     monotonicNow: number,
+    savedBootId: string | null = null,
+    currentBootId: string | null = null,
   ): boolean {
+    const sameBoot =
+      savedBootId !== null && currentBootId !== null && savedBootId === currentBootId;
+    const receiptAge =
+      sameBoot && stored.receivedAt.monotonicMs !== null
+        ? Math.max(0, monotonicNow - stored.receivedAt.monotonicMs)
+        : wallNow - stored.receivedAt.wallMs;
     if (
       stored.key !== target.key ||
       stored.url !== target.url ||
       stored.prices.length > MAX_HISTORY ||
-      !Number.isFinite(stored.receivedAt) ||
-      stored.receivedAt > wallNow + 60_000 ||
-      wallNow - stored.receivedAt > 7 * 24 * 60 * 60 * 1000
-    )
-      {return false;}
+      !Number.isFinite(stored.receivedAt.wallMs) ||
+      (!sameBoot && stored.receivedAt.wallMs > wallNow + 60_000) ||
+      receiptAge > 7 * 24 * 60 * 60 * 1000
+    ) {
+      return false;
+    }
     const prices: PriceData[] = [];
     for (const item of stored.prices) {
       if (
         !Number.isFinite(item.value) ||
         !Number.isFinite(item.date) ||
-        item.date > wallNow + 60_000 ||
+        (!sameBoot && item.date > wallNow + 60_000) ||
         (item.observedAt !== undefined &&
-          (!Number.isFinite(item.observedAt) || item.observedAt > wallNow + 60_000))
-      )
-        {return false;}
+          (!Number.isFinite(item.observedAt) ||
+            (!sameBoot && item.observedAt > stored.receivedAt.wallMs + 60_000)))
+      ) {
+        return false;
+      }
       prices.push({
         date: new Date(item.date),
         value: item.value,
         ...(item.observedAt === undefined ? {} : { observedAt: new Date(item.observedAt) }),
       });
     }
-    if (prices.length === 0) {return false;}
+    if (prices.length === 0) {
+      return false;
+    }
     this.entries.set(target.key, {
       error: undefined,
       prices,
-      receivedAt: monotonicNow - (wallNow - stored.receivedAt),
-      stale: stored.stale || wallNow - stored.receivedAt > 6 * 60 * 60 * 1000,
+      receivedAt:
+        restoreClockStamp(stored.receivedAt, savedBootId, currentBootId, wallNow, monotonicNow) ??
+        monotonicNow,
+      stale: stored.stale,
       url: target.url,
     });
     return true;
