@@ -85,17 +85,17 @@ export function createTransport(): HttpTransport {
   const rateLimiter = new RateLimiter(HOST_WINDOW_MS, HOST_REQUEST_LIMIT);
   let session: Soup.Session | null = null;
   let retired = false;
-  function refreshTransport(): void {
+  function abortSession(): void {
     const active = session;
     session = null;
     active?.abort();
   }
-  function destroy(): void {
+  function retire(): void {
     retired = true;
-    refreshTransport();
+    abortSession();
     rateLimiter.clear();
   }
-  async function getJSON(
+  async function fetchJSON(
     url: string,
     { userAgent, cancellable }: RequestOptions,
   ): Promise<unknown> {
@@ -103,10 +103,11 @@ export function createTransport(): HttpTransport {
       throw new Error("HTTP transport is retired");
     }
     const message = requestMessage(url, rateLimiter);
-    const active = (session ??=
+    session ??=
       sessionFactory === null
         ? new Soup.Session({ timeout: SOCKET_TIMEOUT_SECONDS, user_agent: userAgent })
-        : sessionFactory(userAgent));
+        : sessionFactory(userAgent);
+    const active = session;
     const deadline = createDeadline(cancellable, REQUEST_TIMEOUT_MS);
     let stream: Gio.InputStream | undefined;
     try {
@@ -135,7 +136,7 @@ export function createTransport(): HttpTransport {
       }
     }
   }
-  return { destroy, getJSON, refreshTransport };
+  return { destroy: retire, getJSON: fetchJSON, refreshTransport: abortSession };
 }
 
 // Standalone transport supports the existing deterministic HTTP tests. Runtime callers

@@ -3,6 +3,7 @@ import type { BaseProvider } from "./providers/index.js";
 import type { PriceData, Target } from "./poll-types.js";
 import { notify } from "./poll-targets.js";
 import { makeClockStamp, restoreClockStamp, type ClockStamp } from "./quote-checkpoint-model.js";
+import { hasRestorableHeader, restorePrices, toStoredPrice } from "./quote-history-codec.js";
 
 const MAX_HISTORY = 2;
 
@@ -71,11 +72,7 @@ export class QuoteHistory {
       return [
         {
           key: target.key,
-          prices: entry.prices.map((price) => ({
-            date: price.date.getTime(),
-            ...(price.observedAt === undefined ? {} : { observedAt: price.observedAt.getTime() }),
-            value: price.value,
-          })),
+          prices: entry.prices.map((price) => toStoredPrice(price)),
           receivedAt: makeClockStamp(
             wallNow - Math.max(0, monotonicNow - entry.receivedAt),
             monotonicNow - Math.max(0, monotonicNow - entry.receivedAt),
@@ -101,33 +98,11 @@ export class QuoteHistory {
       sameBoot && stored.receivedAt.monotonicMs !== null
         ? Math.max(0, monotonicNow - stored.receivedAt.monotonicMs)
         : wallNow - stored.receivedAt.wallMs;
-    if (
-      stored.key !== target.key ||
-      stored.url !== target.url ||
-      stored.prices.length > MAX_HISTORY ||
-      !Number.isFinite(stored.receivedAt.wallMs) ||
-      (!sameBoot && stored.receivedAt.wallMs > wallNow + 60_000) ||
-      receiptAge > 7 * 24 * 60 * 60 * 1000
-    ) {
+    if (!hasRestorableHeader(target, stored, wallNow, receiptAge, sameBoot)) {
       return false;
     }
-    const prices: PriceData[] = [];
-    for (const item of stored.prices) {
-      if (
-        !Number.isFinite(item.value) ||
-        !Number.isFinite(item.date) ||
-        (!sameBoot && item.date > wallNow + 60_000) ||
-        (item.observedAt !== undefined && !Number.isFinite(item.observedAt))
-      ) {
-        return false;
-      }
-      prices.push({
-        date: new Date(item.date),
-        value: item.value,
-        ...(item.observedAt === undefined ? {} : { observedAt: new Date(item.observedAt) }),
-      });
-    }
-    if (prices.length === 0) {
+    const prices = restorePrices(stored.prices, wallNow, sameBoot);
+    if (prices === undefined) {
       return false;
     }
     this.entries.set(target.key, {

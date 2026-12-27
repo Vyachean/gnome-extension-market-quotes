@@ -6,36 +6,136 @@ import {
   connectNetworkMonitor,
   subscribePrepareForSleep,
 } from "./connectivity-lifecycle.js";
+import { CheckpointWriter } from "./checkpoint-writer.js";
 import { getProvider, Providers } from "./providers/index.js";
 import { toError } from "./api-service-utils.js";
 import { PollLoop } from "./poll-loop.js";
 import { notify } from "./poll-targets.js";
 import type { Subscriber } from "./poll-types.js";
-import { readBootId, readCheckpoint, writeCheckpoint } from "./quote-checkpoint.js";
+import {
+  readBootId,
+  readCheckpoint,
+  writeCheckpoint,
+  type Checkpoint,
+} from "./quote-checkpoint.js";
 
 export type { PriceData, Subscriber } from "./poll-types.js";
 
+type NetworkMonitor = ReturnType<typeof Gio.NetworkMonitor.get_default>;
+
 interface Service {
   readonly loops: PollLoop[];
-  readonly networkMonitor: ReturnType<typeof Gio.NetworkMonitor.get_default>;
+  readonly networkMonitor: NetworkMonitor;
   readonly connectivity: ConnectivityLifecycle;
   readonly transport: HTTP.HttpTransport;
+  readonly writer: CheckpointWriter;
+  readonly cancellable: Gio.Cancellable;
   subscribers: Subscriber[];
   userAgent: string;
   ready: boolean;
   bootId: string | null;
-  readonly cancellable: Gio.Cancellable;
+  /** Bootstrap read; checkpoint writes are tracked by `writer`. */
   io: Promise<void>;
-  desired: ReturnType<typeof makeSnapshot> | undefined;
-  writing: boolean;
 }
 
 let service: Service | undefined;
+/** Settles when every retired generation's bootstrap read and checkpoint write have finished. */
 let retiredIO: Promise<void> = Promise.resolve();
 
-function makeSnapshot(current: Service) {
+function makeSnapshot(current: Service): Checkpoint {
   const entries = current.loops.flatMap((loop) => loop.checkpoint(Date.now()));
-  return { bootId: current.bootId, entries, version: 1 as const };
+  return { bootId: current.bootId, entries, version: 1 };
+}
+
+/** The sentinel "unknown" (and absent IDs) never match each other, so it maps to null. */
+function knownBootId(value: string | null | undefined): string | null {
+  return value === undefined || value === null || value === "unknown" ? null : value;
+}
+
+function persist(current: Service): void {
+  if (service !== current || !current.ready) {
+    return;
+  }
+  current.writer.save(makeSnapshot(current));
+}
+
+function createLoops(transport: HTTP.HttpTransport): PollLoop[] {
+  const loops: PollLoop[] = [];
+  for (const provider of new Set(Object.values(Providers))) {
+    if (!provider.retired) {
+      loops.push(new PollLoop(provider, transport.getJSON));
+    }
+  }
+  return loops;
+}
+
+function createConnectivity(
+  loops: PollLoop[],
+  transport: HTTP.HttpTransport,
+  networkMonitor: NetworkMonitor,
+): ConnectivityLifecycle {
+  return new ConnectivityLifecycle({
+    connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
+    loops,
+    refreshTransport: transport.refreshTransport,
+    subscribeResume: (resumed, acquired, cancellable) => {
+      try {
+        Gio.bus_get(Gio.BusType.SYSTEM, cancellable, (_source, result) => {
+          if (cancellable.is_cancelled()) {
+            return;
+          }
+          try {
+            const connection = Gio.bus_get_finish(result);
+            if (cancellable.is_cancelled()) {
+              return;
+            }
+            acquired(subscribePrepareForSleep(connection, resumed));
+          } catch {
+            // Logind is an optional resume hint; network monitoring remains active.
+            acquired(null);
+          }
+        });
+      } catch {
+        // A synchronous bus setup failure must not disable network monitoring.
+        acquired(null);
+      }
+    },
+  });
+}
+
+/** Restore the checkpoint for one generation; a cache miss starts cold and never blocks it. */
+async function bootstrapGeneration(current: Service): Promise<void> {
+  // A new generation never reads the checkpoint while a retired one may still write it.
+  await retiredIO;
+  if (service !== current) {
+    return;
+  }
+  const [bootId, checkpoint] = await Promise.all([
+    readBootId(current.cancellable),
+    readCheckpoint(current.cancellable),
+  ]);
+  if (service !== current) {
+    return;
+  }
+  const currentBootId = knownBootId(bootId);
+  current.bootId = currentBootId;
+  if (checkpoint === undefined) {
+    logError(new Error("no valid quote checkpoint"), "Quote checkpoint miss; starting cold");
+  }
+  const wallNow = Date.now();
+  const entries = checkpoint?.entries ?? [];
+  const savedBootId = knownBootId(checkpoint?.bootId);
+  for (const loop of current.loops) {
+    loop.setSubscribers(current.subscribers, current.userAgent, false);
+  }
+  for (const loop of current.loops) {
+    loop.restoreCheckpoint(entries, wallNow, savedBootId, currentBootId);
+  }
+  current.ready = true;
+  for (const loop of current.loops) {
+    loop.setSubscribers(current.subscribers, current.userAgent);
+  }
+  persist(current);
 }
 
 /** Construct all dynamic polling and signal state for one extension enable generation. */
@@ -43,57 +143,26 @@ export function enable(): void {
   if (service !== undefined) {
     return;
   }
-  const loops: PollLoop[] = [];
+  let loops: PollLoop[] = [];
   let connectivity: ConnectivityLifecycle | undefined;
   let transport: HTTP.HttpTransport | undefined;
   try {
     transport = HTTP.createTransport();
-    for (const provider of new Set(Object.values(Providers))) {
-      if (!provider.retired) {
-        loops.push(new PollLoop(provider, transport.getJSON));
-      }
-    }
+    loops = createLoops(transport);
     const networkMonitor = Gio.NetworkMonitor.get_default();
-    connectivity = new ConnectivityLifecycle({
-      connectNetwork: (changed) => connectNetworkMonitor(networkMonitor, changed),
-      loops,
-      refreshTransport: transport.refreshTransport,
-      subscribeResume: (resumed, acquired, cancellable) => {
-        try {
-          Gio.bus_get(Gio.BusType.SYSTEM, cancellable, (_source, result) => {
-            if (cancellable.is_cancelled()) {
-              return;
-            }
-            try {
-              const connection = Gio.bus_get_finish(result);
-              if (cancellable.is_cancelled()) {
-                return;
-              }
-              acquired(subscribePrepareForSleep(connection, resumed));
-            } catch {
-              // Logind is an optional resume hint; network monitoring remains active.
-              acquired(null);
-            }
-          });
-        } catch {
-          // A synchronous bus setup failure must not disable network monitoring.
-          acquired(null);
-        }
-      },
-    });
+    connectivity = createConnectivity(loops, transport, networkMonitor);
     const current: Service = {
       bootId: null,
+      cancellable: new Gio.Cancellable(),
       connectivity,
+      io: Promise.resolve(),
       loops,
       networkMonitor,
       ready: false,
       subscribers: [],
       transport,
       userAgent: "",
-      cancellable: new Gio.Cancellable(),
-      io: Promise.resolve(),
-      desired: undefined,
-      writing: false,
+      writer: new CheckpointWriter(writeCheckpoint),
     };
     service = current;
     for (const loop of loops) {
@@ -102,39 +171,26 @@ export function enable(): void {
       });
     }
     connectivity.start(networkMonitor.network_available);
-    const bootstrap = (async () => {
-      await retiredIO;
-      if (service !== current || current.cancellable.is_cancelled()) return;
-      const [bootId, checkpoint] = await Promise.all([
-        readBootId(),
-        readCheckpoint(current.cancellable),
-      ]);
+    current.io = bootstrapGeneration(current).catch((error: unknown) => {
       if (service !== current) {
         return;
       }
-      current.bootId = bootId === "unknown" ? null : bootId;
-      const wallNow = Date.now();
-      const entries = checkpoint?.entries ?? [];
-      if (checkpoint?.bootId !== bootId && bootId !== "unknown") {
-        // Across reboot, wall deadlines are accepted only when still within a bounded future window.
-      }
-      for (const loop of loops) {
-        loop.setSubscribers(current.subscribers, current.userAgent, false);
-      }
-      const currentBootId = bootId === "unknown" ? null : bootId;
-      const savedBootId = checkpoint?.bootId === "unknown" ? null : (checkpoint?.bootId ?? null);
-      for (const loop of loops) {
-        loop.restoreCheckpoint(entries, wallNow, savedBootId, currentBootId);
+      logError(toError(error), "Quote checkpoint bootstrap failed; starting cold");
+      // Drop partially restored state so this generation starts cold instead of half-restored.
+      for (const loop of current.loops) {
+        loop.destroy();
       }
       current.ready = true;
-      for (const loop of loops) {
+      for (const loop of current.loops) {
         loop.setSubscribers(current.subscribers, current.userAgent);
       }
       persist(current);
-    })();
-    current.io = bootstrap.catch(() => {});
+    });
   } catch (error: unknown) {
     service = undefined;
+    for (const loop of loops) {
+      loop.onStateChanged();
+    }
     connectivity?.stop();
     for (const loop of loops) {
       loop.destroy();
@@ -168,32 +224,10 @@ export function setSubscribers(subscribers: Subscriber[], metadata?: unknown): v
   }
   current.subscribers = valid;
   if (current.ready) {
-    for (const loop of current.loops) loop.setSubscribers(valid, userAgent);
-  }
-}
-
-function persist(current: Service): void {
-  if (service !== current || !current.ready) {
-    return;
-  }
-  current.desired = makeSnapshot(current);
-  if (current.writing) return;
-  current.writing = true;
-  current.io = (async () => {
-    while (
-      current.desired !== undefined &&
-      service === current &&
-      !current.cancellable.is_cancelled()
-    ) {
-      const snapshot = current.desired;
-      current.desired = undefined;
-      await writeCheckpoint(snapshot, current.cancellable);
+    for (const loop of current.loops) {
+      loop.setSubscribers(valid, userAgent);
     }
-  })()
-    .catch(() => {})
-    .finally(() => {
-      current.writing = false;
-    });
+  }
 }
 
 /** Queue refresh through the current enable generation and provider budgets. */
@@ -219,12 +253,23 @@ export function destroy(): void {
   if (current === undefined) {
     return;
   }
-  current.desired = undefined;
   current.cancellable.cancel();
-  retiredIO = current.io.catch(() => {});
+  current.subscribers = [];
+  for (const loop of current.loops) {
+    loop.onStateChanged();
+  }
   current.connectivity.stop();
   for (const loop of current.loops) {
     loop.destroy();
   }
   current.transport.destroy();
+  // A new generation waits for this bootstrap read and any in-flight checkpoint write to settle.
+  const settling: Promise<void> = Promise.allSettled([current.io, current.writer.retire()]).then(
+    () => {
+      if (retiredIO === settling) {
+        retiredIO = Promise.resolve();
+      }
+    },
+  );
+  retiredIO = settling;
 }

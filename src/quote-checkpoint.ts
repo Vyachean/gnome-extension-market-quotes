@@ -6,206 +6,201 @@ import {
   MAX_CHECKPOINT_BYTES,
   type Checkpoint,
 } from "./quote-checkpoint-model.js";
+import {
+  closeStream,
+  GROUP_OR_OTHER_ACCESS,
+  GROUP_OR_OTHER_WRITE,
+  hasBits,
+  isNotFound,
+  makePrivateDirectory,
+  openRead,
+  queryInfo,
+  readBounded,
+  readChunk,
+  replaceContents,
+  streamInfo,
+} from "./quote-checkpoint-io.js";
 export type { Checkpoint, CheckpointEntry } from "./quote-checkpoint-model.js";
 
-const FILE_NAME = "quote-state-v1.json";
-const CHUNK_BYTES = 16_384;
-const PRIVATE_BITS = 0o077;
-const WRITE_BITS = 0o022;
+/*
+ * Threat boundary: protected ancestors (owned by root or the current user, not group/other
+ * writable) and the private current-uid `market-quotes` directory deny cross-user modification.
+ * A process running as the same uid already can read and change the user's files, and Gio's
+ * path-based async APIs cannot provide an absolute race-free O_NOFOLLOW guarantee against it.
+ * Reads therefore compare metadata before and after open and refuse any mismatch before accepting
+ * bytes; writes replace the leaf with rename semantics, so a link at the leaf is replaced rather
+ * than followed.
+ */
 
-function isNotFound(error: unknown): boolean {
-  return (
-    error instanceof GLib.Error && error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND)
-  );
+const FILE_NAME = "quote-state-v1.json";
+const DIRECTORY_NAME = "market-quotes";
+const BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
+const UNKNOWN_BOOT_ID = "unknown";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+/** Test seam: lets fixtures change the file between metadata capture and open. */
+export interface ReadHooks {
+  readonly afterMetadata?: () => void;
 }
 
 function currentUid(): number {
   return new Gio.Credentials().get_unix_user();
 }
 
-function queryInfo(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileInfo> {
-  return new Promise((resolve, reject) => {
-    file.query_info_async(
-      "standard::type,standard::size,unix::uid,unix::mode",
-      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-      GLib.PRIORITY_DEFAULT,
-      cancellable,
-      (_source, result) => {
-        try {
-          resolve(file.query_info_finish(result));
-        } catch (error: unknown) {
-          reject(error);
-        }
-      },
-    );
-  });
+function isPrivateDirectory(info: Gio.FileInfo, owner: number): boolean {
+  return (
+    info.get_file_type() === Gio.FileType.DIRECTORY &&
+    info.get_attribute_uint32("unix::uid") === owner &&
+    !hasBits(info.get_attribute_uint32("unix::mode"), GROUP_OR_OTHER_ACCESS)
+  );
 }
 
-async function safeDirectory(
+function isRegularPrivate(info: Gio.FileInfo, owner: number): boolean {
+  return (
+    info.get_file_type() === Gio.FileType.REGULAR &&
+    info.get_attribute_uint32("unix::uid") === owner &&
+    !hasBits(info.get_attribute_uint32("unix::mode"), GROUP_OR_OTHER_ACCESS)
+  );
+}
+
+/** The opened descriptor must be the same bounded private regular file captured before open. */
+function isSameOpenFile(before: Gio.FileInfo, opened: Gio.FileInfo, owner: number): boolean {
+  return (
+    isRegularPrivate(opened, owner) &&
+    opened.get_size() <= MAX_CHECKPOINT_BYTES &&
+    opened.get_attribute_uint32("unix::device") === before.get_attribute_uint32("unix::device") &&
+    opened.get_attribute_uint64("unix::inode") === before.get_attribute_uint64("unix::inode")
+  );
+}
+
+function cacheRoot(): string | undefined {
+  const rootPath = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
+  if (!GLib.path_is_absolute(rootPath) || rootPath.includes("\0")) {
+    return undefined;
+  }
+  const normalized = rootPath.replace(/\/+$/u, "");
+  return normalized.length > 0 && Gio.File.new_for_path(normalized).get_path() === normalized
+    ? normalized
+    : undefined;
+}
+
+async function isSafeAncestor(
   file: Gio.File,
   owner: number,
-  leaf: boolean,
   cancel: Gio.Cancellable,
 ): Promise<boolean> {
   try {
     const info = await queryInfo(file, cancel);
-    const mode = info.get_attribute_uint32("unix::mode");
     return (
       info.get_file_type() === Gio.FileType.DIRECTORY &&
-      (leaf
-        ? info.get_attribute_uint32("unix::uid") === owner
-        : [0, owner].includes(info.get_attribute_uint32("unix::uid"))) &&
-      (leaf ? (mode & PRIVATE_BITS) === 0 : (mode & WRITE_BITS) === 0)
+      [0, owner].includes(info.get_attribute_uint32("unix::uid")) &&
+      !hasBits(info.get_attribute_uint32("unix::mode"), GROUP_OR_OTHER_WRITE)
     );
   } catch {
     return false;
   }
 }
 
-async function cacheFile(create: boolean, cancel: Gio.Cancellable): Promise<Gio.File | undefined> {
-  const rootPath = GLib.getenv("XDG_CACHE_HOME") ?? GLib.get_user_cache_dir();
-  if (!GLib.path_is_absolute(rootPath) || rootPath.includes("\0")) return undefined;
-  const root = Gio.File.new_for_path(rootPath);
-  if (root.get_path() !== rootPath.replace(/\/$/u, "")) return undefined;
-  const owner = currentUid();
+async function trustedAncestors(
+  rootPath: string,
+  owner: number,
+  cancel: Gio.Cancellable,
+): Promise<boolean> {
+  const checks: Promise<boolean>[] = [];
   let ancestor = Gio.File.new_for_path("/");
   for (const part of rootPath.split("/").filter(Boolean)) {
     ancestor = ancestor.get_child(part);
-    if (!(await safeDirectory(ancestor, owner, false, cancel))) return undefined;
+    checks.push(isSafeAncestor(ancestor, owner, cancel));
   }
-  const directory = root.get_child("market-quotes");
-  let directoryMissing = false;
+  const results = await Promise.all(checks);
+  return results.every(Boolean);
+}
+
+/** Verify (or, when creating, create and then verify) the private cache directory. */
+async function trustedDirectory(
+  create: boolean,
+  owner: number,
+  cancel: Gio.Cancellable,
+): Promise<Gio.File | undefined> {
+  const rootPath = cacheRoot();
+  if (rootPath === undefined || !(await trustedAncestors(rootPath, owner, cancel))) {
+    return undefined;
+  }
+  const directory = Gio.File.new_for_path(rootPath).get_child(DIRECTORY_NAME);
   try {
-    const info = await queryInfo(directory, cancel);
-    const mode = info.get_attribute_uint32("unix::mode");
-    if (
-      info.get_file_type() !== Gio.FileType.DIRECTORY ||
-      info.get_attribute_uint32("unix::uid") !== owner ||
-      (mode & PRIVATE_BITS) !== 0
-    )
-      return undefined;
-  } catch (error: unknown) {
-    if (!isNotFound(error) || !create) return undefined;
-    directoryMissing = true;
-  }
-  if (directoryMissing) {
-    // Create exactly one leaf beneath the verified root; never follow a pre-existing link.
+    let info: Gio.FileInfo;
     try {
-      await new Promise<void>((resolve, reject) =>
-        directory.make_directory_async(GLib.PRIORITY_DEFAULT, cancel, (_source, result) => {
-          try {
-            directory.make_directory_finish(result);
-            resolve();
-          } catch (failure: unknown) {
-            reject(failure);
-          }
-        }),
-      );
-      const attrs = Gio.FileInfo.new();
-      attrs.set_attribute_uint32("unix::mode", 0o700);
-      await new Promise<void>((resolve, reject) =>
-        directory.set_attributes_async(
-          attrs,
-          Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-          GLib.PRIORITY_DEFAULT,
-          cancel,
-          (_source, result) => {
-            try {
-              directory.set_attributes_finish(result);
-              resolve();
-            } catch (failure: unknown) {
-              reject(failure);
-            }
-          },
-        ),
-      );
-    } catch {
-      return undefined;
+      info = await queryInfo(directory, cancel);
+    } catch (error: unknown) {
+      if (!create || !isNotFound(error)) {
+        return undefined;
+      }
+      // Creates exactly one leaf beneath the verified root; mkdir never follows a pre-existing link.
+      await makePrivateDirectory(directory, cancel);
+      info = await queryInfo(directory, cancel);
     }
-    if (!(await safeDirectory(directory, owner, true, cancel))) return undefined;
+    return isPrivateDirectory(info, owner) ? directory : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Read: the leaf must be a private regular file or missing. Write: a regular file or a link is
+ * replaced by rename, so the link itself is replaced and its target is never written.
+ */
+async function cacheFile(
+  create: boolean,
+  owner: number,
+  cancel: Gio.Cancellable,
+): Promise<Gio.File | undefined> {
+  const directory = await trustedDirectory(create, owner, cancel);
+  if (directory === undefined) {
+    return undefined;
   }
   const file = directory.get_child(FILE_NAME);
   try {
     const info = await queryInfo(file, cancel);
-    const mode = info.get_attribute_uint32("unix::mode");
-    if (
-      info.get_file_type() !== Gio.FileType.REGULAR ||
-      info.get_attribute_uint32("unix::uid") !== owner ||
-      (mode & PRIVATE_BITS) !== 0
-    )
-      return undefined;
+    const type = info.get_file_type();
+    const acceptable = create
+      ? type === Gio.FileType.REGULAR || type === Gio.FileType.SYMBOLIC_LINK
+      : isRegularPrivate(info, owner);
+    return acceptable ? file : undefined;
   } catch (error: unknown) {
-    if (!isNotFound(error)) return undefined;
+    return isNotFound(error) ? file : undefined;
   }
-  return file;
-}
-
-function openRead(file: Gio.File, cancel: Gio.Cancellable): Promise<Gio.FileInputStream> {
-  return new Promise((resolve, reject) =>
-    file.read_async(GLib.PRIORITY_DEFAULT, cancel, (_source, result) => {
-      try {
-        resolve(file.read_finish(result));
-      } catch (error: unknown) {
-        reject(error);
-      }
-    }),
-  );
-}
-
-function readChunk(stream: Gio.FileInputStream, cancel: Gio.Cancellable): Promise<GLib.Bytes> {
-  return new Promise((resolve, reject) =>
-    stream.read_bytes_async(CHUNK_BYTES, GLib.PRIORITY_DEFAULT, cancel, (_source, result) => {
-      try {
-        resolve(stream.read_bytes_finish(result));
-      } catch (error: unknown) {
-        reject(error);
-      }
-    }),
-  );
-}
-
-function closeStream(stream: Gio.FileInputStream): Promise<void> {
-  return new Promise((resolve) =>
-    stream.close_async(GLib.PRIORITY_DEFAULT, null, (_source, result) => {
-      try {
-        stream.close_finish(result);
-      } catch {
-        /* Best effort after read failure. */
-      }
-      resolve();
-    }),
-  );
 }
 
 export async function readCheckpoint(
   cancel = new Gio.Cancellable(),
+  hooks: ReadHooks = {},
 ): Promise<Checkpoint | undefined> {
   try {
-    const file = await cacheFile(false, cancel);
-    if (file === undefined) return undefined;
-    const info = await queryInfo(file, cancel);
-    if (info.get_size() > MAX_CHECKPOINT_BYTES) return undefined;
+    const owner = currentUid();
+    const file = await cacheFile(false, owner, cancel);
+    if (file === undefined) {
+      return undefined;
+    }
+    const before = await queryInfo(file, cancel);
+    if (!isRegularPrivate(before, owner) || before.get_size() > MAX_CHECKPOINT_BYTES) {
+      return undefined;
+    }
+    hooks.afterMetadata?.();
     const stream = await openRead(file, cancel);
-    const chunks: Uint8Array[] = [];
-    let length = 0;
+    let bytes: Uint8Array | null = null;
     try {
-      for (;;) {
-        const data = (await readChunk(stream, cancel)).get_data();
-        if (data === null || data.length === 0) break;
-        length += data.length;
-        if (length > MAX_CHECKPOINT_BYTES) return undefined;
-        chunks.push(data);
+      const opened = await streamInfo(stream, cancel);
+      // Re-verify the directory and leaf after open; bytes are read only if nothing changed.
+      const recheck = isSameOpenFile(before, opened, owner)
+        ? await cacheFile(false, owner, cancel)
+        : undefined;
+      if (recheck !== undefined && recheck.get_path() === file.get_path()) {
+        bytes = await readBounded(stream, cancel);
       }
     } finally {
       await closeStream(stream);
     }
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return decodeCheckpoint(bytes);
+    return bytes === null ? undefined : decodeCheckpoint(bytes);
   } catch {
     return undefined;
   }
@@ -216,41 +211,32 @@ export async function writeCheckpoint(
   cancel = new Gio.Cancellable(),
 ): Promise<void> {
   const bytes = encodeCheckpoint(checkpoint);
-  if (bytes === undefined || cancel.is_cancelled()) return;
-  const file = await cacheFile(true, cancel);
-  if (file === undefined || cancel.is_cancelled()) return;
-  await new Promise<void>((resolve) =>
-    file.replace_contents_async(
-      bytes,
-      null,
-      false,
-      Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION,
-      cancel,
-      (_source, result) => {
-        try {
-          file.replace_contents_finish(result);
-        } catch {
-          /* Cache failure is a cold miss. */
-        }
-        resolve();
-      },
-    ),
-  );
+  if (bytes === undefined || cancel.is_cancelled()) {
+    return;
+  }
+  try {
+    const file = await cacheFile(true, currentUid(), cancel);
+    if (file === undefined || cancel.is_cancelled()) {
+      return;
+    }
+    await replaceContents(file, bytes, cancel);
+  } catch {
+    /* Cache failure is a cold miss. */
+  }
 }
 
-export async function readBootId(): Promise<string> {
+export async function readBootId(cancel = new Gio.Cancellable()): Promise<string> {
   try {
-    const cancel = new Gio.Cancellable();
-    const file = Gio.File.new_for_path("/proc/sys/kernel/random/boot_id");
-    const stream = await openRead(file, cancel);
+    const stream = await openRead(Gio.File.new_for_path(BOOT_ID_PATH), cancel);
     try {
-      const data = (await readChunk(stream, cancel)).get_data();
+      const chunk = await readChunk(stream, cancel);
+      const data = chunk.get_data();
       const value = data === null ? "" : new TextDecoder().decode(data).trim();
-      return /^[0-9a-f-]{36}$/u.test(value) ? value : "unknown";
+      return UUID_PATTERN.test(value) ? value : UNKNOWN_BOOT_ID;
     } finally {
       await closeStream(stream);
     }
   } catch {
-    return "unknown";
+    return UNKNOWN_BOOT_ID;
   }
 }
