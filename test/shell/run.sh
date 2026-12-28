@@ -30,7 +30,18 @@ for spec in 'ru:Индикаторы' 'de:Indikatoren' 'es:Indicadores' 'pt_BR:I
   expected="${spec#*:}"
   timeout --kill-after=5s 60s dbus-run-session -- env LC_ALL=en_US.UTF-8 LANGUAGE="$language" GSETTINGS_BACKEND=memory G_DEBUG=fatal-criticals GDK_BACKEND=x11 GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a gjs -m "$directory/test/shell/locale-smoke.js" "$directory/src/locale" "$expected" "$language"
 done
-timeout --kill-after=10s 120s dbus-run-session -- env GSETTINGS_BACKEND=memory MARKET_QUOTES_OWNER_ROWS_FILE="$owner_rows" gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/shell-smoke.js"
+shell_log="$directory/evidence/shell-smoke.log"
+shell_status=0
+timeout --kill-after=10s 120s dbus-run-session -- env GSETTINGS_BACKEND=memory MARKET_QUOTES_OWNER_ROWS_FILE="$owner_rows" gnome-shell-test-tool --headless --disable-animations --extension "$archive" "$directory/test/shell/shell-smoke.js" >"$shell_log" 2>&1 || shell_status=$?
+cat "$shell_log"
+cache_root="$(sed -n 's/^MARKET_QUOTES_NATIVE_CACHE_ROOT //p' "$shell_log" | tail -n 1)"
+if [[ -n "$cache_root" && "$cache_root" == "$HOME"/market-quotes-native-* && -f "$cache_root/.market-quotes-native-fixture" ]]; then
+  find "$cache_root" -mindepth 1 -maxdepth 2 -printf 'Native fixture cleanup after Shell exit: %P uid=%U type=%y\n'
+  rm -rf -- "$cache_root"
+fi
+if [[ "$shell_status" != 0 ]]; then
+  exit "$shell_status"
+fi
 if [[ "${CAPTURE_SCREENSHOTS:-0}" == 1 ]]; then
   output=/output
   mkdir -p "$output"

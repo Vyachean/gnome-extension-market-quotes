@@ -7,7 +7,10 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import type { PriceData, Subscriber } from "./api-service.js";
 import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
-import { direction, formatStatusError, MAX_ERROR_LENGTH, symbols } from "./indicator-display.js";
+import { direction, symbols } from "./indicator-display.js";
+import { createStaleIcon, showFailureStatus } from "./market-indicator-status.js";
+import { renderQuotePopup } from "./market-indicator-popup.js";
+import { connectPopupAgeTimer } from "./popup-age-timer.js";
 import { getProvider } from "./providers/index.js";
 import type { IndicatorOptions } from "./settings.js";
 import {
@@ -17,7 +20,6 @@ import {
 } from "./quick-calculator-view.js";
 
 const CENTER_ALIGNMENT = 0.5;
-const DATE_LENGTH = 10;
 
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
@@ -26,6 +28,7 @@ export class MarketIndicator implements Subscriber {
   private readonly extension: Extension;
   private readonly indicatorView: St.Label;
   private readonly statusView: St.Label;
+  private readonly staleIcon: St.Icon;
   private readonly popupStatus: PopupMenu.PopupMenuItem;
   private readonly baseEntry: St.Entry;
   private readonly quoteEntry: St.Entry;
@@ -42,7 +45,7 @@ export class MarketIndicator implements Subscriber {
   private stale = false;
   private lastError: unknown;
   private refreshState: "queued" | "cooldown" | "loading" | "offline" | "idle" = "idle";
-
+  private readonly stopPopupTimer: () => void;
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
     this.options = options;
@@ -52,7 +55,6 @@ export class MarketIndicator implements Subscriber {
       extension.gettext("Market Quotes Indicator"),
       false,
     );
-
     try {
       const layout = new St.BoxLayout();
       this.indicatorView = new St.Label({
@@ -63,10 +65,11 @@ export class MarketIndicator implements Subscriber {
         style_class: "market-quotes-status",
         y_align: Clutter.ActorAlign.CENTER,
       });
+      this.staleIcon = createStaleIcon(extension);
+      layout.add_child(this.staleIcon);
       layout.add_child(this.statusView);
       layout.add_child(this.indicatorView);
       this.button.add_child(layout);
-
       const { menu } = this.button;
       if (!(menu instanceof PopupMenu.PopupMenu)) {
         throw new TypeError("Panel indicator menu is unavailable");
@@ -80,7 +83,6 @@ export class MarketIndicator implements Subscriber {
       this.popupStatus.label.clutter_text.set_line_wrap(true);
       menu.addMenuItem(this.popupStatus);
       menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
       const calculator = createCalculatorMenuItems(menu, extension, options, (side) => {
         this.onCalculatorEdit(side);
       });
@@ -91,8 +93,7 @@ export class MarketIndicator implements Subscriber {
       this.baseLabel = calculator.baseLabel;
       this.quoteLabel = calculator.quoteLabel;
       this.decimalSeparator = calculator.decimalSeparator;
-
-      const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh"));
+      const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh now"));
       refresh.connect("activate", () => {
         ApiService.requestRefresh(this);
       });
@@ -107,13 +108,13 @@ export class MarketIndicator implements Subscriber {
         }
       });
       menu.addMenuItem(settings);
+      this.stopPopupTimer = connectPopupAgeTimer(menu, this.updatePopup.bind(this));
       this.clearValue();
     } catch (error: unknown) {
       this.button.destroy();
       throw error;
     }
   }
-
   public setOptions(options: IndicatorOptions): void {
     const previous = this.options;
     this.providerLabel = getProvider(options.api).getLabel(options);
@@ -138,7 +139,6 @@ export class MarketIndicator implements Subscriber {
       this.indicatorView.text = format(undefined, options);
     }
   }
-
   public onUpdateStart(): void {
     if (this.refreshState !== "idle") {
       this.refreshState = "loading";
@@ -148,7 +148,6 @@ export class MarketIndicator implements Subscriber {
       this.displayStatus(symbols.refresh);
     }
   }
-
   public onRefreshQueued(state: "queued" | "cooldown" | "loading" | "offline" | "idle"): void {
     this.refreshState = state;
     this.updatePopup();
@@ -156,7 +155,14 @@ export class MarketIndicator implements Subscriber {
 
   public onUpdateStale(): void {
     this.stale = true;
-    this.displayStatus(symbols.error);
+    showFailureStatus(
+      this.options,
+      this.stale,
+      this.lastError,
+      this.statusView,
+      this.staleIcon,
+      this.calculatorRate !== undefined,
+    );
     this.updatePopup();
     this.updateCalculatorHint();
   }
@@ -167,7 +173,14 @@ export class MarketIndicator implements Subscriber {
     if (this.indicatorView.text === "") {
       this.indicatorView.text = "–";
     }
-    this.displayStatus(symbols.error);
+    showFailureStatus(
+      this.options,
+      this.stale,
+      this.lastError,
+      this.statusView,
+      this.staleIcon,
+      this.calculatorRate !== undefined,
+    );
     this.updatePopup();
     this.updateCalculatorHint();
   }
@@ -179,32 +192,45 @@ export class MarketIndicator implements Subscriber {
       return;
     }
 
+    if (!Number.isFinite(current.value) || current.value <= 0) {
+      this.stale = true;
+      this.lastError = new TypeError("Received an invalid quote rate");
+      showFailureStatus(
+        this.options,
+        this.stale,
+        this.lastError,
+        this.statusView,
+        this.staleIcon,
+        this.calculatorRate !== undefined,
+      );
+      this.updatePopup();
+      this.updateCalculatorHint();
+      return;
+    }
     if (this.options.show_change) {
       const change =
         previous === undefined ? symbols.unchanged : direction(previous.value, current.value);
       this.displayStatus(change);
     } else {
       this.statusView.hide();
+      this.staleIcon.hide();
     }
 
     this.indicatorView.text = format(current.value, this.options);
-    if (Number.isFinite(current.value) && current.value > 0) {
-      this.calculatorRate = current.value;
-      this.lastUpdate = current.date;
-      this.observedAt = current.observedAt;
-      this.stale = false;
-      this.lastError = undefined;
-    } else {
-      // Keep the last usable conversion rate, but surface this incoming quote
-      // Mark it unavailable/outdated instead of replacing the good value.
-      this.stale = true;
-      this.lastError = new TypeError("Received an invalid quote rate");
-    }
+    this.calculatorRate = current.value;
+    this.lastUpdate = current.date;
+    this.observedAt = current.observedAt;
+    this.stale = false;
+    this.lastError = undefined;
     this.updatePopup();
-    this.recalculateDerived();
+    this.onCalculatorEdit(this.editedSide);
   }
 
+  public onScheduleChanged(): void {
+    this.updatePopup();
+  }
   public destroy(): void {
+    this.stopPopupTimer();
     this.button.destroy();
   }
 
@@ -237,19 +263,6 @@ export class MarketIndicator implements Subscriber {
     this.updateCalculatorHint();
   }
 
-  private recalculateDerived(): void {
-    this.calculating = true;
-    updateCalculatorFields(
-      this.baseEntry,
-      this.quoteEntry,
-      this.editedSide,
-      this.calculatorRate,
-      this.decimalSeparator,
-    );
-    this.calculating = false;
-    this.updateCalculatorHint();
-  }
-
   private updateCalculatorHint(): void {
     updateCalculatorHint(
       this.calculatorHint,
@@ -263,38 +276,25 @@ export class MarketIndicator implements Subscriber {
   }
 
   private displayStatus(text: string): void {
+    this.staleIcon.hide();
     this.statusView.show();
     this.statusView.text = text;
   }
 
   private updatePopup(): void {
-    const error = this.lastError;
-    let text = this.providerLabel;
-    if (this.refreshState === "queued") {
-      text += `\n${this.extension.gettext("Refresh queued")}`;
-    }
-    if (this.refreshState === "cooldown") {
-      text += `\n${this.extension.gettext("Refresh waiting for request cooldown")}`;
-    }
-    if (this.refreshState === "loading") {
-      text += `\n${this.extension.gettext("Refreshing quote")}`;
-    }
-    if (this.refreshState === "offline") {
-      text += `\n${this.extension.gettext("Offline; refresh will resume when connected")}`;
-    }
-    if (this.lastUpdate !== undefined) {
-      text += `\n${this.extension.gettext("Last received quote")}: ${this.lastUpdate.toLocaleString()}`;
-    }
-    if (this.observedAt !== undefined) {
-      text += `\n${this.extension.gettext("Reference rate date")}: ${this.observedAt.toISOString().slice(0, DATE_LENGTH)}`;
-    }
-    if (this.stale) {
-      text += `\n${this.extension.gettext("Quote is outdated")}`;
-    }
-    if (error !== undefined) {
-      const message = formatStatusError(error, (value) => this.extension.gettext(value));
-      text += `\n\n${message.slice(0, MAX_ERROR_LENGTH)}`;
-    }
-    this.popupStatus.label.clutter_text.set_text(text);
+    const gettext = (value: string): string => this.extension.gettext(value);
+    const schedule = ApiService.getScheduleSnapshot(this);
+    renderQuotePopup({
+      error: this.lastError,
+      gettext,
+      label: this.popupStatus.label,
+      observedAt: this.observedAt,
+      provider: this.providerLabel,
+      rate: this.calculatorRate,
+      receipt: this.lastUpdate,
+      refresh: this.refreshState,
+      schedule,
+      stale: this.stale,
+    });
   }
 }

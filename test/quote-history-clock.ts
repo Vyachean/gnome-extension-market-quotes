@@ -44,6 +44,7 @@ await test("same-boot quote receipt keeps monotonic basis through wall jumps and
   const [stored] = history.export([target], wall, mono);
   assert.ok(stored);
   assert.equal(stored.receivedAt.monotonicMs, receipt);
+  assert.equal(history.elapsed(target, mono + 10_000, wall - 500_000), 15_000);
   const encoded = encodeCheckpoint({
     bootId: "boot-a",
     entries: [

@@ -2,7 +2,7 @@ import Gio from "gi://Gio";
 import * as HTTP from "./http.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { Subscriber } from "./poll-types.js";
-import { clearLiveState, configureTargets } from "./poll-targets.js";
+import { clearLiveState, configureTargets, effectiveCadence } from "./poll-targets.js";
 import * as PollConstants from "./poll-constants.js";
 import { requestSubscriberRefresh, updateNetworkAvailability } from "./poll-refresh.js";
 import { removePoll, reportTargets } from "./poll-timers.js";
@@ -15,6 +15,55 @@ import {
 } from "./poll-checkpoint.js";
 
 export class PollLoop extends PollLoopCore {
+  public snapshot(options: BaseProvider.Options):
+    | {
+        readonly online: boolean;
+        readonly cadence: number;
+        readonly dueIn: number;
+        readonly deadlineIn: number;
+        readonly cooldownIn: number;
+        readonly queued: boolean;
+        readonly inFlight: boolean;
+        readonly restored: boolean;
+        readonly receiptAge: number | undefined;
+        readonly waiting: boolean;
+      }
+    | undefined {
+    const url = this.provider.getUrl(options);
+    const target = this.targets.find(
+      (candidate) =>
+        candidate.url === url && candidate.key === JSON.stringify([options.base, options.quote]),
+    );
+    if (target === undefined) {
+      return undefined;
+    }
+    const cadence = effectiveCadence(this.targets).get(url);
+    if (cadence === undefined) {
+      return undefined;
+    }
+    const now = this.now();
+    const deadlines = this.timing.deadlines(this.failureState);
+    const dueAt = this.due.get(url) ?? now;
+    const basis = this.restoredAttemptBasis.get(url);
+    const receiptAge = this.history.elapsed(target, now, Date.now());
+    return {
+      cadence,
+      cooldownIn: Math.max(
+        0,
+        this.failureState.blockedUntil - now,
+        this.failureState.rateLimitUntil - now,
+        this.failureState.serverBlockedUntil - now,
+      ),
+      deadlineIn: Math.max(0, ...deadlines.map((deadline) => deadline - now)),
+      dueIn: Math.max(0, dueAt - now),
+      inFlight: this.activeUrl === url,
+      online: this.online,
+      queued: this.refreshQueue.has(url),
+      receiptAge,
+      restored: basis !== undefined && now < basis + cadence,
+      waiting: this.activeUrl !== undefined && this.activeUrl !== url && dueAt <= now,
+    };
+  }
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,
@@ -138,6 +187,7 @@ export class PollLoop extends PollLoopCore {
         this.resumeAfterTransportChange();
       },
     );
+    this.notifyScheduleChanged();
   }
   public invalidateTransport(): void {
     if (this.activeUrl !== undefined && this.refreshIntents.has(this.activeUrl)) {

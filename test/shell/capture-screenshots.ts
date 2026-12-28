@@ -11,11 +11,19 @@ import {
   checkpoint,
   closePopup,
   containsLabel,
+  assertPopupTiming,
+  isCaptureMenu,
+  type CaptureMenu,
   countEntries,
   sleep,
   waitUntil,
 } from "./capture-boundary.js";
 import { contextualCrop } from "./contextual-crop.js";
+import { installVirtualWallClock } from "./virtual-wall-clock.js";
+import { captureStateCases } from "./capture-state-cases.js";
+import { liveIndicator } from "./indicator-access.js";
+import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transport.js";
+import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
@@ -33,63 +41,8 @@ function settingsForDemo(): void {
     "Shell settings differ from serialized demo fixture",
   );
 }
-function fixture(base: string, quote: string, value: number, date: Date): void {
-  const found: unknown = Main.extensionManager.lookup(UUID);
-  assert(typeof found === "object" && found !== null, "Extension unavailable");
-  const extension: unknown = "stateObj" in found ? found.stateObj : found;
-  assert(
-    typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
-    "Indicator collection unavailable",
-  );
-  const collection: unknown = extension.indicatorCollection;
-  assert(
-    typeof collection === "object" && collection !== null && "indicators" in collection,
-    "Indicator subscribers unavailable",
-  );
-  const indicators: unknown = collection.indicators;
-  assert(Array.isArray(indicators), "Indicator subscribers unavailable");
-  const candidate: unknown = indicators.find((entry: unknown) => {
-    if (typeof entry !== "object" || entry === null || !("options" in entry)) {
-      return false;
-    }
-    const options: unknown = entry.options;
-    return (
-      typeof options === "object" &&
-      options !== null &&
-      "base" in options &&
-      options.base === base &&
-      "quote" in options &&
-      options.quote === quote
-    );
-  });
-  assert(
-    typeof candidate === "object" && candidate !== null && "onUpdatePriceData" in candidate,
-    `Quote subscriber unavailable for ${base}/${quote}`,
-  );
-  const update = candidate.onUpdatePriceData;
-  assert(typeof update === "function", "Quote subscriber unavailable");
-  update.call(candidate, [{ date, value }]);
-}
-interface IndicatorMenu {
-  open: () => void;
-  close: (params?: { animate: boolean }) => void;
-  isOpen: boolean;
-  actor: St.Widget;
-}
-function isIndicatorMenu(value: unknown): value is IndicatorMenu {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  return (
-    "open" in value &&
-    typeof value.open === "function" &&
-    "close" in value &&
-    typeof value.close === "function" &&
-    "isOpen" in value &&
-    typeof value.isOpen === "boolean" &&
-    "actor" in value &&
-    value.actor instanceof St.Widget
-  );
+function fixture(index: number, value: number, date: Date): void {
+  liveIndicator(index).onUpdatePriceData([{ date, value }]);
 }
 function capturePanelClock(): void {
   const clockValue: unknown = Main.panel.statusArea.dateMenu;
@@ -102,10 +55,6 @@ function capturePanelClock(): void {
   clockDisplay.set_text("12:00");
   assert(clockDisplay.text === "12:00", "Panel clock did not accept fixed capture time");
 }
-async function capturePanel(button: Clutter.Actor, crypto: Clutter.Actor): Promise<void> {
-  capturePanelClock();
-  await captureActorGroup("panel.png", [button, crypto], 64, 44);
-}
 function clearNotifications(): void {
   for (const source of Main.messageTray.getSources()) {
     for (let index = source.notifications.length - 1; index >= 0; index -= 1) {
@@ -117,10 +66,11 @@ function dismissOverlays(): void {
   Main.overview.hide();
   clearNotifications();
 }
-async function capturePopup(menu: IndicatorMenu): Promise<void> {
+export async function capturePopup(menu: CaptureMenu, name = "popup.png"): Promise<void> {
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
   await sleep(500);
+  assertPopupTiming(menu.actor);
   assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
   const [x, y] = menu.actor.get_transformed_position();
   const [width, height] = menu.actor.get_transformed_size();
@@ -142,7 +92,7 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   assert(width > 0 && height > 0, "Quote popup has empty transformed bounds");
   capturePanelClock();
   await captureRegion(
-    "popup.png",
+    name,
     crop.left,
     crop.top,
     crop.right - crop.left,
@@ -151,7 +101,15 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
     [visibleTarget],
   );
   checkpoint("Quote popup close requested without animation");
-  await closePopup(menu);
+  await closePopup({
+    actor: menu.actor,
+    close: () => {
+      menu.close();
+    },
+    get isOpen() {
+      return menu.isOpen;
+    },
+  });
   checkpoint("Quote popup hidden and layout settled");
 }
 async function preparePreferencesEnvironment(): Promise<void> {
@@ -159,8 +117,6 @@ async function preparePreferencesEnvironment(): Promise<void> {
   assert(extension.hasPrefs, "Extension preferences unavailable");
   const schemaDir = extension.dir.get_child("schemas").get_path();
   assert(schemaDir !== null, "Installed extension schema directory unavailable");
-  // The test tool gives Shell a private XDG directory and keyfile settings backend.
-  // D-Bus activated services otherwise inherit the outer session's environment.
   const environment: Record<string, string> = {
     GDK_BACKEND: "wayland",
     GSETTINGS_SCHEMA_DIR: schemaDir,
@@ -261,40 +217,57 @@ async function capturePreferences(): Promise<void> {
     [visibleTarget],
   );
 }
-export async function run(): Promise<void> {
-  checkpoint("Starting Market Quotes screenshot capture");
-  settingsForDemo();
-  dismissOverlays();
-  await waitUntil(
-    () =>
-      Main.panel.statusArea["market-quotes-indicator-0"] !== undefined &&
-      Main.panel.statusArea["market-quotes-indicator-1"] !== undefined,
-    "quote indicators",
-  );
-  const button: unknown = Main.panel.statusArea["market-quotes-indicator-0"];
-  const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
-  assert(button instanceof St.Widget, "Fiat indicator missing");
-  assert(crypto instanceof St.Widget, "Crypto indicator missing");
-  fixture("USD", "GEL", 2.71, new Date("2026-12-18T12:00:00Z"));
-  fixture("BTC", "USD", 67_432.18, new Date("2026-12-18T12:00:00Z"));
-  await sleep(500);
-  assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
-  assert(
-    containsLabel(crypto, "BTC/USD 67,432.18"),
-    "Crypto fixture value is not visible in the panel",
-  );
-  await capturePanel(button, crypto);
-  const target: unknown = button;
-  assert(
-    typeof target === "object" && target !== null && "menu" in target,
-    "Indicator menu missing",
-  );
-  const menuValue: unknown = target.menu;
-  assert(isIndicatorMenu(menuValue), "Unexpected menu");
-  await capturePopup(menuValue);
-  await capturePreferences();
-  checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
+export async function capturePanel(name: string, actors: Clutter.Actor[]): Promise<void> {
+  await captureActorGroup(name, actors, 64, 44);
 }
-export function finish(): void {
-  checkpoint("Market Quotes screenshot capture finished");
+export async function run(): Promise<void> {
+  const restoreClock = installVirtualWallClock(() => Date.UTC(2026, 11, 18, 12, 20, 0));
+  try {
+    settingsForDemo();
+    dismissOverlays();
+    await waitUntil(
+      () =>
+        Main.panel.statusArea["market-quotes-indicator-0"] !== undefined &&
+        Main.panel.statusArea["market-quotes-indicator-1"] !== undefined,
+      "quote indicators",
+    );
+    const button: unknown = Main.panel.statusArea["market-quotes-indicator-0"];
+    const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
+    assert(button instanceof St.Widget, "Fiat indicator missing");
+    assert(crypto instanceof St.Widget, "Crypto indicator missing");
+    fixture(0, 2.71, new Date("2026-12-18T12:01:00Z"));
+    fixture(1, 67_432.18, new Date("2026-12-18T12:00:00Z"));
+    await sleep(500);
+    assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
+    assert(
+      containsLabel(crypto, "BTC/USD 67,432.18"),
+      "Crypto fixture value is not visible in the panel",
+    );
+    capturePanelClock();
+    await capturePanel("panel.png", [button, crypto]);
+    const menuCandidate: unknown = Reflect.get(button, "menu");
+    assert(isCaptureMenu(menuCandidate), "Indicator menu missing");
+    const menuValue = menuCandidate;
+    await capturePopup(menuValue);
+    const transport = installFixtureTransport(
+      await loadInstalledHttpSeam(installedExtensionPath()),
+    );
+    try {
+      ensureOnline();
+      await waitUntil(() => transport.requests.length > 0, "online fixture quote request");
+      await waitUntil(() => containsLabel(button, "USD/GEL 2.72"), "fixture quote history update");
+      await captureStateCases(
+        button,
+        crypto,
+        menuValue,
+        new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" }),
+      );
+    } finally {
+      transport.uninstall();
+    }
+    await capturePreferences();
+    checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
+  } finally {
+    restoreClock();
+  }
 }

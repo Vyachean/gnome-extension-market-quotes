@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 09:36+0000\n"
+"POT-Creation-Date: 2026-12-28 14:31+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -15,6 +15,25 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, javascript-format
+msgid "%d hours"
+msgstr "%d ч"
+
+#, javascript-format
+msgid "%d hours and %d minutes"
+msgstr "%d ч %d мин"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d мин"
+
+msgid "less than a minute"
+msgstr "меньше минуты"
+
+#, javascript-format
+msgid "%d minute"
+msgstr "%d минута"
 
 msgid "API Docs"
 msgstr "Документация API"
@@ -84,6 +103,9 @@ msgstr ""
 "Конфигурация превышает сохранённый лимит размера. Удалите индикатор или "
 "неактивные записи."
 
+msgid "Conversion uses the last known rate"
+msgstr "Пересчёт по последнему известному курсу"
+
 msgid "Crypto market ticker (one venue)"
 msgstr "Рыночный тикер крипто (одна площадка)"
 
@@ -134,8 +156,8 @@ msgid ""
 "Daily official-source currency reference rates; not live and not an exchange "
 "trade."
 msgstr ""
-"Ежедневные официальные справочные курсы валют из официальных источников; не в "
-"реальном времени и не сделка на бирже."
+"Ежедневные официальные справочные курсы валют из официальных источников; не "
+"в реальном времени и не сделка на бирже."
 
 msgid "Default"
 msgstr "По умолчанию"
@@ -148,6 +170,10 @@ msgstr "Отменить и перезагрузить"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
+
+#, javascript-format
+msgid "Estimated earliest next attempt: %s"
+msgstr "Ориентировочно до следующей попытки: %s"
 
 msgid "Example"
 msgstr "Пример"
@@ -187,8 +213,35 @@ msgstr "Индикаторы"
 msgid "Invalid indicator configuration"
 msgstr "Некорректная конфигурация индикатора"
 
-msgid "Last received quote"
-msgstr "Последняя полученная котировка"
+msgid "Last known rate"
+msgstr "Последний известный курс"
+
+msgid "Last known rate · couldn't update; will retry automatically"
+msgstr ""
+"Последний известный курс · не удалось обновить; повторная попытка будет "
+"выполнена автоматически"
+
+msgid "Last known rate · refresh queued"
+msgstr "Последний известный курс · обновление в очереди"
+
+msgid "Last known rate · update delayed"
+msgstr "Последний известный курс · обновление задерживается"
+
+msgid "Last known rate · updates resume when connected"
+msgstr "Последний известный курс · обновление продолжится при подключении"
+
+msgid "Last known rate · updating now"
+msgstr "Последний известный курс · обновление выполняется"
+
+msgid "Last known rate · waiting for update"
+msgstr "Последний известный курс · ожидание обновления"
+
+msgid "Last known rate · waiting for provider cooldown"
+msgstr "Последний известный курс · ожидание паузы провайдера"
+
+#, javascript-format
+msgid "Last successful update: %s ago"
+msgstr "Последнее успешное обновление: %s назад"
 
 msgid "Load markets"
 msgstr "Загрузить рынки"
@@ -223,6 +276,9 @@ msgstr "Переместить вниз"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "Next update"
+msgstr "Следующее обновление"
+
 msgid "No matches"
 msgstr "Нет совпадений"
 
@@ -238,7 +294,7 @@ msgstr ""
 "Не сохранено: исправьте выделенные значения. Сохранённые данные до этого не "
 "меняются."
 
-msgid "Offline; refresh will resume when connected"
+msgid "Offline; updates resume when connected"
 msgstr "Нет подключения; обновление продолжится после восстановления связи"
 
 msgid ""
@@ -292,26 +348,26 @@ msgstr "Код валюты котировки"
 msgid "Quote currency symbol"
 msgstr "Символ валюты котировки"
 
-msgid "Quote is outdated"
-msgstr "Котировка устарела"
-
 msgid "Rate"
 msgstr "Курс"
 
 msgid "Rate hints"
 msgstr "Подсказки курсов"
 
+msgid "Rate is current"
+msgstr "Курс актуален"
+
+msgid "Receipt time"
+msgstr "Время получения"
+
 msgid "Reference rate date"
 msgstr "Дата справочного курса"
 
-msgid "Refresh"
-msgstr "Обновить"
+msgid "Refresh now"
+msgstr "Обновить сейчас"
 
 msgid "Refresh queued"
 msgstr "Обновление в очереди"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "Обновление ожидает окончания паузы между запросами"
 
 msgid "Refreshing quote"
 msgstr "Обновление котировки"
@@ -449,8 +505,14 @@ msgstr ""
 "Используйте буквы, цифры, точку, подчёркивание или дефис; не более 64 "
 "символов."
 
-msgid "Using the last known rate; quote is outdated"
-msgstr "Используется последний известный курс; котировка устарела"
+msgid "Waiting for another quote request"
+msgstr "Ожидание другого запроса котировки"
+
+msgid "Waiting for first quote"
+msgstr "Ожидание первой котировки"
+
+msgid "Waiting for provider cooldown"
+msgstr "Ожидание паузы провайдера"
 
 msgid "d"
 msgstr "д"
@@ -506,3 +568,28 @@ msgstr "с"
 
 msgid "seconds"
 msgstr "секунд"
+
+msgid "when connected"
+msgstr "при подключении"
+
+#~ msgid "Last known rate · refreshing"
+#~ msgstr "Последний известный курс · обновляется"
+
+#~ msgid "Last successful update"
+#~ msgstr "Последнее успешное обновление"
+
+#~ msgid "ago"
+#~ msgstr "назад"
+
+#~ msgid "Estimated next update"
+#~ msgstr "Ожидаемое следующее обновление"
+
+
+#~ msgid "Last received quote"
+#~ msgstr "Последняя полученная котировка"
+
+#~ msgid "Quote is outdated"
+#~ msgstr "Котировка устарела"
+
+#~ msgid "Using the last known rate; quote is outdated"
+#~ msgstr "Используется последний известный курс; котировка устарела"

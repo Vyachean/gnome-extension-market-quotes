@@ -26,6 +26,7 @@ export interface PollRunner {
   readonly setActiveUrl: (url: string | undefined) => void;
   readonly setNextAllowed: (time: number) => void;
   readonly schedule: (cancellable: Gio.Cancellable) => void;
+  readonly scheduleChanged?: () => void;
   /**
    * Persist the attempt and pacing before network I/O when a checkpoint is wired. The owner
    * reports write failures itself; the hook never rejects.
@@ -108,5 +109,6 @@ export async function runPoll(cancellable: Gio.Cancellable, runner: PollRunner):
       await runner.afterRequest?.();
     }
     runner.schedule(cancellable);
+    runner.scheduleChanged?.();
   }
 }

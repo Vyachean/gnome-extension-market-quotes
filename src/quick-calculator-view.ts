@@ -141,7 +141,7 @@ export function updateCalculatorHint(
   if (rate === undefined) {
     text = extension.gettext("No valid rate; conversion unavailable");
   } else if (stale || hasError) {
-    text = extension.gettext("Using the last known rate; quote is outdated");
+    text = extension.gettext("Conversion uses the last known rate");
   } else {
     text = `${extension.gettext("Rate")}: 1 ${options.base} = ${formatAmount(rate, decimalSeparator)} ${options.quote}`;
   }

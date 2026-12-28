@@ -16,6 +16,7 @@ export interface Subscriber {
   readonly onRefreshQueued?: (
     state: "queued" | "cooldown" | "loading" | "offline" | "idle",
   ) => void;
+  readonly onScheduleChanged?: () => void;
 }
 
 /** Provider-level failure and cooldown deadlines on the monotonic clock. */

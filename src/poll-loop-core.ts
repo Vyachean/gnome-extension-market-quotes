@@ -17,6 +17,7 @@ import {
 import { resetFailureState, type FailureState } from "./poll-failures.js";
 import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
+import { notify } from "./poll-targets.js";
 import * as Intervals from "./intervals.js";
 
 /**
@@ -127,6 +128,13 @@ export class PollLoopCore {
       this.checkAge.bind(this),
     );
   }
+  protected notifyScheduleChanged(): void {
+    for (const target of this.targets) {
+      for (const subscriber of target.subscribers) {
+        notify(subscriber, () => subscriber.onScheduleChanged?.());
+      }
+    }
+  }
   protected resumeAfterTransportChange(): void {
     resumeAfterTransportChange(
       this.failureState,
@@ -216,6 +224,7 @@ export class PollLoopCore {
       restoredAttemptBasis: this.restoredAttemptBasis,
       restoredIdentities: this.restoredIdentities,
       schedule: this.schedule.bind(this),
+      scheduleChanged: this.notifyScheduleChanged.bind(this),
       setActiveUrl: (url) => {
         this.activeUrl = url;
       },

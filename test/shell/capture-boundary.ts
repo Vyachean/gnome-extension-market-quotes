@@ -1,5 +1,5 @@
 import Gio from "gi://Gio";
-import type Clutter from "gi://Clutter";
+import Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
 import Shell from "gi://Shell";
 import St from "gi://St";
@@ -8,6 +8,31 @@ import { assert } from "./assert.js";
 
 interface ShellGlobal {
   stage: Clutter.Stage;
+}
+
+export interface CaptureMenu {
+  readonly actor: St.Widget;
+  readonly box: Clutter.Actor;
+  close: () => void;
+  isOpen: boolean;
+  open: () => void;
+}
+
+export function isCaptureMenu(value: unknown): value is CaptureMenu {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "actor" in value &&
+    value.actor instanceof St.Widget &&
+    "box" in value &&
+    value.box instanceof Clutter.Actor &&
+    "open" in value &&
+    typeof value.open === "function" &&
+    "close" in value &&
+    typeof value.close === "function" &&
+    "isOpen" in value &&
+    typeof value.isOpen === "boolean"
+  );
 }
 
 function isShellGlobal(value: unknown): value is ShellGlobal {
@@ -105,6 +130,15 @@ export function containsLabel(actor: Clutter.Actor, text: string): boolean {
   return actor
     .get_children()
     .some((child) => child instanceof St.Widget && containsLabel(child, text));
+}
+
+export function assertPopupTiming(actor: St.Widget): void {
+  assert(
+    containsLabel(actor, "Last successful update") &&
+      (containsLabel(actor, "Estimated earliest next attempt") ||
+        containsLabel(actor, "Next update")),
+    "Popup omits elapsed age or the next-update estimate/action",
+  );
 }
 
 export function countEntries(actor: Clutter.Actor): number {
