@@ -93,6 +93,10 @@ jobs:
               # of this vertical padding; its top edge is at the monitor edge.
               'panel.png': (128, 88),
               'popup.png': (40, 30),
+              'panel-stale.png': (128, 88),
+              'popup-stale.png': (40, 30),
+              'panel-recovered.png': (128, 88),
+              'popup-recovered.png': (40, 30),
               'preferences.png': (40, 30),
           }
           monitor_width = 1280
@@ -130,7 +134,10 @@ jobs:
               assert image.getbbox() is not None, f'{name} is blank'
               return metadata
 
-          for name in ('panel.png', 'popup.png', 'preferences.png'):
+          for name in (
+              'panel.png', 'popup.png', 'panel-stale.png', 'popup-stale.png',
+              'panel-recovered.png', 'popup-recovered.png', 'preferences.png',
+          ):
               first_dir = Path('artifacts/screenshots/run-1')
               second_dir = Path('artifacts/screenshots/run-2')
               first = Image.open(first_dir / name).convert('RGB')

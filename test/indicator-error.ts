@@ -202,3 +202,68 @@ await it("uses translated duration templates and message order", () => {
   assert.match(text, /hace minutos 10 desde el éxito/u);
   assert.match(text, /próximo intento estimado en minutos 2/u);
 });
+
+await it("floors elapsed age, rounds estimates up, and waits when no schedule is known", () => {
+  const common = {
+    cooldownIn: 0,
+    deadlineIn: 0,
+    dueIn: 0,
+    inFlight: false,
+    online: true,
+    queued: false,
+    restored: false,
+  };
+  const schedule = (cadence: number, dueIn = 0): typeof common & { cadence: number } => ({
+    cadence,
+    cooldownIn: common.cooldownIn,
+    deadlineIn: common.deadlineIn,
+    dueIn,
+    inFlight: common.inFlight,
+    online: common.online,
+    queued: common.queued,
+    restored: common.restored,
+  });
+  const age = formatQuotePopup(
+    "Provider",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (value) => value,
+    schedule(60_000),
+    2,
+  );
+  assert.match(age, /Last successful update: less than a minute ago/u);
+  const estimate = formatQuotePopup(
+    "Provider",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    undefined,
+    undefined,
+    undefined,
+    (value) => value,
+    schedule(1, 1),
+    2,
+  );
+  assert.match(estimate, /Estimated earliest next attempt: 1 minute/u);
+  const unknownSchedule = formatQuotePopup(
+    "Provider",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    undefined,
+    undefined,
+    undefined,
+    (value) => value,
+    schedule(0),
+    2,
+  );
+  assert.match(unknownSchedule, /waiting for another quote request/u);
+  assert.doesNotMatch(unknownSchedule, /0 minutes|Rate is current/u);
+});
+
+await it("keeps the Russian no-value cooldown message distinct from a retained quote", () => {
+  const translated = quoteStatus(
+    { hasError: false, hasRate: false, refresh: "cooldown", stale: false },
+    (text) => (text === "Waiting for provider cooldown" ? "Ожидание паузы провайдера" : text),
+  );
+  assert.equal(translated, "Ожидание паузы провайдера");
+  assert.doesNotMatch(translated, /Последний известный курс/u);
+});

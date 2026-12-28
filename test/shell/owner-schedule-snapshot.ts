@@ -1,6 +1,7 @@
 import type { PollLoop } from "../../src/poll-loop.js";
 import type { IndicatorOptions } from "../../src/settings.js";
 import { assert } from "./assert.js";
+import { formatQuotePopup } from "../../src/indicator-display.js";
 
 export function assertOwnerSnapshots(
   loop: PollLoop,
@@ -30,5 +31,29 @@ export function assertTwentyMinuteSnapshots(
   assert(
     usdSnapshot.dueIn === 5 * 3_600_000 + 41 * 60_000,
     "USD/GEL due time is not 5 h 41 min away",
+  );
+  const popup = formatQuotePopup(
+    "Coinbase BTC/USD",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (text) => text,
+    {
+      cadence: btcSnapshot.cadence,
+      cooldownIn: btcSnapshot.cooldownIn,
+      deadlineIn: btcSnapshot.deadlineIn,
+      dueIn: btcSnapshot.dueIn,
+      inFlight: btcSnapshot.inFlight,
+      online: btcSnapshot.online,
+      queued: btcSnapshot.queued,
+      receiptAge: btcSnapshot.receiptAge,
+      restored: btcSnapshot.restored,
+    },
+    20 * 60_000 + 1,
+  );
+  assert(
+    popup.includes("Estimated earliest next attempt: 40 minutes"),
+    "Popup did not render deterministic 40 minute schedule",
   );
 }

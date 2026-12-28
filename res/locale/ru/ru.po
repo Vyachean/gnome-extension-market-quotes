@@ -28,6 +28,13 @@ msgstr "%d ч %d мин"
 msgid "%d minutes"
 msgstr "%d мин"
 
+msgid "less than a minute"
+msgstr "меньше минуты"
+
+#, javascript-format
+msgid "%d minute"
+msgstr "%d минута"
+
 msgid "API Docs"
 msgstr "Документация API"
 
@@ -505,7 +512,7 @@ msgid "Waiting for first quote"
 msgstr "Ожидание первой котировки"
 
 msgid "Waiting for provider cooldown"
-msgstr "Последний известный курс · ожидание паузы провайдера"
+msgstr "Ожидание паузы провайдера"
 
 msgid "d"
 msgstr "д"
@@ -577,8 +584,6 @@ msgstr "при подключении"
 #~ msgid "Estimated next update"
 #~ msgstr "Ожидаемое следующее обновление"
 
-#~ msgid "less than a minute"
-#~ msgstr "меньше минуты"
 
 #~ msgid "Last received quote"
 #~ msgstr "Последняя полученная котировка"

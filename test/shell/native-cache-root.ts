@@ -8,6 +8,13 @@ export function createNativeCacheRoot(): string {
     `market-quotes-native-${GLib.uuid_string_random()}`,
   ]);
   assert(GLib.mkdir(cacheRoot, 0o700) === 0, "Could not create native fixture cache root");
+  assert(
+    GLib.file_set_contents(
+      GLib.build_filenamev([cacheRoot, ".market-quotes-native-fixture"]),
+      "market-quotes-shell-smoke",
+    ),
+    "Could not mark native fixture cache root",
+  );
   const info = Gio.File.new_for_path(cacheRoot).query_info(
     "standard::type,unix::uid,unix::mode",
     Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
@@ -39,13 +46,39 @@ export function cleanupNativeCache(cacheRoot: string): void {
   ) {
     return;
   }
+  const marker = root.get_child(".market-quotes-native-fixture");
+  if (!marker.query_exists(null)) {
+    return;
+  }
   const directory = root.get_child("market-quotes");
-  const checkpoint = directory.get_child("quote-state-v1.json");
-  if (checkpoint.query_exists(null)) {
-    checkpoint.delete(null);
-  }
   if (directory.query_exists(null)) {
-    directory.delete(null);
+    const enumerator = directory.enumerate_children(
+      "standard::name,standard::type,unix::uid",
+      Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+      null,
+    );
+    for (;;) {
+      const entry = enumerator.next_file(null);
+      if (entry === null) {
+        break;
+      }
+      print(
+        `MARKET_QUOTES_NATIVE_CACHE_LEFTOVER ${JSON.stringify({
+          name: entry.get_name(),
+          type: entry.get_file_type(),
+          uid: entry.get_attribute_uint32("unix::uid"),
+        })}`,
+      );
+    }
+    enumerator.close(null);
   }
-  root.delete(null);
+  print(`MARKET_QUOTES_NATIVE_CACHE_ROOT ${cacheRoot}`);
+}
+
+export function restoreCacheEnvironment(previousCache: string | null): void {
+  if (previousCache === null) {
+    GLib.unsetenv("XDG_CACHE_HOME");
+  } else {
+    GLib.setenv("XDG_CACHE_HOME", previousCache, true);
+  }
 }

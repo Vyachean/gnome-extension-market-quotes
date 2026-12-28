@@ -6,7 +6,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
-import { assert, assertRefreshAction } from "./assert.js";
+import { assert, assertRefreshAction, readExtensionStates } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
 import { checkOwnerCadence } from "./owner-cadence-smoke.js";
@@ -15,25 +15,16 @@ import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transp
 import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 import { readOwnerRows } from "./owner-rows.js";
 import { liveIndicator } from "./indicator-access.js";
-import { cleanupNativeCache, createNativeCacheRoot } from "./native-cache-root.js";
+import {
+  cleanupNativeCache,
+  createNativeCacheRoot,
+  restoreCacheEnvironment,
+} from "./native-cache-root.js";
 import * as frankfurterSmoke from "./frankfurter-indicator-smoke.js";
 const UUID = "market-quotes@vyachean.github.io";
 const PREFIX = "market-quotes-indicator-";
 export const METRICS = {};
-function readStateEnum(value: unknown): { active: number; inactive: number } {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("ACTIVE" in value) ||
-    !("INACTIVE" in value) ||
-    typeof value.ACTIVE !== "number" ||
-    typeof value.INACTIVE !== "number"
-  ) {
-    throw new TypeError("GNOME 51 extension states unavailable");
-  }
-  return { active: value.ACTIVE, inactive: value.INACTIVE };
-}
-const states = readStateEnum(ExtensionState);
+const states = readExtensionStates(ExtensionState);
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -247,6 +238,7 @@ async function checkMigratedSettings(settings: Gio.Settings): Promise<void> {
 export async function run(): Promise<void> {
   await until(() => state() === states.active, "initial activation");
   await toggle(false);
+  const previousCache = GLib.getenv("XDG_CACHE_HOME");
   const cacheRoot = createNativeCacheRoot();
   await toggle(true);
   const settings = new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" });
@@ -294,6 +286,7 @@ export async function run(): Promise<void> {
     await count(0);
     settings.set_strv("indicators", original);
     settings.set_boolean("first-run", firstRun);
+    restoreCacheEnvironment(previousCache);
     cleanupNativeCache(cacheRoot);
   }
 }

@@ -5,9 +5,21 @@ const DATE_LENGTH = 10;
 const MINUTE_MS = 60_000;
 const MINUTES_PER_HOUR = 60;
 
-function duration(milliseconds: number, gettext: (text: string) => string): string {
-  const minutes = Math.max(0, Math.ceil(milliseconds / MINUTE_MS));
+function duration(
+  milliseconds: number,
+  gettext: (text: string) => string,
+  estimate = false,
+): string {
+  if (!estimate && milliseconds < MINUTE_MS) {
+    return gettext("less than a minute");
+  }
+  const minutes = estimate
+    ? Math.max(1, Math.ceil(milliseconds / MINUTE_MS))
+    : Math.floor(milliseconds / MINUTE_MS);
   if (minutes < MINUTES_PER_HOUR) {
+    if (minutes === 1) {
+      return gettext("%d minute").replace("%d", "1");
+    }
     return gettext("%d minutes").replace("%d", String(minutes));
   }
   const hours = Math.floor(minutes / MINUTES_PER_HOUR);
@@ -133,6 +145,20 @@ export function formatStatusError(error: unknown, gettext: (text: string) => str
   return error instanceof Error ? error.message : gettext("Unknown error");
 }
 
+function hasUnknownDueSchedule(schedule: SchedulePresentation | undefined): boolean {
+  return (
+    schedule !== undefined &&
+    schedule.online &&
+    !schedule.inFlight &&
+    !schedule.queued &&
+    schedule.waiting !== true &&
+    schedule.dueIn <= 0 &&
+    schedule.cadence <= 0 &&
+    schedule.deadlineIn <= 0 &&
+    schedule.cooldownIn <= 0
+  );
+}
+
 export function formatQuotePopup(
   provider: string,
   state: QuotePresentation,
@@ -143,7 +169,15 @@ export function formatQuotePopup(
   schedule?: SchedulePresentation,
   now = Date.now(),
 ): string {
-  let text = `${provider}\n${quoteStatus(state, gettext)}`;
+  const primaryState: QuotePresentation = hasUnknownDueSchedule(schedule)
+    ? {
+        hasError: state.hasError,
+        hasRate: state.hasRate,
+        refresh: "waiting",
+        stale: state.stale,
+      }
+    : state;
+  let text = `${provider}\n${quoteStatus(primaryState, gettext)}`;
   if (receipt !== undefined) {
     const elapsed = Math.max(0, schedule?.receiptAge ?? now - receipt.getTime());
     text += `\n${gettext("Last successful update: %s ago").replace("%s", duration(elapsed, gettext))}`;
@@ -153,7 +187,9 @@ export function formatQuotePopup(
     if (schedule.online) {
       if (!schedule.inFlight && !schedule.queued && schedule.waiting !== true) {
         const wait = Math.max(schedule.dueIn, schedule.deadlineIn);
-        text += `\n${gettext("Estimated earliest next attempt: %s").replace("%s", duration(wait, gettext))}`;
+        if (wait > 0) {
+          text += `\n${gettext("Estimated earliest next attempt: %s").replace("%s", duration(wait, gettext, true))}`;
+        }
       }
     } else {
       text += `\n${gettext("Next update")}: ${gettext("when connected")}`;

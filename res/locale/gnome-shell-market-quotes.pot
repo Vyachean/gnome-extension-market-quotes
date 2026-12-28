@@ -29,6 +29,13 @@ msgstr ""
 msgid "%d minutes"
 msgstr ""
 
+msgid "less than a minute"
+msgstr ""
+
+#, javascript-format
+msgid "%d minute"
+msgstr ""
+
 msgid "API Docs"
 msgstr ""
 

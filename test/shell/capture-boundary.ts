@@ -1,5 +1,5 @@
 import Gio from "gi://Gio";
-import type Clutter from "gi://Clutter";
+import Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
 import Shell from "gi://Shell";
 import St from "gi://St";
@@ -8,6 +8,31 @@ import { assert } from "./assert.js";
 
 interface ShellGlobal {
   stage: Clutter.Stage;
+}
+
+export interface CaptureMenu {
+  readonly actor: St.Widget;
+  readonly box: Clutter.Actor;
+  close: () => void;
+  isOpen: boolean;
+  open: () => void;
+}
+
+export function isCaptureMenu(value: unknown): value is CaptureMenu {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "actor" in value &&
+    value.actor instanceof St.Widget &&
+    "box" in value &&
+    value.box instanceof Clutter.Actor &&
+    "open" in value &&
+    typeof value.open === "function" &&
+    "close" in value &&
+    typeof value.close === "function" &&
+    "isOpen" in value &&
+    typeof value.isOpen === "boolean"
+  );
 }
 
 function isShellGlobal(value: unknown): value is ShellGlobal {

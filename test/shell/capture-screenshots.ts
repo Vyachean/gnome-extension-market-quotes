@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import Meta from "gi://Meta";
+import type Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
@@ -11,12 +12,16 @@ import {
   closePopup,
   containsLabel,
   assertPopupTiming,
+  isCaptureMenu,
+  type CaptureMenu,
   countEntries,
   sleep,
   waitUntil,
 } from "./capture-boundary.js";
 import { contextualCrop } from "./contextual-crop.js";
 import { installVirtualWallClock } from "./virtual-wall-clock.js";
+import { captureStateCases } from "./capture-state-cases.js";
+import { liveIndicator } from "./indicator-access.js";
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
@@ -34,63 +39,8 @@ function settingsForDemo(): void {
     "Shell settings differ from serialized demo fixture",
   );
 }
-function fixture(base: string, quote: string, value: number, date: Date): void {
-  const found: unknown = Main.extensionManager.lookup(UUID);
-  assert(typeof found === "object" && found !== null, "Extension unavailable");
-  const extension: unknown = "stateObj" in found ? found.stateObj : found;
-  assert(
-    typeof extension === "object" && extension !== null && "indicatorCollection" in extension,
-    "Indicator collection unavailable",
-  );
-  const collection: unknown = extension.indicatorCollection;
-  assert(
-    typeof collection === "object" && collection !== null && "indicators" in collection,
-    "Indicator subscribers unavailable",
-  );
-  const indicators: unknown = collection.indicators;
-  assert(Array.isArray(indicators), "Indicator subscribers unavailable");
-  const candidate: unknown = indicators.find((entry: unknown) => {
-    if (typeof entry !== "object" || entry === null || !("options" in entry)) {
-      return false;
-    }
-    const options: unknown = entry.options;
-    return (
-      typeof options === "object" &&
-      options !== null &&
-      "base" in options &&
-      options.base === base &&
-      "quote" in options &&
-      options.quote === quote
-    );
-  });
-  assert(
-    typeof candidate === "object" && candidate !== null && "onUpdatePriceData" in candidate,
-    `Quote subscriber unavailable for ${base}/${quote}`,
-  );
-  const update = candidate.onUpdatePriceData;
-  assert(typeof update === "function", "Quote subscriber unavailable");
-  update.call(candidate, [{ date, value }]);
-}
-interface IndicatorMenu {
-  open: () => void;
-  close: (params?: { animate: boolean }) => void;
-  isOpen: boolean;
-  actor: St.Widget;
-}
-function isIndicatorMenu(value: unknown): value is IndicatorMenu {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  return (
-    "open" in value &&
-    typeof value.open === "function" &&
-    "close" in value &&
-    typeof value.close === "function" &&
-    "isOpen" in value &&
-    typeof value.isOpen === "boolean" &&
-    "actor" in value &&
-    value.actor instanceof St.Widget
-  );
+function fixture(index: number, value: number, date: Date): void {
+  liveIndicator(index).onUpdatePriceData([{ date, value }]);
 }
 function capturePanelClock(): void {
   const clockValue: unknown = Main.panel.statusArea.dateMenu;
@@ -114,7 +64,7 @@ function dismissOverlays(): void {
   Main.overview.hide();
   clearNotifications();
 }
-async function capturePopup(menu: IndicatorMenu): Promise<void> {
+export async function capturePopup(menu: CaptureMenu, name = "popup.png"): Promise<void> {
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
   await sleep(500);
@@ -140,7 +90,7 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   assert(width > 0 && height > 0, "Quote popup has empty transformed bounds");
   capturePanelClock();
   await captureRegion(
-    "popup.png",
+    name,
     crop.left,
     crop.top,
     crop.right - crop.left,
@@ -149,7 +99,15 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
     [visibleTarget],
   );
   checkpoint("Quote popup close requested without animation");
-  await closePopup(menu);
+  await closePopup({
+    actor: menu.actor,
+    close: () => {
+      menu.close();
+    },
+    get isOpen() {
+      return menu.isOpen;
+    },
+  });
   checkpoint("Quote popup hidden and layout settled");
 }
 async function preparePreferencesEnvironment(): Promise<void> {
@@ -257,6 +215,9 @@ async function capturePreferences(): Promise<void> {
     [visibleTarget],
   );
 }
+export async function capturePanel(name: string, actors: Clutter.Actor[]): Promise<void> {
+  await captureActorGroup(name, actors, 64, 44);
+}
 export async function run(): Promise<void> {
   const restoreClock = installVirtualWallClock(() => Date.UTC(2026, 11, 18, 12, 20, 0));
   try {
@@ -272,8 +233,8 @@ export async function run(): Promise<void> {
     const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
     assert(button instanceof St.Widget, "Fiat indicator missing");
     assert(crypto instanceof St.Widget, "Crypto indicator missing");
-    fixture("USD", "GEL", 2.71, new Date("2026-12-18T12:01:00Z"));
-    fixture("BTC", "USD", 67_432.18, new Date("2026-12-18T12:00:00Z"));
+    fixture(0, 2.71, new Date("2026-12-18T12:01:00Z"));
+    fixture(1, 67_432.18, new Date("2026-12-18T12:00:00Z"));
     await sleep(500);
     assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
     assert(
@@ -281,15 +242,17 @@ export async function run(): Promise<void> {
       "Crypto fixture value is not visible in the panel",
     );
     capturePanelClock();
-    await captureActorGroup("panel.png", [button, crypto], 64, 44);
-    const target: unknown = button;
-    assert(
-      typeof target === "object" && target !== null && "menu" in target,
-      "Indicator menu missing",
-    );
-    const menuValue: unknown = target.menu;
-    assert(isIndicatorMenu(menuValue), "Unexpected menu");
+    await capturePanel("panel.png", [button, crypto]);
+    const menuCandidate: unknown = Reflect.get(button, "menu");
+    assert(isCaptureMenu(menuCandidate), "Indicator menu missing");
+    const menuValue = menuCandidate;
     await capturePopup(menuValue);
+    await captureStateCases(
+      button,
+      crypto,
+      menuValue,
+      new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" }),
+    );
     await capturePreferences();
     checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
   } finally {

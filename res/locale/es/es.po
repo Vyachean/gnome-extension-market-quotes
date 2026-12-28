@@ -27,6 +27,13 @@ msgstr "%d horas y %d minutos"
 msgid "%d minutes"
 msgstr "%d minutos"
 
+msgid "less than a minute"
+msgstr "menos de un minuto"
+
+#, javascript-format
+msgid "%d minute"
+msgstr "%d minuto"
+
 msgid "API Docs"
 msgstr "Documentación de la API"
 
@@ -582,8 +589,6 @@ msgstr "al conectarse"
 #~ msgid "Estimated next update"
 #~ msgstr "Próxima actualización estimada"
 
-#~ msgid "less than a minute"
-#~ msgstr "menos de un minuto"
 
 #~ msgid "Last received quote"
 #~ msgstr "Última cotización recibida"
