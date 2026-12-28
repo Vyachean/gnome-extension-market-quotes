@@ -235,8 +235,8 @@ msgstr "Último tipo conocido · se actualizará al recuperar la conexión"
 msgid "Last known rate · updating now"
 msgstr "Última tasa conocida · actualizando ahora"
 
-msgid "Last known rate · waiting for another quote request"
-msgstr "Última tasa conocida · esperando otra solicitud de cotización"
+msgid "Last known rate · waiting for update"
+msgstr "Última tasa conocida · esperando una actualización"
 
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Último tipo conocido · esperando la pausa del proveedor"

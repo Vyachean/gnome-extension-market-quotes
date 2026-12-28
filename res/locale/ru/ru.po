@@ -233,8 +233,8 @@ msgstr "Последний известный курс · обновление �
 msgid "Last known rate · updating now"
 msgstr "Последний известный курс · обновление выполняется"
 
-msgid "Last known rate · waiting for another quote request"
-msgstr "Последний известный курс · ожидание другого запроса котировки"
+msgid "Last known rate · waiting for update"
+msgstr "Последний известный курс · ожидание обновления"
 
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Последний известный курс · ожидание паузы провайдера"

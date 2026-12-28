@@ -235,8 +235,8 @@ msgstr "Última cotação conhecida · atualização ao reconectar"
 msgid "Last known rate · updating now"
 msgstr "Última cotação conhecida · atualizando agora"
 
-msgid "Last known rate · waiting for another quote request"
-msgstr "Última cotação conhecida · aguardando outra solicitação de cotação"
+msgid "Last known rate · waiting for update"
+msgstr "Última cotação conhecida · aguardando atualização"
 
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Última cotação conhecida · aguardando pausa do provedor"

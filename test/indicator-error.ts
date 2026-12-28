@@ -252,10 +252,10 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     undefined,
     undefined,
     (value) => value,
-    schedule(0),
+    schedule(3_600_000),
     2,
   );
-  assert.match(unknownSchedule, /waiting for another quote request/u);
+  assert.match(unknownSchedule, /Last known rate · waiting for update/u);
   assert.doesNotMatch(unknownSchedule, /0 minutes|Rate is current/u);
 });
 

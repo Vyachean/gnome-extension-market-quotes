@@ -91,7 +91,7 @@ export function quoteStatus(state: QuotePresentation, gettext: (text: string) =>
     return gettext("Last known rate · refresh queued");
   }
   if (state.refresh === "waiting") {
-    return gettext("Last known rate · waiting for another quote request");
+    return gettext("Last known rate · waiting for update");
   }
   if (state.refresh === "loading") {
     return gettext("Last known rate · updating now");
@@ -153,7 +153,6 @@ function hasUnknownDueSchedule(schedule: SchedulePresentation | undefined): bool
     !schedule.queued &&
     schedule.waiting !== true &&
     schedule.dueIn <= 0 &&
-    schedule.cadence <= 0 &&
     schedule.deadlineIn <= 0 &&
     schedule.cooldownIn <= 0
   );

@@ -237,8 +237,8 @@ msgstr "Letzter bekannter Kurs · Aktualisierung bei bestehender Verbindung"
 msgid "Last known rate · updating now"
 msgstr "Letzter bekannter Kurs · wird jetzt aktualisiert"
 
-msgid "Last known rate · waiting for another quote request"
-msgstr "Letzter bekannter Kurs · wartet auf eine andere Kursabfrage"
+msgid "Last known rate · waiting for update"
+msgstr "Letzter bekannter Kurs · wartet auf Aktualisierung"
 
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"

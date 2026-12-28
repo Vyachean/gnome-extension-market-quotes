@@ -31,7 +31,7 @@ export function renderQuotePopup(state: PopupQuoteState): void {
       refresh = "queued";
     } else if (schedule.waiting === true) {
       refresh = "waiting";
-    } else if (schedule.dueIn <= 0 && schedule.cadence <= 0 && schedule.deadlineIn <= 0) {
+    } else if (schedule.dueIn <= 0 && schedule.deadlineIn <= 0) {
       refresh = "waiting";
     } else if (schedule.cooldownIn > 0 && schedule.dueIn <= schedule.cooldownIn) {
       refresh = "cooldown";

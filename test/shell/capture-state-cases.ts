@@ -65,7 +65,7 @@ export async function captureStateCases(
     icon.visible && icon.icon_name === "document-open-recent-symbolic",
     "Retained quote icon is not visible",
   );
-  assert(containsLabel(button, "USD/GEL 2.71"), "Stale callback removed panel quote");
+  assert(containsLabel(button, "USD/GEL 2.72"), "Stale callback removed panel quote");
   assert(
     quote.text === retained && base.has_key_focus(),
     "Stale callback changed calculator value or focus",

@@ -217,7 +217,7 @@ msgstr ""
 msgid "Last known rate · updating now"
 msgstr ""
 
-msgid "Last known rate · waiting for another quote request"
+msgid "Last known rate · waiting for update"
 msgstr ""
 
 msgid "Last known rate · waiting for provider cooldown"

@@ -22,6 +22,8 @@ import { contextualCrop } from "./contextual-crop.js";
 import { installVirtualWallClock } from "./virtual-wall-clock.js";
 import { captureStateCases } from "./capture-state-cases.js";
 import { liveIndicator } from "./indicator-access.js";
+import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transport.js";
+import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
@@ -247,12 +249,22 @@ export async function run(): Promise<void> {
     assert(isCaptureMenu(menuCandidate), "Indicator menu missing");
     const menuValue = menuCandidate;
     await capturePopup(menuValue);
-    await captureStateCases(
-      button,
-      crypto,
-      menuValue,
-      new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" }),
+    const transport = installFixtureTransport(
+      await loadInstalledHttpSeam(installedExtensionPath()),
     );
+    try {
+      ensureOnline();
+      await waitUntil(() => transport.requests.length > 0, "online fixture quote request");
+      await waitUntil(() => containsLabel(button, "USD/GEL 2.72"), "fixture quote history update");
+      await captureStateCases(
+        button,
+        crypto,
+        menuValue,
+        new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" }),
+      );
+    } finally {
+      transport.uninstall();
+    }
     await capturePreferences();
     checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
   } finally {
