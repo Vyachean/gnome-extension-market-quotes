@@ -166,7 +166,7 @@ await it("does not invent an ETA for an active request or queued work", () => {
     },
     1,
   );
-  assert.match(waiting, /waiting for another quote request/u);
+  assert.match(waiting, /Last known rate · waiting for update/u);
   assert.doesNotMatch(waiting, /Estimated earliest/u);
 });
 

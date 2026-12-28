@@ -95,18 +95,24 @@ function assertFutureObservationRejected(
   assert(!accepted, "Future source date was accepted");
 }
 
+function receiptAge(minutes: number, hours: number, remainder: number): string {
+  if (minutes < 1) {
+    return "less than a minute";
+  }
+  if (minutes < 60) {
+    return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  }
+  const hourText = `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  if (remainder === 0) {
+    return hourText;
+  }
+  const minuteText = `${remainder} ${remainder === 1 ? "minute" : "minutes"}`;
+  return `${hourText} and ${minuteText}`;
+}
+
 function assertReceipt(text: string, receipt: Date): void {
   const minutes = Math.floor((Date.now() - receipt.getTime()) / 60_000);
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  const age =
-    minutes < 1
-      ? "less than a minute"
-      : minutes < 60
-        ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
-        : remainder === 0
-          ? `${hours} ${hours === 1 ? "hour" : "hours"}`
-          : `${hours} ${hours === 1 ? "hour" : "hours"} and ${remainder} ${remainder === 1 ? "minute" : "minutes"}`;
+  const age = receiptAge(minutes, Math.floor(minutes / 60), minutes % 60);
   assert(
     text.includes(`Last successful update: ${age} ago`),
     `Elapsed receipt age was not shown: ${text}`,

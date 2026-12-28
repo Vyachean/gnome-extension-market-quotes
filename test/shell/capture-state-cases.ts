@@ -1,11 +1,45 @@
 import type Clutter from "gi://Clutter";
 import type Gio from "gi://Gio";
+import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
 import { capturePanel, capturePopup } from "./capture-screenshots.js";
-import { containsLabel, sleep, waitUntil, type CaptureMenu } from "./capture-boundary.js";
+import {
+  closePopup,
+  containsLabel,
+  sleep,
+  waitUntil,
+  type CaptureMenu,
+} from "./capture-boundary.js";
+
+function focusedActorDescription(actor: Clutter.Actor | null): string {
+  if (actor === null) {
+    return "none";
+  }
+  return `${actor.constructor.name}${actor instanceof St.Widget ? `(${actor.get_name()})` : ""}`;
+}
+
+function assertCalculatorUnchanged(
+  before: { edited: string; derived: string; focus: Clutter.Actor | null },
+  after: { edited: string; derived: string; focus: Clutter.Actor | null },
+): void {
+  assert(
+    after.edited === before.edited &&
+      after.derived === before.derived &&
+      after.focus === before.focus,
+    `Stale callback changed calculator state: expected edited=${JSON.stringify(before.edited)} derived=${JSON.stringify(before.derived)} focus=${focusedActorDescription(before.focus)}; actual edited=${JSON.stringify(after.edited)} derived=${JSON.stringify(after.derived)} focus=${focusedActorDescription(after.focus)}`,
+  );
+}
+
+function calculatorState(
+  base: St.Entry,
+  quote: St.Entry,
+  stage: Clutter.Stage,
+): { derived: string; edited: string; focus: Clutter.Actor | null } {
+  return { derived: quote.text, edited: base.text, focus: stage.get_key_focus() };
+}
 
 function panelIcon(button: Clutter.Actor): St.Icon {
   const layout = button.get_first_child();
@@ -58,7 +92,12 @@ export async function captureStateCases(
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
   base.text = "2";
   base.clutter_text.grab_key_focus();
-  const retained = quote.text;
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator text child focus before stale callback",
+  );
+  const { stage } = Shell.Global.get();
+  const before = calculatorState(base, quote, stage);
   indicator.onUpdateStale();
   await sleep(100);
   assert(
@@ -66,11 +105,9 @@ export async function captureStateCases(
     "Retained quote icon is not visible",
   );
   assert(containsLabel(button, "USD/GEL 2.72"), "Stale callback removed panel quote");
-  assert(
-    quote.text === retained && base.has_key_focus(),
-    "Stale callback changed calculator value or focus",
-  );
+  assertCalculatorUnchanged(before, calculatorState(base, quote, stage));
   await capturePanel("panel-stale.png", [button, crypto]);
+  await closePopup(menu);
   await capturePopup(menu, "popup-stale.png");
   assert(containsLabel(menu.actor, "update delayed"), "Stale popup omits delayed status");
   assert(!containsLabel(menu.actor, "⚠"), "Retained stale popup shows an error marker");
