@@ -7,12 +7,11 @@ import { activeSourceCount } from "../../src/timeouts.js";
 import { controlledTimer } from "./controlled-timer.js";
 import { editedRow } from "./owner-rows.js";
 import { installVirtualWallClock } from "./virtual-wall-clock.js";
-import { assertOwnerSnapshots } from "./owner-schedule-snapshot.js";
+import { assertOwnerSnapshots, assertTwentyMinuteSnapshots } from "./owner-schedule-snapshot.js";
 
 const HOUR_MS = 3_600_000;
 const USD_GEL_FIRST_REQUEST_MS = 60_000;
 const USD_GEL_DUE_MS = 21_660_000;
-/** Fixed wall-clock origin: PollLoop stamps receipts with the global Date, so the test drives it. */
 const WALL_ORIGIN_MS = Date.UTC(2026, 11, 25, 17, 30, 0);
 const SEQUENCE_TO_2H = "BTC@0,USD@60000,BTC@3600000,BTC@7200000";
 const PRE_DUE_SEQUENCE =
@@ -76,7 +75,6 @@ function sequence(fixture: Fixture): string {
   return fixture.requests.map((request) => `${request.base}@${request.at}`).join(",");
 }
 
-/** Advances the virtual clock; `settle` lets the awaited request complete and reschedule. */
 function at(fixture: Fixture, time: number): Step {
   return async () => {
     fixture.now = time;
@@ -93,6 +91,21 @@ function check(message: () => string | undefined): Step {
   };
 }
 
+function checkSnapshots(loop: PollLoop, btc: IndicatorOptions, usd: IndicatorOptions): Step {
+  return () => {
+    assertTwentyMinuteSnapshots(loop, btc, usd);
+    return Promise.resolve();
+  };
+}
+
+function assertFixtureClean(fixture: Fixture): void {
+  assert(
+    fixture.errors.length === 0,
+    `Owner scheduler reported errors: ${fixture.errors.join("; ")}`,
+  );
+  assert(activeSourceCount() === 0, "Owner slow-URL fixture left GLib sources running");
+}
+
 function expectSequence(fixture: Fixture, expected: string, message: string): Step {
   return check(() =>
     sequence(fixture) === expected ? undefined : `${message}: got ${sequence(fixture)}`,
@@ -107,14 +120,12 @@ function noEarlyUsd(fixture: Fixture, time: number): Step {
   );
 }
 
-/** Receipt offsets from the wall origin and virtual delivery times, e.g. "0@0,60000@60000". */
 function describeDeliveries(deliveries: readonly Delivery[]): string {
   return deliveries
     .map((delivery) => `${delivery.date - WALL_ORIGIN_MS}@${delivery.deliveredAt}`)
     .join(",");
 }
 
-/** Hourly capped wakes; the unrelated formatting edit happens after the 2 h wake, inside the USD wait. */
 function hourlySteps(fixture: Fixture, formattingEdit: Step): Step[] {
   const steps: Step[] = [];
   for (let hour = 1; hour <= 6; hour += 1) {
@@ -179,7 +190,6 @@ function subscriberFor(
   };
 }
 
-/** Parses the exact owner rows and rejects any other configuration before the scheduler runs. */
 function parseOwnerRows(rawRows: readonly [string, string]): {
   btc: IndicatorOptions;
   usd: IndicatorOptions;
@@ -201,7 +211,6 @@ function parseOwnerRows(rawRows: readonly [string, string]): {
   return { btc, usd };
 }
 
-/** Post-run checks on PriceData: receipt Dates from production, USD/GEL and BTC deliveries. */
 function deliveryChecks(fixture: Fixture): Step[] {
   return [
     check(() =>
@@ -222,12 +231,6 @@ function deliveryChecks(fixture: Fixture): Step[] {
   ];
 }
 
-/**
- * Owner rows (BTC/USD 3600 s, USD/GEL 21600 s, separate base URLs) parsed from the exact raw
- * strings supplied by the caller. Each URL is due from its own completion. The 1 h timer cap must
- * not fetch USD/GEL early, the unrelated BTC formatting edit must not move any due, and USD/GEL
- * must resume exactly at its due. Returns the measured request sequence.
- */
 export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Promise<string> {
   const { btc, usd } = parseOwnerRows(rawRows);
   const [btcRaw] = rawRows;
@@ -253,7 +256,6 @@ export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Pr
   const clock = (): number => fixture.now;
   const btcSubscriber = subscriberFor(btc, fixture.btcDeliveries, fixture.errors, clock);
   const usdSubscriber = subscriberFor(usd, fixture.usdDeliveries, fixture.errors, clock);
-  // A formatting-only edit of the BTC row: same URL, same cadence, different display template.
   const formatted = parseIndicator(
     editedRow(btcRaw, (options) => {
       options.format = "{v} {b}/{q}";
@@ -280,16 +282,7 @@ export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Pr
       at(fixture, USD_GEL_FIRST_REQUEST_MS),
       expectSequence(fixture, "BTC@0,USD@60000", "USD/GEL first request"),
       at(fixture, 20 * 60_000),
-      check(() => {
-        const snapshot = loop.snapshot(btc);
-        if (snapshot?.receiptAge !== 20 * 60_000) {
-          return `BTC/USD elapsed age was ${snapshot?.receiptAge} instead of 20 minutes`;
-        }
-        if (snapshot.dueIn !== 40 * 60_000) {
-          return `BTC/USD remaining cadence was ${snapshot.dueIn} instead of 40 minutes`;
-        }
-        return undefined;
-      }),
+      checkSnapshots(loop, btc, usd),
       ...hourlySteps(fixture, formattingEdit),
       at(fixture, USD_GEL_DUE_MS - 1),
       expectSequence(fixture, PRE_DUE_SEQUENCE, "Pre-due sequence"),
@@ -302,10 +295,6 @@ export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Pr
     setPollTimerForTests(undefined);
     restoreClock();
   }
-  assert(
-    fixture.errors.length === 0,
-    `Owner scheduler reported errors: ${fixture.errors.join("; ")}`,
-  );
-  assert(activeSourceCount() === 0, "Owner slow-URL fixture left GLib sources running");
+  assertFixtureClean(fixture);
   return sequence(fixture);
 }

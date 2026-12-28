@@ -30,7 +30,10 @@ export class PollLoop extends PollLoopCore {
       }
     | undefined {
     const url = this.provider.getUrl(options);
-    const target = this.targets.find((candidate) => candidate.url === url);
+    const target = this.targets.find(
+      (candidate) =>
+        candidate.url === url && candidate.key === JSON.stringify([options.base, options.quote]),
+    );
     if (target === undefined) {
       return undefined;
     }

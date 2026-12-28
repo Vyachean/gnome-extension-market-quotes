@@ -17,6 +17,7 @@ import {
 import { resetFailureState, type FailureState } from "./poll-failures.js";
 import { runPoll } from "./poll-runner.js";
 import { receiveQuote } from "./poll-receive.js";
+import { notify } from "./poll-targets.js";
 import * as Intervals from "./intervals.js";
 
 /**
@@ -130,7 +131,7 @@ export class PollLoopCore {
   protected notifyScheduleChanged(): void {
     for (const target of this.targets) {
       for (const subscriber of target.subscribers) {
-        subscriber.onScheduleChanged?.();
+        notify(subscriber, () => subscriber.onScheduleChanged?.());
       }
     }
   }

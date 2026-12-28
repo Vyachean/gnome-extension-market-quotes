@@ -16,3 +16,19 @@ export function assertOwnerSnapshots(
   assert(loop.snapshot(btc)?.online === false, "Offline state is missing without manual refresh");
   loop.setNetworkAvailable(true);
 }
+
+export function assertTwentyMinuteSnapshots(
+  loop: PollLoop,
+  btc: IndicatorOptions,
+  usd: IndicatorOptions,
+): void {
+  const btcSnapshot = loop.snapshot(btc);
+  assert(btcSnapshot?.receiptAge === 20 * 60_000, "BTC/USD age is not 20 minutes");
+  assert(btcSnapshot.dueIn === 40 * 60_000, "BTC/USD due time is not 40 minutes away");
+  const usdSnapshot = loop.snapshot(usd);
+  assert(usdSnapshot?.receiptAge === 19 * 60_000, "USD/GEL age is not 19 minutes");
+  assert(
+    usdSnapshot.dueIn === 5 * 3_600_000 + 41 * 60_000,
+    "USD/GEL due time is not 5 h 41 min away",
+  );
+}

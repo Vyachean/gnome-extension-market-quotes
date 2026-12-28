@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import Meta from "gi://Meta";
-import type Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { assert } from "./assert.js";
@@ -17,6 +16,7 @@ import {
   waitUntil,
 } from "./capture-boundary.js";
 import { contextualCrop } from "./contextual-crop.js";
+import { installVirtualWallClock } from "./virtual-wall-clock.js";
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
   JSON.stringify({ api: "coinbase", base: "USD", format: "{b}/{q} {v}", quote: "GEL" }),
@@ -103,10 +103,6 @@ function capturePanelClock(): void {
   clockDisplay.set_text("12:00");
   assert(clockDisplay.text === "12:00", "Panel clock did not accept fixed capture time");
 }
-async function capturePanel(button: Clutter.Actor, crypto: Clutter.Actor): Promise<void> {
-  capturePanelClock();
-  await captureActorGroup("panel.png", [button, crypto], 64, 44);
-}
 function clearNotifications(): void {
   for (const source of Main.messageTray.getSources()) {
     for (let index = source.notifications.length - 1; index >= 0; index -= 1) {
@@ -161,8 +157,6 @@ async function preparePreferencesEnvironment(): Promise<void> {
   assert(extension.hasPrefs, "Extension preferences unavailable");
   const schemaDir = extension.dir.get_child("schemas").get_path();
   assert(schemaDir !== null, "Installed extension schema directory unavailable");
-  // The test tool gives Shell a private XDG directory and keyfile settings backend.
-  // D-Bus activated services otherwise inherit the outer session's environment.
   const environment: Record<string, string> = {
     GDK_BACKEND: "wayland",
     GSETTINGS_SCHEMA_DIR: schemaDir,
@@ -264,36 +258,41 @@ async function capturePreferences(): Promise<void> {
   );
 }
 export async function run(): Promise<void> {
-  checkpoint("Starting Market Quotes screenshot capture");
-  settingsForDemo();
-  dismissOverlays();
-  await waitUntil(
-    () =>
-      Main.panel.statusArea["market-quotes-indicator-0"] !== undefined &&
-      Main.panel.statusArea["market-quotes-indicator-1"] !== undefined,
-    "quote indicators",
-  );
-  const button: unknown = Main.panel.statusArea["market-quotes-indicator-0"];
-  const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
-  assert(button instanceof St.Widget, "Fiat indicator missing");
-  assert(crypto instanceof St.Widget, "Crypto indicator missing");
-  fixture("USD", "GEL", 2.71, new Date("2026-12-18T12:00:00Z"));
-  fixture("BTC", "USD", 67_432.18, new Date("2026-12-18T12:00:00Z"));
-  await sleep(500);
-  assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
-  assert(
-    containsLabel(crypto, "BTC/USD 67,432.18"),
-    "Crypto fixture value is not visible in the panel",
-  );
-  await capturePanel(button, crypto);
-  const target: unknown = button;
-  assert(
-    typeof target === "object" && target !== null && "menu" in target,
-    "Indicator menu missing",
-  );
-  const menuValue: unknown = target.menu;
-  assert(isIndicatorMenu(menuValue), "Unexpected menu");
-  await capturePopup(menuValue);
-  await capturePreferences();
-  checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
+  const restoreClock = installVirtualWallClock(() => Date.UTC(2026, 11, 18, 12, 20, 0));
+  try {
+    settingsForDemo();
+    dismissOverlays();
+    await waitUntil(
+      () =>
+        Main.panel.statusArea["market-quotes-indicator-0"] !== undefined &&
+        Main.panel.statusArea["market-quotes-indicator-1"] !== undefined,
+      "quote indicators",
+    );
+    const button: unknown = Main.panel.statusArea["market-quotes-indicator-0"];
+    const crypto: unknown = Main.panel.statusArea["market-quotes-indicator-1"];
+    assert(button instanceof St.Widget, "Fiat indicator missing");
+    assert(crypto instanceof St.Widget, "Crypto indicator missing");
+    fixture("USD", "GEL", 2.71, new Date("2026-12-18T12:01:00Z"));
+    fixture("BTC", "USD", 67_432.18, new Date("2026-12-18T12:00:00Z"));
+    await sleep(500);
+    assert(containsLabel(button, "USD/GEL 2.71"), "Fiat fixture value is not visible in the panel");
+    assert(
+      containsLabel(crypto, "BTC/USD 67,432.18"),
+      "Crypto fixture value is not visible in the panel",
+    );
+    capturePanelClock();
+    await captureActorGroup("panel.png", [button, crypto], 64, 44);
+    const target: unknown = button;
+    assert(
+      typeof target === "object" && target !== null && "menu" in target,
+      "Indicator menu missing",
+    );
+    const menuValue: unknown = target.menu;
+    assert(isIndicatorMenu(menuValue), "Unexpected menu");
+    await capturePopup(menuValue);
+    await capturePreferences();
+    checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
+  } finally {
+    restoreClock();
+  }
 }
