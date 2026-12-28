@@ -98,8 +98,13 @@ priority work and may wait behind ordinary polls and cooldowns. This balances th
 queues under steady polling but does not guarantee a fixed completion time or absolute
 starvation bound during outages, repeated reconfiguration, or other interruptions.
 
-A warning marks a failed or outdated quote without discarding its last valid value. The
-age threshold accounts for unique URL cadences and the 30-second request deadline.
+A neutral clock marker identifies a retained quote when an update is delayed or fails;
+the last valid value remains visible and usable by the calculator. A warning is reserved
+for a quote with no usable value. The popup identifies the provider and pair, shows the
+last successful receipt separately from a reference date, and explains whether an update
+is queued, waiting for cooldown, offline, or will retry automatically. The calculator
+labels conversions made with retained data as using the last known rate. The age
+threshold accounts for unique URL cadences and the 30-second request deadline.
 That threshold is a stale-warning bound, not a guarantee
 that a provider will return a fresh market value; outages and server cooldowns can
 extend it. Receipt time is not the market source timestamp. Age checks

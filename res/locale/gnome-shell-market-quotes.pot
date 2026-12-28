@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 09:36+0000\n"
+"POT-Creation-Date: 2026-12-28 14:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -79,6 +79,9 @@ msgstr ""
 msgid ""
 "Configuration exceeds the saved size limit. Remove an indicator or inactive "
 "entries."
+msgstr ""
+
+msgid "Conversion uses the last known rate"
 msgstr ""
 
 msgid "Crypto market ticker (one venue)"
@@ -173,6 +176,27 @@ msgstr ""
 msgid "Invalid indicator configuration"
 msgstr ""
 
+msgid "Last known rate"
+msgstr ""
+
+msgid "Last known rate · couldn't update; will retry automatically"
+msgstr ""
+
+msgid "Last known rate · refresh queued"
+msgstr ""
+
+msgid "Last known rate · refreshing"
+msgstr ""
+
+msgid "Last known rate · update delayed"
+msgstr ""
+
+msgid "Last known rate · updates resume when connected"
+msgstr ""
+
+msgid "Last known rate · waiting for provider cooldown"
+msgstr ""
+
 msgid "Last received quote"
 msgstr ""
 
@@ -222,7 +246,7 @@ msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
 msgstr ""
 
-msgid "Offline; refresh will resume when connected"
+msgid "Offline; updates resume when connected"
 msgstr ""
 
 msgid ""
@@ -270,25 +294,19 @@ msgstr ""
 msgid "Quote currency symbol"
 msgstr ""
 
-msgid "Quote is outdated"
-msgstr ""
-
 msgid "Rate"
 msgstr ""
 
 msgid "Rate hints"
 msgstr ""
 
+msgid "Rate is current"
+msgstr ""
+
 msgid "Reference rate date"
 msgstr ""
 
 msgid "Refresh"
-msgstr ""
-
-msgid "Refresh queued"
-msgstr ""
-
-msgid "Refresh waiting for request cooldown"
 msgstr ""
 
 msgid "Refreshing quote"
@@ -409,7 +427,7 @@ msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
 msgstr ""
 
-msgid "Using the last known rate; quote is outdated"
+msgid "Waiting for first quote"
 msgstr ""
 
 msgid "d"

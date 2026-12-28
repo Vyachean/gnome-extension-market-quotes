@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 09:36+0000\n"
+"POT-Creation-Date: 2026-12-28 14:05+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -85,6 +85,9 @@ msgstr ""
 "A configuração excede o limite de tamanho salvo. Remova um indicador ou "
 "entradas inativas."
 
+msgid "Conversion uses the last known rate"
+msgstr "Conversão usando a última cotação conhecida"
+
 msgid "Crypto market ticker (one venue)"
 msgstr "Ticker de mercado cripto (uma plataforma)"
 
@@ -135,8 +138,8 @@ msgid ""
 "Daily official-source currency reference rates; not live and not an exchange "
 "trade."
 msgstr ""
-"Taxas de referência diárias de moedas de fontes oficiais; não são ao vivo nem "
-"negociação em exchange."
+"Taxas de referência diárias de moedas de fontes oficiais; não são ao vivo "
+"nem negociação em exchange."
 
 msgid "Default"
 msgstr "Padrão"
@@ -188,6 +191,29 @@ msgstr "Indicadores"
 
 msgid "Invalid indicator configuration"
 msgstr "Configuração de indicador inválida"
+
+msgid "Last known rate"
+msgstr "Última cotação conhecida"
+
+msgid "Last known rate · couldn't update; will retry automatically"
+msgstr ""
+"Última cotação conhecida · não foi possível atualizar; nova tentativa "
+"automática"
+
+msgid "Last known rate · refresh queued"
+msgstr "Última cotação conhecida · atualização na fila"
+
+msgid "Last known rate · refreshing"
+msgstr "Última cotação conhecida · atualizando"
+
+msgid "Last known rate · update delayed"
+msgstr "Última cotação conhecida · atualização atrasada"
+
+msgid "Last known rate · updates resume when connected"
+msgstr "Última cotação conhecida · atualização ao reconectar"
+
+msgid "Last known rate · waiting for provider cooldown"
+msgstr "Última cotação conhecida · aguardando pausa do provedor"
 
 msgid "Last received quote"
 msgstr "Última cotação recebida"
@@ -241,8 +267,8 @@ msgstr ""
 "Não salvo: corrija os valores destacados. Os dados salvos permanecem "
 "inalterados até lá."
 
-msgid "Offline; refresh will resume when connected"
-msgstr "Sem conexão; a atualização será retomada quando houver conexão"
+msgid "Offline; updates resume when connected"
+msgstr "Sem conexão; atualização ao reconectar"
 
 msgid ""
 "Pair hints loaded; current trading status is unverified. Manual values "
@@ -294,26 +320,20 @@ msgstr "Código da moeda de cotação"
 msgid "Quote currency symbol"
 msgstr "Símbolo da moeda de cotação"
 
-msgid "Quote is outdated"
-msgstr "A cotação está desatualizada"
-
 msgid "Rate"
 msgstr "Cotação"
 
 msgid "Rate hints"
 msgstr "Referências de câmbio"
 
+msgid "Rate is current"
+msgstr "Cotação atualizada"
+
 msgid "Reference rate date"
 msgstr "Data da taxa de referência"
 
 msgid "Refresh"
 msgstr "Atualizar"
-
-msgid "Refresh queued"
-msgstr "Atualização na fila"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "A atualização aguarda o intervalo entre solicitações"
 
 msgid "Refreshing quote"
 msgstr "Atualizando cotação"
@@ -450,8 +470,8 @@ msgid ""
 msgstr ""
 "Use letras, números, ponto, sublinhado ou hífen; máximo de 64 caracteres."
 
-msgid "Using the last known rate; quote is outdated"
-msgstr "Usando a última cotação conhecida; cotação desatualizada"
+msgid "Waiting for first quote"
+msgstr "Aguardando a primeira cotação"
 
 msgid "d"
 msgstr "d"
@@ -507,3 +527,12 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+#~ msgid "Quote is outdated"
+#~ msgstr "A cotação está desatualizada"
+
+#~ msgid "Refresh queued"
+#~ msgstr "Atualização na fila"
+
+#~ msgid "Using the last known rate; quote is outdated"
+#~ msgstr "Usando a última cotação conhecida; cotação desatualizada"

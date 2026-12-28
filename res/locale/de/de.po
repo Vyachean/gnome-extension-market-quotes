@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 09:36+0000\n"
+"POT-Creation-Date: 2026-12-28 14:05+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -84,6 +84,9 @@ msgid ""
 msgstr ""
 "Die Konfiguration überschreitet die gespeicherte Größenbegrenzung. Entferne "
 "einen Indikator oder inaktive Einträge."
+
+msgid "Conversion uses the last known rate"
+msgstr "Umrechnung mit dem zuletzt bekannten Kurs"
 
 msgid "Crypto market ticker (one venue)"
 msgstr "Krypto-Markt-Ticker (ein Handelsplatz)"
@@ -191,6 +194,29 @@ msgstr "Indikatoren"
 msgid "Invalid indicator configuration"
 msgstr "Ungültige Indikatorkonfiguration"
 
+msgid "Last known rate"
+msgstr "Letzter bekannter Kurs"
+
+msgid "Last known rate · couldn't update; will retry automatically"
+msgstr ""
+"Letzter bekannter Kurs · Aktualisierung fehlgeschlagen; neuer Versuch folgt "
+"automatisch"
+
+msgid "Last known rate · refresh queued"
+msgstr "Letzter bekannter Kurs · Aktualisierung vorgemerkt"
+
+msgid "Last known rate · refreshing"
+msgstr "Letzter bekannter Kurs · wird aktualisiert"
+
+msgid "Last known rate · update delayed"
+msgstr "Letzter bekannter Kurs · Aktualisierung verzögert"
+
+msgid "Last known rate · updates resume when connected"
+msgstr "Letzter bekannter Kurs · Aktualisierung bei bestehender Verbindung"
+
+msgid "Last known rate · waiting for provider cooldown"
+msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
+
 msgid "Last received quote"
 msgstr "Letzter empfangener Kurs"
 
@@ -243,9 +269,8 @@ msgstr ""
 "Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben "
 "bis dahin unverändert."
 
-msgid "Offline; refresh will resume when connected"
-msgstr ""
-"Offline; die Aktualisierung wird bei bestehender Verbindung fortgesetzt"
+msgid "Offline; updates resume when connected"
+msgstr "Offline; Aktualisierung bei bestehender Verbindung"
 
 msgid ""
 "Pair hints loaded; current trading status is unverified. Manual values "
@@ -299,26 +324,20 @@ msgstr "Code der Kurswährung"
 msgid "Quote currency symbol"
 msgstr "Symbol der Kurswährung"
 
-msgid "Quote is outdated"
-msgstr "Kurs ist veraltet"
-
 msgid "Rate"
 msgstr "Kurs"
 
 msgid "Rate hints"
 msgstr "Kurs Hinweise"
 
+msgid "Rate is current"
+msgstr "Kurs ist aktuell"
+
 msgid "Reference rate date"
 msgstr "Datum des Referenzkurses"
 
 msgid "Refresh"
 msgstr "Aktualisieren"
-
-msgid "Refresh queued"
-msgstr "Aktualisierung vorgemerkt"
-
-msgid "Refresh waiting for request cooldown"
-msgstr "Aktualisierung wartet auf die Anfragepause"
 
 msgid "Refreshing quote"
 msgstr "Kurs wird aktualisiert"
@@ -460,8 +479,8 @@ msgstr ""
 "Verwenden Sie Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich; "
 "höchstens 64 Zeichen."
 
-msgid "Using the last known rate; quote is outdated"
-msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
+msgid "Waiting for first quote"
+msgstr "Warte auf den ersten Kurs"
 
 msgid "d"
 msgstr "T"
@@ -519,3 +538,12 @@ msgstr "Sek."
 
 msgid "seconds"
 msgstr "Sekunden"
+
+#~ msgid "Quote is outdated"
+#~ msgstr "Kurs ist veraltet"
+
+#~ msgid "Refresh queued"
+#~ msgstr "Aktualisierung vorgemerkt"
+
+#~ msgid "Using the last known rate; quote is outdated"
+#~ msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"
