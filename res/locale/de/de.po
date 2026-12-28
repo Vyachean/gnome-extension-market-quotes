@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:05+0000\n"
+"POT-Creation-Date: 2026-12-28 14:31+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -14,6 +14,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, javascript-format
+msgid "%d hours"
+msgstr "%d Stunden"
+
+#, javascript-format
+msgid "%d hours and %d minutes"
+msgstr "%d Stunden und %d Minuten"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d Minuten"
 
 msgid "API Docs"
 msgstr "API-Dokumentation"
@@ -153,6 +165,10 @@ msgstr "Verwerfen und neu laden"
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
+#, javascript-format
+msgid "Estimated earliest next attempt: %s"
+msgstr "Geschätzter frühester nächster Versuch: %s"
+
 msgid "Example"
 msgstr "Beispiel"
 
@@ -205,35 +221,24 @@ msgstr ""
 msgid "Last known rate · refresh queued"
 msgstr "Letzter bekannter Kurs · Aktualisierung vorgemerkt"
 
-msgid "Last known rate · refreshing"
-msgstr "Letzter bekannter Kurs · wird aktualisiert"
-
 msgid "Last known rate · update delayed"
 msgstr "Letzter bekannter Kurs · Aktualisierung verzögert"
 
 msgid "Last known rate · updates resume when connected"
 msgstr "Letzter bekannter Kurs · Aktualisierung bei bestehender Verbindung"
 
+msgid "Last known rate · updating now"
+msgstr "Letzter bekannter Kurs · wird jetzt aktualisiert"
+
+msgid "Last known rate · waiting for another quote request"
+msgstr "Letzter bekannter Kurs · wartet auf eine andere Kursabfrage"
+
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
-msgid "Last successful update"
-msgstr "Letzte erfolgreiche Aktualisierung"
-
-msgid "ago"
-msgstr "vor"
-
-msgid "Estimated next update"
-msgstr "Geschätzte nächste Aktualisierung"
-
-msgid "Next update"
-msgstr "Nächste Aktualisierung"
-
-msgid "when connected"
-msgstr "bei Verbindung"
-
-msgid "less than a minute"
-msgstr "weniger als eine Minute"
+#, javascript-format
+msgid "Last successful update: %s ago"
+msgstr "Zuletzt erfolgreich aktualisiert: vor %s"
 
 msgid "Load markets"
 msgstr "Märkte laden"
@@ -268,6 +273,9 @@ msgstr "Nach unten"
 
 msgid "Move up"
 msgstr "Nach oben"
+
+msgid "Next update"
+msgstr "Nächste Aktualisierung"
 
 msgid "No matches"
 msgstr "Keine Treffer"
@@ -348,6 +356,9 @@ msgstr "Kurs Hinweise"
 msgid "Rate is current"
 msgstr "Kurs ist aktuell"
 
+msgid "Receipt time"
+msgstr "Empfangszeit"
+
 msgid "Reference rate date"
 msgstr "Datum des Referenzkurses"
 
@@ -356,9 +367,6 @@ msgstr "Jetzt aktualisieren"
 
 msgid "Refresh queued"
 msgstr "Aktualisierung vorgemerkt"
-
-msgid "Waiting for provider cooldown"
-msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
 msgid "Refreshing quote"
 msgstr "Kurs wird aktualisiert"
@@ -500,8 +508,14 @@ msgstr ""
 "Verwenden Sie Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich; "
 "höchstens 64 Zeichen."
 
+msgid "Waiting for another quote request"
+msgstr "Warten auf eine andere Kursabfrage"
+
 msgid "Waiting for first quote"
 msgstr "Warte auf den ersten Kurs"
+
+msgid "Waiting for provider cooldown"
+msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
 msgid "d"
 msgstr "T"
@@ -559,6 +573,24 @@ msgstr "Sek."
 
 msgid "seconds"
 msgstr "Sekunden"
+
+msgid "when connected"
+msgstr "bei Verbindung"
+
+#~ msgid "Last known rate · refreshing"
+#~ msgstr "Letzter bekannter Kurs · wird aktualisiert"
+
+#~ msgid "Last successful update"
+#~ msgstr "Letzte erfolgreiche Aktualisierung"
+
+#~ msgid "ago"
+#~ msgstr "vor"
+
+#~ msgid "Estimated next update"
+#~ msgstr "Geschätzte nächste Aktualisierung"
+
+#~ msgid "less than a minute"
+#~ msgstr "weniger als eine Minute"
 
 #~ msgid "Last received quote"
 #~ msgstr "Letzter empfangener Kurs"

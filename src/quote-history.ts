@@ -136,6 +136,15 @@ export class QuoteHistory {
     return (this.entryFor(target)?.prices.length ?? 0) > 0;
   }
 
+  public elapsed(target: Target, monotonicNow: number, wallNow: number): number | undefined {
+    const entry = this.entryFor(target);
+    const receipt = entry?.prices[0]?.date.getTime();
+    if (entry?.receivedAt === undefined || receipt === undefined) {
+      return undefined;
+    }
+    return Math.max(0, monotonicNow - entry.receivedAt, wallNow - receipt);
+  }
+
   public retain(targets: readonly Target[]): void {
     const identities = new Set(targets.map((target) => identityOf(target)));
     for (const [key, entry] of this.entries) {

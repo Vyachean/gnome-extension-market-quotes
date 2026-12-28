@@ -5,6 +5,20 @@ const DATE_LENGTH = 10;
 const MINUTE_MS = 60_000;
 const MINUTES_PER_HOUR = 60;
 
+function duration(milliseconds: number, gettext: (text: string) => string): string {
+  const minutes = Math.max(0, Math.ceil(milliseconds / MINUTE_MS));
+  if (minutes < MINUTES_PER_HOUR) {
+    return gettext("%d minutes").replace("%d", String(minutes));
+  }
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const remaining = minutes % MINUTES_PER_HOUR;
+  return remaining === 0
+    ? gettext("%d hours").replace("%d", String(hours))
+    : gettext("%d hours and %d minutes")
+        .replace("%d", String(hours))
+        .replace("%d", String(remaining));
+}
+
 export const symbols = {
   down: "▼",
   error: "⚠",
@@ -17,7 +31,7 @@ export interface QuotePresentation {
   readonly hasRate: boolean;
   readonly stale: boolean;
   readonly hasError: boolean;
-  readonly refresh: "queued" | "cooldown" | "loading" | "offline" | "idle";
+  readonly refresh: "queued" | "waiting" | "cooldown" | "loading" | "offline" | "idle";
 }
 export interface SchedulePresentation {
   readonly online: boolean;
@@ -28,6 +42,8 @@ export interface SchedulePresentation {
   readonly queued: boolean;
   readonly inFlight: boolean;
   readonly restored: boolean;
+  readonly receiptAge?: number | undefined;
+  readonly waiting?: boolean;
 }
 
 /** Derive the primary status from data and request state without treating age as failure. */
@@ -45,6 +61,9 @@ export function quoteStatus(state: QuotePresentation, gettext: (text: string) =>
     if (state.refresh === "queued") {
       return gettext("Refresh queued");
     }
+    if (state.refresh === "waiting") {
+      return gettext("Waiting for another quote request");
+    }
     if (state.hasError) {
       return gettext("No valid rate; conversion unavailable");
     }
@@ -59,8 +78,11 @@ export function quoteStatus(state: QuotePresentation, gettext: (text: string) =>
   if (state.refresh === "queued") {
     return gettext("Last known rate · refresh queued");
   }
+  if (state.refresh === "waiting") {
+    return gettext("Last known rate · waiting for another quote request");
+  }
   if (state.refresh === "loading") {
-    return gettext("Last known rate · refreshing");
+    return gettext("Last known rate · updating now");
   }
   if (state.hasError) {
     return gettext("Last known rate · couldn't update; will retry automatically");
@@ -123,31 +145,16 @@ export function formatQuotePopup(
 ): string {
   let text = `${provider}\n${quoteStatus(state, gettext)}`;
   if (receipt !== undefined) {
-    const elapsed = Math.max(0, now - receipt.getTime());
-    const minutes = Math.floor(elapsed / MINUTE_MS);
-    let age = `${minutes} min`;
-    if (minutes >= MINUTES_PER_HOUR) {
-      age = `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${minutes % MINUTES_PER_HOUR} min`;
-    }
-    text += `\n${gettext("Last successful update")}: ${age} ${gettext("ago")}`;
+    const elapsed = Math.max(0, schedule?.receiptAge ?? now - receipt.getTime());
+    text += `\n${gettext("Last successful update: %s ago").replace("%s", duration(elapsed, gettext))}`;
+    text += `\n${gettext("Receipt time")}: ${receipt.toLocaleString()}`;
   }
   if (schedule !== undefined) {
     if (schedule.online) {
-      const wait = Math.max(
-        schedule.dueIn,
-        schedule.deadlineIn,
-        schedule.inFlight ? schedule.cadence : 0,
-      );
-      const minutes = Math.ceil(wait / MINUTE_MS);
-      let estimate: string;
-      if (minutes < 1) {
-        estimate = gettext("less than a minute");
-      } else if (minutes < MINUTES_PER_HOUR) {
-        estimate = `${minutes} ${gettext("min")}`;
-      } else {
-        estimate = `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${minutes % MINUTES_PER_HOUR} min`;
+      if (!schedule.inFlight && !schedule.queued && schedule.waiting !== true) {
+        const wait = Math.max(schedule.dueIn, schedule.deadlineIn);
+        text += `\n${gettext("Estimated earliest next attempt: %s").replace("%s", duration(wait, gettext))}`;
       }
-      text += `\n${gettext("Estimated next update")}: ${estimate}`;
     } else {
       text += `\n${gettext("Next update")}: ${gettext("when connected")}`;
     }

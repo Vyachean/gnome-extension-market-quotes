@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:05+0000\n"
+"POT-Creation-Date: 2026-12-28 14:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,18 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#, javascript-format
+msgid "%d hours"
+msgstr ""
+
+#, javascript-format
+msgid "%d hours and %d minutes"
+msgstr ""
+
+#, javascript-format
+msgid "%d minutes"
+msgstr ""
 
 msgid "API Docs"
 msgstr ""
@@ -140,6 +152,10 @@ msgstr ""
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
+#, javascript-format
+msgid "Estimated earliest next attempt: %s"
+msgstr ""
+
 msgid "Example"
 msgstr ""
 
@@ -185,34 +201,23 @@ msgstr ""
 msgid "Last known rate · refresh queued"
 msgstr ""
 
-msgid "Last known rate · refreshing"
-msgstr ""
-
 msgid "Last known rate · update delayed"
 msgstr ""
 
 msgid "Last known rate · updates resume when connected"
 msgstr ""
 
+msgid "Last known rate · updating now"
+msgstr ""
+
+msgid "Last known rate · waiting for another quote request"
+msgstr ""
+
 msgid "Last known rate · waiting for provider cooldown"
 msgstr ""
 
-msgid "Last successful update"
-msgstr ""
-
-msgid "ago"
-msgstr ""
-
-msgid "Estimated next update"
-msgstr ""
-
-msgid "Next update"
-msgstr ""
-
-msgid "when connected"
-msgstr ""
-
-msgid "less than a minute"
+#, javascript-format
+msgid "Last successful update: %s ago"
 msgstr ""
 
 msgid "Load markets"
@@ -246,6 +251,9 @@ msgid "Move down"
 msgstr ""
 
 msgid "Move up"
+msgstr ""
+
+msgid "Next update"
 msgstr ""
 
 msgid "No matches"
@@ -318,6 +326,9 @@ msgstr ""
 msgid "Rate is current"
 msgstr ""
 
+msgid "Receipt time"
+msgstr ""
+
 msgid "Reference rate date"
 msgstr ""
 
@@ -325,9 +336,6 @@ msgid "Refresh now"
 msgstr ""
 
 msgid "Refresh queued"
-msgstr ""
-
-msgid "Waiting for provider cooldown"
 msgstr ""
 
 msgid "Refreshing quote"
@@ -448,7 +456,13 @@ msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
 msgstr ""
 
+msgid "Waiting for another quote request"
+msgstr ""
+
 msgid "Waiting for first quote"
+msgstr ""
+
+msgid "Waiting for provider cooldown"
 msgstr ""
 
 msgid "d"
@@ -503,4 +517,7 @@ msgid "s"
 msgstr ""
 
 msgid "seconds"
+msgstr ""
+
+msgid "when connected"
 msgstr ""

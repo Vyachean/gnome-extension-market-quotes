@@ -2,7 +2,7 @@ import Gio from "gi://Gio";
 import * as HTTP from "./http.js";
 import type { BaseProvider } from "./providers/index.js";
 import type { Subscriber } from "./poll-types.js";
-import { clearLiveState, configureTargets } from "./poll-targets.js";
+import { clearLiveState, configureTargets, effectiveCadence } from "./poll-targets.js";
 import * as PollConstants from "./poll-constants.js";
 import { requestSubscriberRefresh, updateNetworkAvailability } from "./poll-refresh.js";
 import { removePoll, reportTargets } from "./poll-timers.js";
@@ -25,6 +25,8 @@ export class PollLoop extends PollLoopCore {
         readonly queued: boolean;
         readonly inFlight: boolean;
         readonly restored: boolean;
+        readonly receiptAge: number | undefined;
+        readonly waiting: boolean;
       }
     | undefined {
     const url = this.provider.getUrl(options);
@@ -32,12 +34,17 @@ export class PollLoop extends PollLoopCore {
     if (target === undefined) {
       return undefined;
     }
+    const cadence = effectiveCadence(this.targets).get(url);
+    if (cadence === undefined) {
+      return undefined;
+    }
     const now = this.now();
     const deadlines = this.timing.deadlines(this.failureState);
     const dueAt = this.due.get(url) ?? now;
     const basis = this.restoredAttemptBasis.get(url);
+    const receiptAge = this.history.elapsed(target, now, Date.now());
     return {
-      cadence: target.interval,
+      cadence,
       cooldownIn: Math.max(
         0,
         this.failureState.blockedUntil - now,
@@ -49,7 +56,9 @@ export class PollLoop extends PollLoopCore {
       inFlight: this.activeUrl === url,
       online: this.online,
       queued: this.refreshQueue.has(url),
-      restored: basis !== undefined && now < basis + target.interval,
+      receiptAge,
+      restored: basis !== undefined && now < basis + cadence,
+      waiting: this.activeUrl !== undefined && this.activeUrl !== url && dueAt <= now,
     };
   }
   public constructor(
@@ -175,6 +184,7 @@ export class PollLoop extends PollLoopCore {
         this.resumeAfterTransportChange();
       },
     );
+    this.notifyScheduleChanged();
   }
   public invalidateTransport(): void {
     if (this.activeUrl !== undefined && this.refreshIntents.has(this.activeUrl)) {

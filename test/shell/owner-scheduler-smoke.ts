@@ -279,6 +279,17 @@ export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Pr
       check(() => (fixture.requests.length === 1 ? undefined : "Provider minimum was bypassed")),
       at(fixture, USD_GEL_FIRST_REQUEST_MS),
       expectSequence(fixture, "BTC@0,USD@60000", "USD/GEL first request"),
+      at(fixture, 20 * 60_000),
+      check(() => {
+        const snapshot = loop.snapshot(btc);
+        if (snapshot?.receiptAge !== 20 * 60_000) {
+          return `BTC/USD elapsed age was ${snapshot?.receiptAge} instead of 20 minutes`;
+        }
+        if (snapshot.dueIn !== 40 * 60_000) {
+          return `BTC/USD remaining cadence was ${snapshot.dueIn} instead of 40 minutes`;
+        }
+        return undefined;
+      }),
       ...hourlySteps(fixture, formattingEdit),
       at(fixture, USD_GEL_DUE_MS - 1),
       expectSequence(fixture, PRE_DUE_SEQUENCE, "Pre-due sequence"),

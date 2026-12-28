@@ -21,14 +21,19 @@ export interface PopupQuoteState {
 export function renderQuotePopup(state: PopupQuoteState): void {
   const { refresh: initialRefresh, schedule } = state;
   let refresh = initialRefresh;
-  if (schedule?.online === false) {
-    refresh = "offline";
-  } else if (schedule?.queued === true) {
-    refresh = "queued";
-  } else if (schedule?.inFlight === true) {
-    refresh = "loading";
-  } else if (schedule !== undefined && schedule.cooldownIn > 0) {
-    refresh = "cooldown";
+  if (schedule !== undefined) {
+    refresh = "idle";
+    if (!schedule.online) {
+      refresh = "offline";
+    } else if (schedule.inFlight) {
+      refresh = "loading";
+    } else if (schedule.queued) {
+      refresh = "queued";
+    } else if (schedule.waiting === true) {
+      refresh = "waiting";
+    } else if (schedule.cooldownIn > 0 && schedule.dueIn <= schedule.cooldownIn) {
+      refresh = "cooldown";
+    }
   }
   state.label.clutter_text.set_text(
     formatQuotePopup(

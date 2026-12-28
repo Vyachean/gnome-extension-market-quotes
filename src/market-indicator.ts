@@ -46,7 +46,6 @@ export class MarketIndicator implements Subscriber {
   private lastError: unknown;
   private refreshState: "queued" | "cooldown" | "loading" | "offline" | "idle" = "idle";
   private readonly stopPopupTimer: () => void;
-
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
     this.options = options;
@@ -56,7 +55,6 @@ export class MarketIndicator implements Subscriber {
       extension.gettext("Market Quotes Indicator"),
       false,
     );
-
     try {
       const layout = new St.BoxLayout();
       this.indicatorView = new St.Label({
@@ -72,7 +70,6 @@ export class MarketIndicator implements Subscriber {
       layout.add_child(this.statusView);
       layout.add_child(this.indicatorView);
       this.button.add_child(layout);
-
       const { menu } = this.button;
       if (!(menu instanceof PopupMenu.PopupMenu)) {
         throw new TypeError("Panel indicator menu is unavailable");
@@ -86,7 +83,6 @@ export class MarketIndicator implements Subscriber {
       this.popupStatus.label.clutter_text.set_line_wrap(true);
       menu.addMenuItem(this.popupStatus);
       menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
       const calculator = createCalculatorMenuItems(menu, extension, options, (side) => {
         this.onCalculatorEdit(side);
       });
@@ -97,7 +93,6 @@ export class MarketIndicator implements Subscriber {
       this.baseLabel = calculator.baseLabel;
       this.quoteLabel = calculator.quoteLabel;
       this.decimalSeparator = calculator.decimalSeparator;
-
       const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh now"));
       refresh.connect("activate", () => {
         ApiService.requestRefresh(this);
@@ -120,7 +115,6 @@ export class MarketIndicator implements Subscriber {
       throw error;
     }
   }
-
   public setOptions(options: IndicatorOptions): void {
     const previous = this.options;
     this.providerLabel = getProvider(options.api).getLabel(options);
@@ -145,7 +139,6 @@ export class MarketIndicator implements Subscriber {
       this.indicatorView.text = format(undefined, options);
     }
   }
-
   public onUpdateStart(): void {
     if (this.refreshState !== "idle") {
       this.refreshState = "loading";
@@ -155,7 +148,6 @@ export class MarketIndicator implements Subscriber {
       this.displayStatus(symbols.refresh);
     }
   }
-
   public onRefreshQueued(state: "queued" | "cooldown" | "loading" | "offline" | "idle"): void {
     this.refreshState = state;
     this.updatePopup();
@@ -200,6 +192,21 @@ export class MarketIndicator implements Subscriber {
       return;
     }
 
+    if (!Number.isFinite(current.value) || current.value <= 0) {
+      this.stale = true;
+      this.lastError = new TypeError("Received an invalid quote rate");
+      showFailureStatus(
+        this.options,
+        this.stale,
+        this.lastError,
+        this.statusView,
+        this.staleIcon,
+        this.calculatorRate !== undefined,
+      );
+      this.updatePopup();
+      this.updateCalculatorHint();
+      return;
+    }
     if (this.options.show_change) {
       const change =
         previous === undefined ? symbols.unchanged : direction(previous.value, current.value);
@@ -210,22 +217,18 @@ export class MarketIndicator implements Subscriber {
     }
 
     this.indicatorView.text = format(current.value, this.options);
-    if (Number.isFinite(current.value) && current.value > 0) {
-      this.calculatorRate = current.value;
-      this.lastUpdate = current.date;
-      this.observedAt = current.observedAt;
-      this.stale = false;
-      this.lastError = undefined;
-    } else {
-      // Keep the last usable conversion rate, but surface this incoming quote
-      // Mark it unavailable/outdated instead of replacing the good value.
-      this.stale = true;
-      this.lastError = new TypeError("Received an invalid quote rate");
-    }
+    this.calculatorRate = current.value;
+    this.lastUpdate = current.date;
+    this.observedAt = current.observedAt;
+    this.stale = false;
+    this.lastError = undefined;
     this.updatePopup();
     this.onCalculatorEdit(this.editedSide);
   }
 
+  public onScheduleChanged(): void {
+    this.updatePopup();
+  }
   public destroy(): void {
     this.stopPopupTimer();
     this.button.destroy();

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:05+0000\n"
+"POT-Creation-Date: 2026-12-28 14:31+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Spanish\n"
@@ -14,6 +14,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, javascript-format
+msgid "%d hours"
+msgstr "%d horas"
+
+#, javascript-format
+msgid "%d hours and %d minutes"
+msgstr "%d horas y %d minutos"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d minutos"
 
 msgid "API Docs"
 msgstr "Documentación de la API"
@@ -153,6 +165,10 @@ msgstr "Descartar y recargar"
 msgid "Enter a whole number in the selected unit."
 msgstr "Introduce un número entero en la unidad seleccionada."
 
+#, javascript-format
+msgid "Estimated earliest next attempt: %s"
+msgstr "Próximo intento estimado en: %s"
+
 msgid "Example"
 msgstr "Ejemplo"
 
@@ -203,35 +219,24 @@ msgstr ""
 msgid "Last known rate · refresh queued"
 msgstr "Último tipo conocido · actualización en cola"
 
-msgid "Last known rate · refreshing"
-msgstr "Último tipo conocido · actualizando"
-
 msgid "Last known rate · update delayed"
 msgstr "Último tipo conocido · actualización retrasada"
 
 msgid "Last known rate · updates resume when connected"
 msgstr "Último tipo conocido · se actualizará al recuperar la conexión"
 
+msgid "Last known rate · updating now"
+msgstr "Última tasa conocida · actualizando ahora"
+
+msgid "Last known rate · waiting for another quote request"
+msgstr "Última tasa conocida · esperando otra solicitud de cotización"
+
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
-msgid "Last successful update"
-msgstr "Última actualización correcta"
-
-msgid "ago"
-msgstr "hace"
-
-msgid "Estimated next update"
-msgstr "Próxima actualización estimada"
-
-msgid "Next update"
-msgstr "Próxima actualización"
-
-msgid "when connected"
-msgstr "al conectarse"
-
-msgid "less than a minute"
-msgstr "menos de un minuto"
+#, javascript-format
+msgid "Last successful update: %s ago"
+msgstr "Última actualización correcta: hace %s"
 
 msgid "Load markets"
 msgstr "Cargar mercados"
@@ -269,6 +274,9 @@ msgstr "Mover hacia abajo"
 
 msgid "Move up"
 msgstr "Mover hacia arriba"
+
+msgid "Next update"
+msgstr "Próxima actualización"
 
 msgid "No matches"
 msgstr "Sin coincidencias"
@@ -348,6 +356,9 @@ msgstr "Tipos orientativos"
 msgid "Rate is current"
 msgstr "El tipo está actualizado"
 
+msgid "Receipt time"
+msgstr "Hora de recepción"
+
 msgid "Reference rate date"
 msgstr "Fecha del tipo de referencia"
 
@@ -356,9 +367,6 @@ msgstr "Actualizar ahora"
 
 msgid "Refresh queued"
 msgstr "Actualización en cola"
-
-msgid "Waiting for provider cooldown"
-msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
 msgid "Refreshing quote"
 msgstr "Actualizando cotización"
@@ -496,8 +504,14 @@ msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
 msgstr "Usa letras, números, punto, guion bajo o guion; máximo 64 caracteres."
 
+msgid "Waiting for another quote request"
+msgstr "Esperando otra solicitud de cotización"
+
 msgid "Waiting for first quote"
 msgstr "Esperando el primer tipo"
+
+msgid "Waiting for provider cooldown"
+msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
 msgid "d"
 msgstr "d"
@@ -552,6 +566,24 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+msgid "when connected"
+msgstr "al conectarse"
+
+#~ msgid "Last known rate · refreshing"
+#~ msgstr "Último tipo conocido · actualizando"
+
+#~ msgid "Last successful update"
+#~ msgstr "Última actualización correcta"
+
+#~ msgid "ago"
+#~ msgstr "hace"
+
+#~ msgid "Estimated next update"
+#~ msgstr "Próxima actualización estimada"
+
+#~ msgid "less than a minute"
+#~ msgstr "menos de un minuto"
 
 #~ msgid "Last received quote"
 #~ msgstr "Última cotización recibida"

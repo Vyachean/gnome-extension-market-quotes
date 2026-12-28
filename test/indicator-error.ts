@@ -38,7 +38,7 @@ await it("distinguishes current, delayed, retrying, queued, offline and unavaila
     "Last known rate · waiting for provider cooldown",
   );
   assert.strictEqual(status(false, false, "queued"), "Last known rate · refresh queued");
-  assert.strictEqual(status(false, false, "loading"), "Last known rate · refreshing");
+  assert.strictEqual(status(false, false, "loading"), "Last known rate · updating now");
   assert.strictEqual(
     status(false, false, "offline"),
     "Last known rate · updates resume when connected",
@@ -76,8 +76,8 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
   );
   assert.match(text, /^Coinbase BTC\/USD\n/u);
   assert.equal(text.includes("BTC/USD · BTC/USD"), false);
-  assert.match(text, /Last successful update: 10 min ago/u);
-  assert.match(text, /Estimated next update: 15 min/u);
+  assert.match(text, /Last successful update: 10 minutes ago/u);
+  assert.match(text, /Estimated earliest next attempt: 15 minutes/u);
   const offlineSchedule = {
     cadence: snapshot.cadence,
     cooldownIn: snapshot.cooldownIn,
@@ -100,4 +100,105 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
   );
   assert.match(offline, /Offline; updates resume when connected/u);
   assert.match(offline, /Next update: when connected/u);
+});
+
+await it("does not invent an ETA for an active request or queued work", () => {
+  const schedule = {
+    cadence: 21_600_000,
+    cooldownIn: 0,
+    deadlineIn: 0,
+    dueIn: 0,
+    inFlight: true,
+    online: true,
+    queued: false,
+    restored: false,
+  };
+  const active = formatQuotePopup(
+    "Coinbase USD/GEL",
+    { hasError: false, hasRate: true, refresh: "loading", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (value) => value,
+    schedule,
+    1,
+  );
+  assert.match(active, /updating now/u);
+  assert.doesNotMatch(active, /Estimated earliest/u);
+  const queued = formatQuotePopup(
+    "Coinbase USD/GEL",
+    { hasError: false, hasRate: true, refresh: "queued", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (value) => value,
+    {
+      cadence: schedule.cadence,
+      cooldownIn: schedule.cooldownIn,
+      deadlineIn: schedule.deadlineIn,
+      dueIn: schedule.dueIn,
+      inFlight: false,
+      online: schedule.online,
+      queued: true,
+      restored: schedule.restored,
+    },
+    1,
+  );
+  assert.match(queued, /refresh queued/u);
+  assert.doesNotMatch(queued, /Estimated earliest/u);
+  const waiting = formatQuotePopup(
+    "Coinbase USD/GEL",
+    { hasError: false, hasRate: true, refresh: "waiting", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (value) => value,
+    {
+      cadence: schedule.cadence,
+      cooldownIn: schedule.cooldownIn,
+      deadlineIn: schedule.deadlineIn,
+      dueIn: schedule.dueIn,
+      inFlight: false,
+      online: schedule.online,
+      queued: schedule.queued,
+      restored: schedule.restored,
+      waiting: true,
+    },
+    1,
+  );
+  assert.match(waiting, /waiting for another quote request/u);
+  assert.doesNotMatch(waiting, /Estimated earliest/u);
+});
+
+await it("uses translated duration templates and message order", () => {
+  const translations: Readonly<Record<string, string>> = {
+    "%d hours": "horas %d",
+    "%d hours and %d minutes": "horas %d y minutos %d",
+    "%d minutes": "minutos %d",
+    "Estimated earliest next attempt: %s": "próximo intento estimado en %s",
+    "Last successful update: %s ago": "hace %s desde el éxito",
+    "Receipt time": "Hora de recepción",
+  };
+  const translated = (value: string): string => translations[value] ?? value;
+  const text = formatQuotePopup(
+    "Provider",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    new Date(10_000),
+    undefined,
+    undefined,
+    translated,
+    {
+      cadence: 60_000,
+      cooldownIn: 0,
+      deadlineIn: 0,
+      dueIn: 120_000,
+      inFlight: false,
+      online: true,
+      queued: false,
+      restored: false,
+    },
+    610_000,
+  );
+  assert.match(text, /hace minutos 10 desde el éxito/u);
+  assert.match(text, /próximo intento estimado en minutos 2/u);
 });

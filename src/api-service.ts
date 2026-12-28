@@ -271,7 +271,7 @@ export function requestRefresh(subscriber: Subscriber): void {
 }
 
 export const getScheduleSnapshot = (subscriber: Subscriber): ReturnType<PollLoop["snapshot"]> =>
-  service === undefined ? undefined : scheduleSnapshot(service.loops, subscriber);
+  service === undefined || !service.ready ? undefined : scheduleSnapshot(service.loops, subscriber);
 
 export function destroy(): void {
   const current = service;

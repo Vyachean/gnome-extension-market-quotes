@@ -127,6 +127,13 @@ export class PollLoopCore {
       this.checkAge.bind(this),
     );
   }
+  protected notifyScheduleChanged(): void {
+    for (const target of this.targets) {
+      for (const subscriber of target.subscribers) {
+        subscriber.onScheduleChanged?.();
+      }
+    }
+  }
   protected resumeAfterTransportChange(): void {
     resumeAfterTransportChange(
       this.failureState,
@@ -216,6 +223,7 @@ export class PollLoopCore {
       restoredAttemptBasis: this.restoredAttemptBasis,
       restoredIdentities: this.restoredIdentities,
       schedule: this.schedule.bind(this),
+      scheduleChanged: this.notifyScheduleChanged.bind(this),
       setActiveUrl: (url) => {
         this.activeUrl = url;
       },
