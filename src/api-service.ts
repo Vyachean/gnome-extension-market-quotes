@@ -10,6 +10,7 @@ import { CheckpointWriter } from "./checkpoint-writer.js";
 import { getProvider, Providers } from "./providers/index.js";
 import { toError } from "./api-service-utils.js";
 import { PollLoop } from "./poll-loop.js";
+import { scheduleSnapshot } from "./api-service-snapshot.js";
 import { notify } from "./poll-targets.js";
 import type { Subscriber } from "./poll-types.js";
 import {
@@ -46,10 +47,6 @@ let retiredIO: Promise<void> = Promise.resolve();
 function makeSnapshot(current: Service): Checkpoint {
   const entries = current.loops.flatMap((loop) => loop.checkpoint(Date.now()));
   return { bootId: current.bootId, entries, version: 1 };
-}
-
-function knownBootId(value: string | null | undefined): string | null {
-  return value === undefined || value === null || value === "unknown" ? null : value;
 }
 
 async function persist(current: Service): Promise<void> {
@@ -144,11 +141,11 @@ async function bootstrapGeneration(current: Service): Promise<void> {
   if (service !== current) {
     return;
   }
-  const currentBootId = knownBootId(bootId);
+  const currentBootId = bootId === "unknown" ? null : bootId;
   current.bootId = currentBootId;
   const wallNow = Date.now();
   const entries = checkpoint?.entries ?? [];
-  const savedBootId = knownBootId(checkpoint?.bootId);
+  const savedBootId = checkpoint?.bootId === "unknown" ? null : (checkpoint?.bootId ?? null);
   for (const loop of current.loops) {
     loop.setSubscribers(current.subscribers, current.userAgent, false);
   }
@@ -272,6 +269,9 @@ export function requestRefresh(subscriber: Subscriber): void {
     });
   }
 }
+
+export const getScheduleSnapshot = (subscriber: Subscriber): ReturnType<PollLoop["snapshot"]> =>
+  service === undefined ? undefined : scheduleSnapshot(service.loops, subscriber);
 
 export function destroy(): void {
   const current = service;

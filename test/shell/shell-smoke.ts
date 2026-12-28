@@ -6,7 +6,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import GLib from "gi://GLib";
 import { ExtensionState } from "resource:///org/gnome/shell/misc/extensionUtils.js";
-import { assert } from "./assert.js";
+import { assert, assertRefreshAction } from "./assert.js";
 import { MAX_ACTIVE_INDICATORS } from "../../src/settings.js";
 import { checkPopupAlignments } from "./popup-alignment.js";
 import { checkOwnerCadence } from "./owner-cadence-smoke.js";
@@ -119,8 +119,7 @@ async function checkRefreshMenu(): Promise<void> {
   const labels = menu.box
     .get_children()
     .flatMap((item) => (item instanceof PopupMenu.PopupMenuItem ? [item.label.text] : []));
-  assert(labels.includes("Refresh"), "Native menu has no Refresh action");
-  assert(labels.indexOf("Refresh") < labels.indexOf("Settings"), "Refresh is below Settings");
+  assertRefreshAction(labels);
   const [base, quote] = frankfurterSmoke.calculatorEntries(menu);
   menu.open();
   await wait(200);

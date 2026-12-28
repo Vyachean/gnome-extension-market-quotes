@@ -8,15 +8,16 @@ import type { PriceData, Subscriber } from "./api-service.js";
 import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
 import { direction, symbols } from "./indicator-display.js";
-import {
-  createStaleIcon,
-  setIndicatorPopup,
-  showFailureStatus,
-  updateHint,
-} from "./market-indicator-status.js";
+import { createStaleIcon, showFailureStatus } from "./market-indicator-status.js";
+import { renderQuotePopup } from "./market-indicator-popup.js";
+import { connectPopupAgeTimer } from "./popup-age-timer.js";
 import { getProvider } from "./providers/index.js";
 import type { IndicatorOptions } from "./settings.js";
-import { createCalculatorMenuItems, updateCalculatorFields } from "./quick-calculator-view.js";
+import {
+  createCalculatorMenuItems,
+  updateCalculatorFields,
+  updateCalculatorHint,
+} from "./quick-calculator-view.js";
 
 const CENTER_ALIGNMENT = 0.5;
 
@@ -44,6 +45,7 @@ export class MarketIndicator implements Subscriber {
   private stale = false;
   private lastError: unknown;
   private refreshState: "queued" | "cooldown" | "loading" | "offline" | "idle" = "idle";
+  private readonly stopPopupTimer: () => void;
 
   public constructor(extension: Extension, options: IndicatorOptions) {
     this.extension = extension;
@@ -96,7 +98,7 @@ export class MarketIndicator implements Subscriber {
       this.quoteLabel = calculator.quoteLabel;
       this.decimalSeparator = calculator.decimalSeparator;
 
-      const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh"));
+      const refresh = new PopupMenu.PopupMenuItem(extension.gettext("Refresh now"));
       refresh.connect("activate", () => {
         ApiService.requestRefresh(this);
       });
@@ -111,6 +113,7 @@ export class MarketIndicator implements Subscriber {
         }
       });
       menu.addMenuItem(settings);
+      this.stopPopupTimer = connectPopupAgeTimer(menu, this.updatePopup.bind(this));
       this.clearValue();
     } catch (error: unknown) {
       this.button.destroy();
@@ -224,6 +227,7 @@ export class MarketIndicator implements Subscriber {
   }
 
   public destroy(): void {
+    this.stopPopupTimer();
     this.button.destroy();
   }
 
@@ -257,7 +261,7 @@ export class MarketIndicator implements Subscriber {
   }
 
   private updateCalculatorHint(): void {
-    updateHint(
+    updateCalculatorHint(
       this.calculatorHint,
       this.extension,
       this.options,
@@ -276,20 +280,18 @@ export class MarketIndicator implements Subscriber {
 
   private updatePopup(): void {
     const gettext = (value: string): string => this.extension.gettext(value);
-    setIndicatorPopup(
-      this.popupStatus.label,
-      this.providerLabel,
-      `${this.options.base}/${this.options.quote}`,
-      {
-        hasError: this.lastError !== undefined,
-        hasRate: this.calculatorRate !== undefined,
-        refresh: this.refreshState,
-        stale: this.stale,
-      },
-      this.lastUpdate,
-      this.observedAt,
-      this.lastError,
+    const schedule = ApiService.getScheduleSnapshot(this);
+    renderQuotePopup({
+      error: this.lastError,
       gettext,
-    );
+      label: this.popupStatus.label,
+      observedAt: this.observedAt,
+      provider: this.providerLabel,
+      rate: this.calculatorRate,
+      receipt: this.lastUpdate,
+      refresh: this.refreshState,
+      schedule,
+      stale: this.stale,
+    });
   }
 }

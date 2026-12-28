@@ -217,8 +217,23 @@ msgstr "Letzter bekannter Kurs · Aktualisierung bei bestehender Verbindung"
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
-msgid "Last received quote"
-msgstr "Letzter empfangener Kurs"
+msgid "Last successful update"
+msgstr "Letzte erfolgreiche Aktualisierung"
+
+msgid "ago"
+msgstr "vor"
+
+msgid "Estimated next update"
+msgstr "Geschätzte nächste Aktualisierung"
+
+msgid "Next update"
+msgstr "Nächste Aktualisierung"
+
+msgid "when connected"
+msgstr "bei Verbindung"
+
+msgid "less than a minute"
+msgstr "weniger als eine Minute"
 
 msgid "Load markets"
 msgstr "Märkte laden"
@@ -336,8 +351,14 @@ msgstr "Kurs ist aktuell"
 msgid "Reference rate date"
 msgstr "Datum des Referenzkurses"
 
-msgid "Refresh"
-msgstr "Aktualisieren"
+msgid "Refresh now"
+msgstr "Jetzt aktualisieren"
+
+msgid "Refresh queued"
+msgstr "Aktualisierung vorgemerkt"
+
+msgid "Waiting for provider cooldown"
+msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
 msgid "Refreshing quote"
 msgstr "Kurs wird aktualisiert"
@@ -539,11 +560,11 @@ msgstr "Sek."
 msgid "seconds"
 msgstr "Sekunden"
 
+#~ msgid "Last received quote"
+#~ msgstr "Letzter empfangener Kurs"
+
 #~ msgid "Quote is outdated"
 #~ msgstr "Kurs ist veraltet"
-
-#~ msgid "Refresh queued"
-#~ msgstr "Aktualisierung vorgemerkt"
 
 #~ msgid "Using the last known rate; quote is outdated"
 #~ msgstr "Letzter bekannter Kurs wird verwendet; Kurs ist veraltet"

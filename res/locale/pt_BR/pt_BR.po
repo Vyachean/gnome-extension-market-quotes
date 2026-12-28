@@ -215,8 +215,23 @@ msgstr "Última cotação conhecida · atualização ao reconectar"
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Última cotação conhecida · aguardando pausa do provedor"
 
-msgid "Last received quote"
-msgstr "Última cotação recebida"
+msgid "Last successful update"
+msgstr "Última atualização bem-sucedida"
+
+msgid "ago"
+msgstr "atrás"
+
+msgid "Estimated next update"
+msgstr "Próxima atualização estimada"
+
+msgid "Next update"
+msgstr "Próxima atualização"
+
+msgid "when connected"
+msgstr "quando houver conexão"
+
+msgid "less than a minute"
+msgstr "menos de um minuto"
 
 msgid "Load markets"
 msgstr "Carregar mercados"
@@ -332,8 +347,14 @@ msgstr "Cotação atualizada"
 msgid "Reference rate date"
 msgstr "Data da taxa de referência"
 
-msgid "Refresh"
-msgstr "Atualizar"
+msgid "Refresh now"
+msgstr "Atualizar agora"
+
+msgid "Refresh queued"
+msgstr "Atualização na fila"
+
+msgid "Waiting for provider cooldown"
+msgstr "Última cotação conhecida · aguardando pausa do provedor"
 
 msgid "Refreshing quote"
 msgstr "Atualizando cotação"
@@ -528,11 +549,11 @@ msgstr "s"
 msgid "seconds"
 msgstr "segundos"
 
+#~ msgid "Last received quote"
+#~ msgstr "Última cotação recebida"
+
 #~ msgid "Quote is outdated"
 #~ msgstr "A cotação está desatualizada"
-
-#~ msgid "Refresh queued"
-#~ msgstr "Atualização na fila"
 
 #~ msgid "Using the last known rate; quote is outdated"
 #~ msgstr "Usando a última cotação conhecida; cotação desatualizada"

@@ -11,6 +11,7 @@ import {
   checkpoint,
   closePopup,
   containsLabel,
+  assertPopupTiming,
   countEntries,
   sleep,
   waitUntil,
@@ -121,6 +122,7 @@ async function capturePopup(menu: IndicatorMenu): Promise<void> {
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
   await sleep(500);
+  assertPopupTiming(menu.actor);
   assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
   const [x, y] = menu.actor.get_transformed_position();
   const [width, height] = menu.actor.get_transformed_size();
@@ -294,7 +296,4 @@ export async function run(): Promise<void> {
   await capturePopup(menuValue);
   await capturePreferences();
   checkpoint("MARKET_QUOTES_SCREENSHOTS_OK");
-}
-export function finish(): void {
-  checkpoint("Market Quotes screenshot capture finished");
 }

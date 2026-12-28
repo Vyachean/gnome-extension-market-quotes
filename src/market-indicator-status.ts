@@ -1,11 +1,9 @@
 import St from "gi://St";
 import Clutter from "gi://Clutter";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
-import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-
-import { formatQuotePopup, symbols, type QuotePresentation } from "./indicator-display.js";
 import type { IndicatorOptions } from "./settings.js";
-import { updateCalculatorHint } from "./quick-calculator-view.js";
+
+import { symbols } from "./indicator-display.js";
 
 export function createStaleIcon(extension: Extension): St.Icon {
   const icon = new St.Icon({
@@ -41,31 +39,4 @@ export function showFailureStatus(
     return;
   }
   showQuoteStatus(status, staleIcon, hasRate);
-}
-
-export function setIndicatorPopup(
-  label: St.Label,
-  providerLabel: string,
-  pair: string,
-  state: QuotePresentation,
-  receipt: Date | undefined,
-  observedAt: Date | undefined,
-  error: unknown,
-  gettext: (value: string) => string,
-): void {
-  label.clutter_text.set_text(
-    formatQuotePopup(providerLabel, pair, state, receipt, observedAt, error, gettext),
-  );
-}
-
-export function updateHint(
-  hint: PopupMenu.PopupMenuItem,
-  extension: Extension,
-  options: IndicatorOptions,
-  rate: number | undefined,
-  stale: boolean,
-  hasError: boolean,
-  decimalSeparator: string,
-): void {
-  updateCalculatorHint(hint, extension, options, rate, stale, hasError, decimalSeparator);
 }

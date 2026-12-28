@@ -6,8 +6,16 @@ on:
     paths:
       - .github/workflows/screenshots.yml
       - test/shell/Dockerfile
-      - test/shell/capture-boundary.ts
       - test/shell/capture-screenshots.ts
+      - test/shell/frankfurter-indicator-smoke.ts
+      - test/shell/shell-smoke.ts
+      - test/shell/assert.ts
+      - test/shell/capture-boundary.ts
+      - src/market-indicator.ts
+      - src/indicator-display.ts
+      - src/poll-loop.ts
+      - src/api-service.ts
+      - res/locale/**
       - test/shell/capture-session.sh
       - test/shell/run.sh
       - test/shell/prefs-smoke.ts

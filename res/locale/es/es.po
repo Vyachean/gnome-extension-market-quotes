@@ -215,8 +215,23 @@ msgstr "Último tipo conocido · se actualizará al recuperar la conexión"
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
-msgid "Last received quote"
-msgstr "Última cotización recibida"
+msgid "Last successful update"
+msgstr "Última actualización correcta"
+
+msgid "ago"
+msgstr "hace"
+
+msgid "Estimated next update"
+msgstr "Próxima actualización estimada"
+
+msgid "Next update"
+msgstr "Próxima actualización"
+
+msgid "when connected"
+msgstr "al conectarse"
+
+msgid "less than a minute"
+msgstr "menos de un minuto"
 
 msgid "Load markets"
 msgstr "Cargar mercados"
@@ -336,8 +351,14 @@ msgstr "El tipo está actualizado"
 msgid "Reference rate date"
 msgstr "Fecha del tipo de referencia"
 
-msgid "Refresh"
-msgstr "Actualizar"
+msgid "Refresh now"
+msgstr "Actualizar ahora"
+
+msgid "Refresh queued"
+msgstr "Actualización en cola"
+
+msgid "Waiting for provider cooldown"
+msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
 msgid "Refreshing quote"
 msgstr "Actualizando cotización"
@@ -532,11 +553,11 @@ msgstr "s"
 msgid "seconds"
 msgstr "segundos"
 
+#~ msgid "Last received quote"
+#~ msgstr "Última cotización recibida"
+
 #~ msgid "Quote is outdated"
 #~ msgstr "La cotización está desactualizada"
-
-#~ msgid "Refresh queued"
-#~ msgstr "Actualización en cola"
 
 #~ msgid "Using the last known rate; quote is outdated"
 #~ msgstr "Se usa el último tipo conocido; la cotización está desactualizada"

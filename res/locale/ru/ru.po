@@ -213,8 +213,23 @@ msgstr "Последний известный курс · обновление �
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Последний известный курс · ожидание паузы провайдера"
 
-msgid "Last received quote"
-msgstr "Последняя полученная котировка"
+msgid "Last successful update"
+msgstr "Последнее успешное обновление"
+
+msgid "ago"
+msgstr "назад"
+
+msgid "Estimated next update"
+msgstr "Ожидаемое следующее обновление"
+
+msgid "Next update"
+msgstr "Следующее обновление"
+
+msgid "when connected"
+msgstr "при подключении"
+
+msgid "less than a minute"
+msgstr "меньше минуты"
 
 msgid "Load markets"
 msgstr "Загрузить рынки"
@@ -330,8 +345,14 @@ msgstr "Курс актуален"
 msgid "Reference rate date"
 msgstr "Дата справочного курса"
 
-msgid "Refresh"
-msgstr "Обновить"
+msgid "Refresh now"
+msgstr "Обновить сейчас"
+
+msgid "Refresh queued"
+msgstr "Обновление в очереди"
+
+msgid "Waiting for provider cooldown"
+msgstr "Последний известный курс · ожидание паузы провайдера"
 
 msgid "Refreshing quote"
 msgstr "Обновление котировки"
@@ -527,11 +548,11 @@ msgstr "с"
 msgid "seconds"
 msgstr "секунд"
 
+#~ msgid "Last received quote"
+#~ msgstr "Последняя полученная котировка"
+
 #~ msgid "Quote is outdated"
 #~ msgstr "Котировка устарела"
-
-#~ msgid "Refresh queued"
-#~ msgstr "Обновление в очереди"
 
 #~ msgid "Using the last known rate; quote is outdated"
 #~ msgstr "Используется последний известный курс; котировка устарела"

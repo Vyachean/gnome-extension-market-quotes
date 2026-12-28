@@ -197,7 +197,22 @@ msgstr ""
 msgid "Last known rate · waiting for provider cooldown"
 msgstr ""
 
-msgid "Last received quote"
+msgid "Last successful update"
+msgstr ""
+
+msgid "ago"
+msgstr ""
+
+msgid "Estimated next update"
+msgstr ""
+
+msgid "Next update"
+msgstr ""
+
+msgid "when connected"
+msgstr ""
+
+msgid "less than a minute"
 msgstr ""
 
 msgid "Load markets"
@@ -306,7 +321,13 @@ msgstr ""
 msgid "Reference rate date"
 msgstr ""
 
-msgid "Refresh"
+msgid "Refresh now"
+msgstr ""
+
+msgid "Refresh queued"
+msgstr ""
+
+msgid "Waiting for provider cooldown"
 msgstr ""
 
 msgid "Refreshing quote"

@@ -2,6 +2,8 @@ import { HTTPError } from "./http-error.js";
 import { isCategorizedError, type CategorizedError } from "./api-service-utils.js";
 
 const DATE_LENGTH = 10;
+const MINUTE_MS = 60_000;
+const MINUTES_PER_HOUR = 60;
 
 export const symbols = {
   down: "▼",
@@ -17,6 +19,16 @@ export interface QuotePresentation {
   readonly hasError: boolean;
   readonly refresh: "queued" | "cooldown" | "loading" | "offline" | "idle";
 }
+export interface SchedulePresentation {
+  readonly online: boolean;
+  readonly cadence: number;
+  readonly dueIn: number;
+  readonly deadlineIn: number;
+  readonly cooldownIn: number;
+  readonly queued: boolean;
+  readonly inFlight: boolean;
+  readonly restored: boolean;
+}
 
 /** Derive the primary status from data and request state without treating age as failure. */
 export function quoteStatus(state: QuotePresentation, gettext: (text: string) => string): string {
@@ -26,6 +38,12 @@ export function quoteStatus(state: QuotePresentation, gettext: (text: string) =>
     }
     if (state.refresh === "loading") {
       return gettext("Refreshing quote");
+    }
+    if (state.refresh === "cooldown") {
+      return gettext("Waiting for provider cooldown");
+    }
+    if (state.refresh === "queued") {
+      return gettext("Refresh queued");
     }
     if (state.hasError) {
       return gettext("No valid rate; conversion unavailable");
@@ -95,16 +113,44 @@ export function formatStatusError(error: unknown, gettext: (text: string) => str
 
 export function formatQuotePopup(
   provider: string,
-  pair: string,
   state: QuotePresentation,
   receipt: Date | undefined,
   observedAt: Date | undefined,
   error: unknown,
   gettext: (text: string) => string,
+  schedule?: SchedulePresentation,
+  now = Date.now(),
 ): string {
-  let text = `${provider} · ${pair}\n${quoteStatus(state, gettext)}`;
+  let text = `${provider}\n${quoteStatus(state, gettext)}`;
   if (receipt !== undefined) {
-    text += `\n${gettext("Last received quote")}: ${receipt.toLocaleString()}`;
+    const elapsed = Math.max(0, now - receipt.getTime());
+    const minutes = Math.floor(elapsed / MINUTE_MS);
+    let age = `${minutes} min`;
+    if (minutes >= MINUTES_PER_HOUR) {
+      age = `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${minutes % MINUTES_PER_HOUR} min`;
+    }
+    text += `\n${gettext("Last successful update")}: ${age} ${gettext("ago")}`;
+  }
+  if (schedule !== undefined) {
+    if (schedule.online) {
+      const wait = Math.max(
+        schedule.dueIn,
+        schedule.deadlineIn,
+        schedule.inFlight ? schedule.cadence : 0,
+      );
+      const minutes = Math.ceil(wait / MINUTE_MS);
+      let estimate: string;
+      if (minutes < 1) {
+        estimate = gettext("less than a minute");
+      } else if (minutes < MINUTES_PER_HOUR) {
+        estimate = `${minutes} ${gettext("min")}`;
+      } else {
+        estimate = `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${minutes % MINUTES_PER_HOUR} min`;
+      }
+      text += `\n${gettext("Estimated next update")}: ${estimate}`;
+    } else {
+      text += `\n${gettext("Next update")}: ${gettext("when connected")}`;
+    }
   }
   if (observedAt !== undefined) {
     text += `\n${gettext("Reference rate date")}: ${observedAt.toISOString().slice(0, DATE_LENGTH)}`;

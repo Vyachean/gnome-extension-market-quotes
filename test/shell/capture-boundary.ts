@@ -107,6 +107,14 @@ export function containsLabel(actor: Clutter.Actor, text: string): boolean {
     .some((child) => child instanceof St.Widget && containsLabel(child, text));
 }
 
+export function assertPopupTiming(actor: St.Widget): void {
+  assert(
+    containsLabel(actor, "Last successful update") &&
+      (containsLabel(actor, "Estimated next update") || containsLabel(actor, "Next update")),
+    "Popup omits elapsed age or the next-update estimate/action",
+  );
+}
+
 export function countEntries(actor: Clutter.Actor): number {
   return (
     (actor instanceof St.Entry ? 1 : 0) +

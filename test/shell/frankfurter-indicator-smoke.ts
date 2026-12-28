@@ -95,9 +95,9 @@ function assertFutureObservationRejected(
 }
 
 function assertReceipt(text: string, receipt: Date): void {
-  const match = /Last received quote: (?<receipt>[^\n]+)/u.exec(text);
-  const shown = match?.groups?.["receipt"];
-  assert(shown === receipt.toLocaleString(), "Receipt timestamp did not match observation time");
+  const minutes = Math.floor((Date.now() - receipt.getTime()) / 60_000);
+  const age = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  assert(text.includes(`Last successful update: ${age} ago`), "Elapsed receipt age was not shown");
 }
 
 function assertDirection(label: St.Label, marker: string, message: string): void {
@@ -141,7 +141,7 @@ export async function checkFrankfurterIndicator(
     popupText().includes(`Reference rate date: ${firstDay}`),
     "Reference date was not shown as YYYY-MM-DD",
   );
-  assert(popupText().includes("Last received quote:"), "Receipt time was not shown separately");
+  assert(popupText().includes("Last successful update:"), "Elapsed receipt age was not shown");
   assert(
     history.receive(provider, target, row(secondDay, 2.4), received(-1)),
     "Second source day rejected",

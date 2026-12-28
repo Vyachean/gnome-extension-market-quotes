@@ -1,7 +1,12 @@
 import { it } from "node:test";
 import * as assert from "node:assert";
 import { createContextualError, ERROR_MESSAGES } from "../src/api-service-utils.js";
-import { formatStatusError, MAX_ERROR_LENGTH, quoteStatus } from "../src/indicator-display.js";
+import {
+  formatQuotePopup,
+  formatStatusError,
+  MAX_ERROR_LENGTH,
+  quoteStatus,
+} from "../src/indicator-display.js";
 import { HTTPError } from "../src/http-error.js";
 
 const gettext = (text: string): string =>
@@ -45,4 +50,54 @@ await it("distinguishes current, delayed, retrying, queued, offline and unavaila
     ),
     "No valid rate; conversion unavailable",
   );
+});
+
+await it("formats one provider pair with elapsed receipt age and an estimated scheduled update", () => {
+  const receipt = new Date(10_000);
+  const snapshot = {
+    cadence: 3_600_000,
+    cooldownIn: 0,
+    deadlineIn: 900_000,
+    dueIn: 0,
+    inFlight: false,
+    online: true,
+    queued: false,
+    restored: false,
+  };
+  const text = formatQuotePopup(
+    "Coinbase BTC/USD",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    receipt,
+    undefined,
+    undefined,
+    (value) => value,
+    snapshot,
+    610_000,
+  );
+  assert.match(text, /^Coinbase BTC\/USD\n/u);
+  assert.equal(text.includes("BTC/USD · BTC/USD"), false);
+  assert.match(text, /Last successful update: 10 min ago/u);
+  assert.match(text, /Estimated next update: 15 min/u);
+  const offlineSchedule = {
+    cadence: snapshot.cadence,
+    cooldownIn: snapshot.cooldownIn,
+    deadlineIn: snapshot.deadlineIn,
+    dueIn: snapshot.dueIn,
+    inFlight: snapshot.inFlight,
+    online: false,
+    queued: snapshot.queued,
+    restored: snapshot.restored,
+  };
+  const offline = formatQuotePopup(
+    "Coinbase BTC/USD",
+    { hasError: false, hasRate: false, refresh: "offline", stale: false },
+    undefined,
+    undefined,
+    undefined,
+    (value) => value,
+    offlineSchedule,
+    610_000,
+  );
+  assert.match(offline, /Offline; updates resume when connected/u);
+  assert.match(offline, /Next update: when connected/u);
 });

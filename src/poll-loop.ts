@@ -15,6 +15,43 @@ import {
 } from "./poll-checkpoint.js";
 
 export class PollLoop extends PollLoopCore {
+  public snapshot(options: BaseProvider.Options):
+    | {
+        readonly online: boolean;
+        readonly cadence: number;
+        readonly dueIn: number;
+        readonly deadlineIn: number;
+        readonly cooldownIn: number;
+        readonly queued: boolean;
+        readonly inFlight: boolean;
+        readonly restored: boolean;
+      }
+    | undefined {
+    const url = this.provider.getUrl(options);
+    const target = this.targets.find((candidate) => candidate.url === url);
+    if (target === undefined) {
+      return undefined;
+    }
+    const now = this.now();
+    const deadlines = this.timing.deadlines(this.failureState);
+    const dueAt = this.due.get(url) ?? now;
+    const basis = this.restoredAttemptBasis.get(url);
+    return {
+      cadence: target.interval,
+      cooldownIn: Math.max(
+        0,
+        this.failureState.blockedUntil - now,
+        this.failureState.rateLimitUntil - now,
+        this.failureState.serverBlockedUntil - now,
+      ),
+      deadlineIn: Math.max(0, ...deadlines.map((deadline) => deadline - now)),
+      dueIn: Math.max(0, dueAt - now),
+      inFlight: this.activeUrl === url,
+      online: this.online,
+      queued: this.refreshQueue.has(url),
+      restored: basis !== undefined && now < basis + target.interval,
+    };
+  }
   public constructor(
     provider: BaseProvider.Api,
     request = HTTP.getJSON,

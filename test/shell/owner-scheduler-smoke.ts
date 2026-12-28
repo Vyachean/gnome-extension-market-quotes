@@ -7,6 +7,7 @@ import { activeSourceCount } from "../../src/timeouts.js";
 import { controlledTimer } from "./controlled-timer.js";
 import { editedRow } from "./owner-rows.js";
 import { installVirtualWallClock } from "./virtual-wall-clock.js";
+import { assertOwnerSnapshots } from "./owner-schedule-snapshot.js";
 
 const HOUR_MS = 3_600_000;
 const USD_GEL_FIRST_REQUEST_MS = 60_000;
@@ -270,6 +271,7 @@ export async function checkOwnerSlowUrls(rawRows: readonly [string, string]): Pr
   };
   try {
     loop.setSubscribers([btcSubscriber, usdSubscriber], "cadence-test");
+    assertOwnerSnapshots(loop, btc, usd);
     await runSteps([
       at(fixture, 0),
       expectSequence(fixture, "BTC@0", "Initial per-URL requests"),
