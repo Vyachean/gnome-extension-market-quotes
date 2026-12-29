@@ -2,13 +2,13 @@ import type Clutter from "gi://Clutter";
 import type Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import St from "gi://St";
-import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
+import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
 import { capturePanel, capturePopup } from "./capture-screenshots.js";
-import { checkScheduledLayout, containsActor, findLabel } from "./capture-layout-cases.js";
+import { checkScheduledLayout, findLabel } from "./capture-layout-cases.js";
 import { checkNoValueError } from "./capture-no-rate-cases.js";
-import { xdotool } from "./xdotool.js";
+import { activateDetails } from "./capture-menu-keyboard.js";
 import {
   closePopup,
   containsLabel,
@@ -73,33 +73,6 @@ function entryText(entry: St.Entry): string {
 function assertVisibleLabel(actor: Clutter.Actor, expected: string, message: string): void {
   const label = findLabel(actor, (candidate) => candidate.text.includes(expected));
   assert(label !== undefined && label.visible && label.mapped, message);
-}
-
-async function activateDetails(
-  menu: CaptureMenu,
-  expected: string,
-): Promise<PopupMenu.PopupSubMenuMenuItem> {
-  menu.open();
-  await waitUntil(() => menu.isOpen && menu.actor.mapped, "native details popup");
-  const disclosure = findLabel(menu.actor, (label) => label.text === "Quote details");
-  assert(disclosure !== undefined, "Native details disclosure unavailable");
-  const details = menu.box
-    .get_children()
-    .find(
-      (child): child is PopupMenu.PopupSubMenuMenuItem =>
-        child instanceof PopupMenu.PopupSubMenuMenuItem && containsActor(child.actor, disclosure),
-    );
-  assert(details !== undefined, "Native disclosure submenu unavailable");
-  const { actor } = details;
-  actor.grab_key_focus();
-  await waitUntil(
-    () => Shell.Global.get().stage.get_key_focus() === actor,
-    "native details keyboard focus",
-  );
-  await xdotool("key", "Return");
-  await waitUntil(() => containsLabel(menu.actor, expected), "native keyboard details activation");
-  assert(details.menu.isOpen, "Native details submenu did not open");
-  return details;
 }
 
 async function checkAllDetailsDisappear(
