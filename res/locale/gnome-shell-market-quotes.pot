@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:31+0000\n"
+"POT-Creation-Date: 2026-12-29 06:41+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,14 +26,11 @@ msgid "%d hours and %d minutes"
 msgstr ""
 
 #, javascript-format
-msgid "%d minutes"
-msgstr ""
-
-msgid "less than a minute"
+msgid "%d minute"
 msgstr ""
 
 #, javascript-format
-msgid "%d minute"
+msgid "%d minutes"
 msgstr ""
 
 msgid "API Docs"
@@ -159,10 +156,6 @@ msgstr ""
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
-#, javascript-format
-msgid "Estimated earliest next attempt: %s"
-msgstr ""
-
 msgid "Example"
 msgstr ""
 
@@ -217,14 +210,10 @@ msgstr ""
 msgid "Last known rate · updating now"
 msgstr ""
 
-msgid "Last known rate · waiting for update"
-msgstr ""
-
 msgid "Last known rate · waiting for provider cooldown"
 msgstr ""
 
-#, javascript-format
-msgid "Last successful update: %s ago"
+msgid "Last known rate · waiting for update"
 msgstr ""
 
 msgid "Load markets"
@@ -260,7 +249,8 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
-msgid "Next update"
+#, javascript-format
+msgid "Next attempt ≥%s"
 msgstr ""
 
 msgid "No matches"
@@ -322,6 +312,9 @@ msgid "Quote currency code"
 msgstr ""
 
 msgid "Quote currency symbol"
+msgstr ""
+
+msgid "Quote details"
 msgstr ""
 
 msgid "Rate"
@@ -456,6 +449,14 @@ msgstr ""
 msgid "Update interval unit"
 msgstr ""
 
+#, javascript-format
+msgid "Updated %s ago"
+msgstr ""
+
+#, javascript-format
+msgid "Updated %s ago · Next attempt ≥%s"
+msgstr ""
+
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 
@@ -505,6 +506,9 @@ msgstr ""
 msgid "hours"
 msgstr ""
 
+msgid "less than a minute"
+msgstr ""
+
 msgid "min"
 msgstr ""
 
@@ -524,7 +528,4 @@ msgid "s"
 msgstr ""
 
 msgid "seconds"
-msgstr ""
-
-msgid "when connected"
 msgstr ""

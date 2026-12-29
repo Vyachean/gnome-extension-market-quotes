@@ -111,11 +111,11 @@ export async function captureStateCases(
   await capturePopup(menu, "popup-stale.png");
   assert(containsLabel(menu.actor, "update delayed"), "Stale popup omits delayed status");
   assert(!containsLabel(menu.actor, "⚠"), "Retained stale popup shows an error marker");
-  assert(containsLabel(menu.actor, "Last successful update"), "Stale popup omits receipt age");
+  assert(containsLabel(menu.actor, "Updated "), "Stale popup omits receipt age");
   assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
   assert(
-    containsLabel(menu.actor, "Estimated earliest next attempt") ||
-      containsLabel(menu.actor, "Next update") ||
+    containsLabel(menu.actor, "Next attempt ≥") ||
+      containsLabel(menu.actor, "Updates resume when connected") ||
       containsLabel(menu.actor, "Waiting for"),
     "Stale popup omits schedule state",
   );

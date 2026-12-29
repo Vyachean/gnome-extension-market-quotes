@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:31+0000\n"
+"POT-Creation-Date: 2026-12-29 06:41+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -24,15 +24,12 @@ msgid "%d hours and %d minutes"
 msgstr "%d Stunden und %d Minuten"
 
 #, javascript-format
-msgid "%d minutes"
-msgstr "%d Minuten"
-
-msgid "less than a minute"
-msgstr "weniger als eine Minute"
-
-#, javascript-format
 msgid "%d minute"
 msgstr "%d Minute"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d Minuten"
 
 msgid "API Docs"
 msgstr "API-Dokumentation"
@@ -172,10 +169,6 @@ msgstr "Verwerfen und neu laden"
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
-#, javascript-format
-msgid "Estimated earliest next attempt: %s"
-msgstr "Geschätzter frühester nächster Versuch: %s"
-
 msgid "Example"
 msgstr "Beispiel"
 
@@ -237,15 +230,11 @@ msgstr "Letzter bekannter Kurs · Aktualisierung bei bestehender Verbindung"
 msgid "Last known rate · updating now"
 msgstr "Letzter bekannter Kurs · wird jetzt aktualisiert"
 
-msgid "Last known rate · waiting for update"
-msgstr "Letzter bekannter Kurs · wartet auf Aktualisierung"
-
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
-#, javascript-format
-msgid "Last successful update: %s ago"
-msgstr "Zuletzt erfolgreich aktualisiert: vor %s"
+msgid "Last known rate · waiting for update"
+msgstr "Letzter bekannter Kurs · wartet auf Aktualisierung"
 
 msgid "Load markets"
 msgstr "Märkte laden"
@@ -281,8 +270,9 @@ msgstr "Nach unten"
 msgid "Move up"
 msgstr "Nach oben"
 
-msgid "Next update"
-msgstr "Nächste Aktualisierung"
+#, javascript-format
+msgid "Next attempt ≥%s"
+msgstr "Nächster Versuch ≥%s"
 
 msgid "No matches"
 msgstr "Keine Treffer"
@@ -353,6 +343,9 @@ msgstr "Code der Kurswährung"
 
 msgid "Quote currency symbol"
 msgstr "Symbol der Kurswährung"
+
+msgid "Quote details"
+msgstr "Kursdetails"
 
 msgid "Rate"
 msgstr "Kurs"
@@ -504,6 +497,14 @@ msgstr "Wert des Aktualisierungsintervalls"
 msgid "Update interval unit"
 msgstr "Einheit des Aktualisierungsintervalls"
 
+#, javascript-format
+msgid "Updated %s ago"
+msgstr "Vor %s aktualisiert"
+
+#, javascript-format
+msgid "Updated %s ago · Next attempt ≥%s"
+msgstr "Vor %s aktualisiert · Nächster Versuch ≥%s"
+
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 "Verwenden Sie dokumentierte Platzhalter und ein Format mit sichtbarer "
@@ -557,6 +558,9 @@ msgstr "Std."
 msgid "hours"
 msgstr "Stunden"
 
+msgid "less than a minute"
+msgstr "weniger als eine Minute"
+
 msgid "min"
 msgstr "Min."
 
@@ -581,8 +585,22 @@ msgstr "Sek."
 msgid "seconds"
 msgstr "Sekunden"
 
-msgid "when connected"
-msgstr "bei Verbindung"
+#~ msgid "Updates resume when connected"
+#~ msgstr "Aktualisierungen bei Verbindung"
+
+#, javascript-format
+#~ msgid "Estimated earliest next attempt: %s"
+#~ msgstr "Geschätzter frühester nächster Versuch: %s"
+
+#, javascript-format
+#~ msgid "Last successful update: %s ago"
+#~ msgstr "Zuletzt erfolgreich aktualisiert: vor %s"
+
+#~ msgid "Next update"
+#~ msgstr "Nächste Aktualisierung"
+
+#~ msgid "when connected"
+#~ msgstr "bei Verbindung"
 
 #~ msgid "Last known rate · refreshing"
 #~ msgstr "Letzter bekannter Kurs · wird aktualisiert"
@@ -595,7 +613,6 @@ msgstr "bei Verbindung"
 
 #~ msgid "Estimated next update"
 #~ msgstr "Geschätzte nächste Aktualisierung"
-
 
 #~ msgid "Last received quote"
 #~ msgstr "Letzter empfangener Kurs"

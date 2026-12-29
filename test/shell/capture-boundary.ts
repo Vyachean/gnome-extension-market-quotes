@@ -134,9 +134,9 @@ export function containsLabel(actor: Clutter.Actor, text: string): boolean {
 
 export function assertPopupTiming(actor: St.Widget): void {
   assert(
-    containsLabel(actor, "Last successful update") &&
-      (containsLabel(actor, "Estimated earliest next attempt") ||
-        containsLabel(actor, "Next update")),
+    containsLabel(actor, "Updated ") &&
+      (containsLabel(actor, "Next attempt ≥") ||
+        containsLabel(actor, "Updates resume when connected")),
     "Popup omits elapsed age or the next-update estimate/action",
   );
 }

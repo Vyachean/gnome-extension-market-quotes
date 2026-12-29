@@ -53,7 +53,7 @@ export function assertTwentyMinuteSnapshots(
     20 * 60_000 + 1,
   );
   assert(
-    popup.includes("Estimated earliest next attempt: 40 minutes"),
+    popup.includes("Next attempt ≥40 minutes"),
     "Popup did not render deterministic 40 minute schedule",
   );
 }

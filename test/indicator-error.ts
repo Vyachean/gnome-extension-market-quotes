@@ -3,6 +3,7 @@ import * as assert from "node:assert";
 import { createContextualError, ERROR_MESSAGES } from "../src/api-service-utils.js";
 import {
   formatQuotePopup,
+  formatQuotePopupDetails,
   formatStatusError,
   MAX_ERROR_LENGTH,
   quoteStatus,
@@ -76,8 +77,17 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
   );
   assert.match(text, /^Coinbase BTC\/USD\n/u);
   assert.equal(text.includes("BTC/USD · BTC/USD"), false);
-  assert.match(text, /Last successful update: 10 minutes ago/u);
-  assert.match(text, /Estimated earliest next attempt: 15 minutes/u);
+  assert.match(text, /Updated 10 minutes ago · Next attempt ≥15 minutes/u);
+  assert.doesNotMatch(text, /Rate is current|Receipt time|Last successful update/u);
+  const details = formatQuotePopupDetails(
+    receipt,
+    new Date("2026-12-29T00:00:00Z"),
+    createContextualError(new Error("diagnostic fixture")),
+    (value) => value,
+  );
+  assert.match(details[0] ?? "", /^Receipt time:/u);
+  assert.match(details[1] ?? "", /^Reference rate date: 2026-12-29$/u);
+  assert.match(details[2] ?? "", /diagnostic fixture/u);
   const offlineSchedule = {
     cadence: snapshot.cadence,
     cooldownIn: snapshot.cooldownIn,
@@ -99,7 +109,7 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
     610_000,
   );
   assert.match(offline, /Offline; updates resume when connected/u);
-  assert.match(offline, /Next update: when connected/u);
+  assert.match(offline, /updates resume when connected/u);
 });
 
 await it("does not invent an ETA for an active request or queued work", () => {
@@ -170,14 +180,36 @@ await it("does not invent an ETA for an active request or queued work", () => {
   assert.doesNotMatch(waiting, /Estimated earliest/u);
 });
 
+await it("keeps cooldown visible and uses its earliest scheduler opportunity", () => {
+  const popup = formatQuotePopup(
+    "Provider",
+    { hasError: true, hasRate: true, refresh: "cooldown", stale: true },
+    new Date(1),
+    undefined,
+    new Error("rate limited"),
+    (value) => value,
+    {
+      cadence: 3_600_000,
+      cooldownIn: 300_000,
+      deadlineIn: 0,
+      dueIn: 0,
+      inFlight: false,
+      online: true,
+      queued: false,
+      restored: false,
+    },
+    1,
+  );
+  assert.match(popup, /waiting for provider cooldown/u);
+  assert.match(popup, /Next attempt ≥5 minutes/u);
+});
+
 await it("uses translated duration templates and message order", () => {
   const translations: Readonly<Record<string, string>> = {
     "%d hours": "horas %d",
     "%d hours and %d minutes": "horas %d y minutos %d",
     "%d minutes": "minutos %d",
-    "Estimated earliest next attempt: %s": "próximo intento estimado en %s",
-    "Last successful update: %s ago": "hace %s desde el éxito",
-    "Receipt time": "Hora de recepción",
+    "Updated %s ago · Next attempt ≥%s": "hace %s desde el éxito · próximo intento ≥%s",
   };
   const translated = (value: string): string => translations[value] ?? value;
   const text = formatQuotePopup(
@@ -199,8 +231,7 @@ await it("uses translated duration templates and message order", () => {
     },
     610_000,
   );
-  assert.match(text, /hace minutos 10 desde el éxito/u);
-  assert.match(text, /próximo intento estimado en minutos 2/u);
+  assert.match(text, /hace minutos 10 desde el éxito · próximo intento ≥minutos 2/u);
 });
 
 await it("floors elapsed age, rounds estimates up, and waits when no schedule is known", () => {
@@ -233,7 +264,7 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     schedule(60_000),
     2,
   );
-  assert.match(age, /Last successful update: less than a minute ago/u);
+  assert.match(age, /Updated less than a minute ago/u);
   const estimate = formatQuotePopup(
     "Provider",
     { hasError: false, hasRate: true, refresh: "idle", stale: false },
@@ -244,7 +275,7 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     schedule(1, 1),
     2,
   );
-  assert.match(estimate, /Estimated earliest next attempt: 1 minute/u);
+  assert.match(estimate, /Next attempt ≥1 minute/u);
   const unknownSchedule = formatQuotePopup(
     "Provider",
     { hasError: false, hasRate: true, refresh: "idle", stale: false },

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:31+0000\n"
+"POT-Creation-Date: 2026-12-29 06:41+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Russian\n"
@@ -25,15 +25,12 @@ msgid "%d hours and %d minutes"
 msgstr "%d ч %d мин"
 
 #, javascript-format
-msgid "%d minutes"
-msgstr "%d мин"
-
-msgid "less than a minute"
-msgstr "меньше минуты"
-
-#, javascript-format
 msgid "%d minute"
 msgstr "%d минута"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d мин"
 
 msgid "API Docs"
 msgstr "Документация API"
@@ -171,10 +168,6 @@ msgstr "Отменить и перезагрузить"
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
 
-#, javascript-format
-msgid "Estimated earliest next attempt: %s"
-msgstr "Ориентировочно до следующей попытки: %s"
-
 msgid "Example"
 msgstr "Пример"
 
@@ -233,15 +226,11 @@ msgstr "Последний известный курс · обновление �
 msgid "Last known rate · updating now"
 msgstr "Последний известный курс · обновление выполняется"
 
-msgid "Last known rate · waiting for update"
-msgstr "Последний известный курс · ожидание обновления"
-
 msgid "Last known rate · waiting for provider cooldown"
 msgstr "Последний известный курс · ожидание паузы провайдера"
 
-#, javascript-format
-msgid "Last successful update: %s ago"
-msgstr "Последнее успешное обновление: %s назад"
+msgid "Last known rate · waiting for update"
+msgstr "Последний известный курс · ожидание обновления"
 
 msgid "Load markets"
 msgstr "Загрузить рынки"
@@ -276,8 +265,9 @@ msgstr "Переместить вниз"
 msgid "Move up"
 msgstr "Переместить вверх"
 
-msgid "Next update"
-msgstr "Следующее обновление"
+#, javascript-format
+msgid "Next attempt ≥%s"
+msgstr "Следующая попытка ≥%s"
 
 msgid "No matches"
 msgstr "Нет совпадений"
@@ -347,6 +337,9 @@ msgstr "Код валюты котировки"
 
 msgid "Quote currency symbol"
 msgstr "Символ валюты котировки"
+
+msgid "Quote details"
+msgstr "Сведения о курсе"
 
 msgid "Rate"
 msgstr "Курс"
@@ -495,6 +488,14 @@ msgstr "Значение интервала обновления"
 msgid "Update interval unit"
 msgstr "Единица интервала обновления"
 
+#, javascript-format
+msgid "Updated %s ago"
+msgstr "Обновлено %s назад"
+
+#, javascript-format
+msgid "Updated %s ago · Next attempt ≥%s"
+msgstr "Обновлено %s назад · Следующая попытка ≥%s"
+
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 "Используйте документированные подстановки и формат с видимым результатом."
@@ -547,6 +548,9 @@ msgstr "ч"
 msgid "hours"
 msgstr "часов"
 
+msgid "less than a minute"
+msgstr "меньше минуты"
+
 msgid "min"
 msgstr "мин"
 
@@ -569,8 +573,22 @@ msgstr "с"
 msgid "seconds"
 msgstr "секунд"
 
-msgid "when connected"
-msgstr "при подключении"
+#~ msgid "Updates resume when connected"
+#~ msgstr "Обновления возобновятся при подключении"
+
+#, javascript-format
+#~ msgid "Estimated earliest next attempt: %s"
+#~ msgstr "Ориентировочно до следующей попытки: %s"
+
+#, javascript-format
+#~ msgid "Last successful update: %s ago"
+#~ msgstr "Последнее успешное обновление: %s назад"
+
+#~ msgid "Next update"
+#~ msgstr "Следующее обновление"
+
+#~ msgid "when connected"
+#~ msgstr "при подключении"
 
 #~ msgid "Last known rate · refreshing"
 #~ msgstr "Последний известный курс · обновляется"
@@ -583,7 +601,6 @@ msgstr "при подключении"
 
 #~ msgid "Estimated next update"
 #~ msgstr "Ожидаемое следующее обновление"
-
 
 #~ msgid "Last received quote"
 #~ msgstr "Последняя полученная котировка"

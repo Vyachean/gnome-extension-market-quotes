@@ -1,0 +1,612 @@
+# Russian translations for Market Quotes.
+# Distributed under the same MIT license as Market Quotes.
+# Existing translations: original project contributors; updated with AI assistance.
+msgid ""
+msgstr ""
+"Project-Id-Version: gnome-shell-market-quotes\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 06:39+0000\n"
+"PO-Revision-Date: 2026-12-07 00:00+0000\n"
+"Last-Translator: Market Quotes contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, javascript-format
+msgid "%d hours"
+msgstr "%d ч"
+
+#, javascript-format
+msgid "%d hours and %d minutes"
+msgstr "%d ч %d мин"
+
+#, javascript-format
+msgid "%d minute"
+msgstr "%d минута"
+
+#, javascript-format
+msgid "%d minutes"
+msgstr "%d мин"
+
+msgid "API Docs"
+msgstr "Документация API"
+
+msgid "Active Markets (JSON)"
+msgstr "Активные рынки (JSON)"
+
+msgid "Add indicator"
+msgstr "Добавить индикатор"
+
+msgid "Allowed range: 5 s–24 h."
+msgstr "Допустимый диапазон: 5 с–24 ч."
+
+msgid "Amount"
+msgstr "Сумма"
+
+msgid "An unexpected error occurred while fetching price data."
+msgstr "При получении данных о цене произошла непредвиденная ошибка."
+
+msgid "Asset Pairs (JSON)"
+msgstr "Валютные пары (JSON)"
+
+msgid "Base"
+msgstr "Базовая валюта"
+
+msgid ""
+"Base changed. Load suggestions again for the selected base, or enter "
+"currencies manually."
+msgstr ""
+"Базовая валюта изменена. Загрузите предложения для выбранной базовой валюты "
+"повторно или введите валюты вручную."
+
+msgid "Base currency code"
+msgstr "Код базовой валюты"
+
+msgid "Base currency symbol"
+msgstr "Символ базовой валюты"
+
+msgid "Base-conditioned rate suggestions loaded; they are not exchange pairs"
+msgstr "Загружены предложения курсов для базовой валюты; это не торговые пары"
+
+msgid "Bitcoin symbol (₿)"
+msgstr "Символ биткоина (₿)"
+
+msgid "Books (JSON)"
+msgstr "Книги заявок (JSON)"
+
+msgid "Cached · offline"
+msgstr "Кэш · офлайн"
+
+msgid "Catalog ready"
+msgstr "Каталог готов"
+
+msgid "Catalog unavailable. Enter currencies manually."
+msgstr "Каталог недоступен. Введите валюты вручную."
+
+msgid "Check the indicator values and format."
+msgstr "Проверьте значения и формат индикатора."
+
+msgid "Coins List (JSON)"
+msgstr "Список монет (JSON)"
+
+msgid ""
+"Configuration exceeds the saved size limit. Remove an indicator or inactive "
+"entries."
+msgstr ""
+"Конфигурация превышает сохранённый лимит размера. Удалите индикатор или "
+"неактивные записи."
+
+msgid "Conversion uses the last known rate"
+msgstr "Пересчёт по последнему известному курсу"
+
+msgid "Crypto market ticker (one venue)"
+msgstr "Рыночный тикер крипто (одна площадка)"
+
+msgid ""
+"Crypto market ticker from one exchange or DEX venue; not an aggregate price."
+msgstr ""
+"Рыночный тикер крипто с одной биржи или DEX-площадки; не агрегированная цена."
+
+msgid ""
+"Crypto spot 24-hour close from one exchange; not a live trade or aggregate "
+"price."
+msgstr ""
+"Спотовое закрытие крипто за 24 часа с одной биржи; не живая сделка и не "
+"агрегированная цена."
+
+msgid "Crypto spot 24h close"
+msgstr "Крипто спот, закрытие за 24 ч"
+
+msgid "Crypto spot last trade from one exchange; not an aggregate price."
+msgstr ""
+"Последняя спотовая сделка крипто с одной биржи; не агрегированная цена."
+
+msgid "Crypto spot ticker"
+msgstr "Крипто спот-тикер"
+
+msgid ""
+"Crypto spot ticker from one exchange; BTC base only, not an aggregate price."
+msgstr ""
+"Спот-тикер крипто с одной биржи; только базовая BTC, не агрегированная цена."
+
+msgid "Crypto spot ticker, BTC only"
+msgstr "Крипто спот-тикер, только BTC"
+
+msgid "Crypto/fiat conversion"
+msgstr "Крипто/фиат конвертация"
+
+msgid ""
+"Crypto/fiat conversion rate for one base unit; not an exchange trade or live "
+"market price."
+msgstr ""
+"Курс конвертации крипто/фиат за одну базовую единицу; не сделка на бирже и "
+"не живая рыночная цена."
+
+msgid "Daily FX reference rates"
+msgstr "Ежедневные справочные курсы FX"
+
+msgid ""
+"Daily official-source currency reference rates; not live and not an exchange "
+"trade."
+msgstr ""
+"Ежедневные официальные справочные курсы валют из официальных источников; не "
+"в реальном времени и не сделка на бирже."
+
+msgid "Default"
+msgstr "По умолчанию"
+
+msgid "Details"
+msgstr "Подробности"
+
+msgid "Discard and reload"
+msgstr "Отменить и перезагрузить"
+
+msgid "Enter a whole number in the selected unit."
+msgstr "Введите целое число в выбранной единице измерения."
+
+msgid "Example"
+msgstr "Пример"
+
+msgid "Exchange rate limit exceeded. Data will update automatically."
+msgstr "Превышен лимит запросов к бирже. Данные обновятся автоматически."
+
+msgid "Exchange returned invalid data. This may be temporary."
+msgstr "Биржа вернула некорректные данные. Возможно, это временная проблема."
+
+msgid "Extra saved indicators are inactive. Remove entries to reveal them."
+msgstr ""
+"Дополнительные сохранённые индикаторы неактивны. Удалите записи, чтобы они "
+"отобразились."
+
+msgid "Format"
+msgstr "Формат"
+
+msgid "Format help"
+msgstr "Справка по формату"
+
+msgid "Format preview (example)"
+msgstr "Предпросмотр формата (пример)"
+
+msgid "Help"
+msgstr "Справка"
+
+msgid "Inactive saved indicators"
+msgstr "Неактивные сохранённые индикаторы"
+
+msgid "Indicator order"
+msgstr "Порядок индикаторов"
+
+msgid "Indicators"
+msgstr "Индикаторы"
+
+msgid "Invalid indicator configuration"
+msgstr "Некорректная конфигурация индикатора"
+
+msgid "Last known rate"
+msgstr "Последний известный курс"
+
+msgid "Last known rate · couldn't update; will retry automatically"
+msgstr ""
+"Последний известный курс · не удалось обновить; повторная попытка будет "
+"выполнена автоматически"
+
+msgid "Last known rate · refresh queued"
+msgstr "Последний известный курс · обновление в очереди"
+
+msgid "Last known rate · update delayed"
+msgstr "Последний известный курс · обновление задерживается"
+
+msgid "Last known rate · updates resume when connected"
+msgstr "Последний известный курс · обновление продолжится при подключении"
+
+msgid "Last known rate · updating now"
+msgstr "Последний известный курс · обновление выполняется"
+
+msgid "Last known rate · waiting for provider cooldown"
+msgstr "Последний известный курс · ожидание паузы провайдера"
+
+msgid "Last known rate · waiting for update"
+msgstr "Последний известный курс · ожидание обновления"
+
+msgid "Load markets"
+msgstr "Загрузить рынки"
+
+msgid "Loading market suggestions… Manual entry is always available."
+msgstr "Загрузка рыночных подсказок… Значение всегда можно ввести вручную."
+
+msgid "Loading provider markets…"
+msgstr "Загрузка рынков поставщика…"
+
+msgid "Loading…"
+msgstr "Загрузка…"
+
+msgid "Manual value"
+msgstr "Ручное значение"
+
+msgid "Market Data"
+msgstr "Рыночные данные"
+
+msgid "Market Quotes Indicator"
+msgstr "Индикатор рыночных котировок"
+
+msgid "Market discovery is unavailable; enter currencies manually."
+msgstr "Поиск рынков недоступен. Введите валюты вручную."
+
+msgid "Market suggestions"
+msgstr "Предложения рынков"
+
+msgid "Move down"
+msgstr "Переместить вниз"
+
+msgid "Move up"
+msgstr "Переместить вверх"
+
+#, javascript-format
+msgid "Next attempt ≥%s"
+msgstr "Следующая попытка ≥%s"
+
+msgid "No matches"
+msgstr "Нет совпадений"
+
+msgid "No matching suggestions. Enter a value manually."
+msgstr "Подходящих подсказок нет. Введите значение вручную."
+
+msgid "No valid rate; conversion unavailable"
+msgstr "Нет действующего курса; пересчёт недоступен"
+
+msgid ""
+"Not saved: fix the highlighted values. Saved data is unchanged until then."
+msgstr ""
+"Не сохранено: исправьте выделенные значения. Сохранённые данные до этого не "
+"меняются."
+
+msgid "Offline; updates resume when connected"
+msgstr "Нет подключения; обновление продолжится после восстановления связи"
+
+msgid ""
+"Pair hints loaded; current trading status is unverified. Manual values "
+"remain supported"
+msgstr ""
+"Подсказки пар загружены; текущий статус торгов не проверен. Валюты по-"
+"прежнему можно вводить вручную"
+
+msgid "Pairs (JSON)"
+msgstr "Пары (JSON)"
+
+msgid ""
+"Partial CoinGecko target suggestions loaded; manual values remain supported"
+msgstr ""
+"Загружены неполные подсказки целей CoinGecko; валюты по-прежнему можно "
+"вводить вручную"
+
+msgid "Partial catalog"
+msgstr "Неполный каталог"
+
+msgid "Partial provider catalog loaded; manual values remain supported"
+msgstr ""
+"Загружен неполный каталог поставщика; валюты по-прежнему можно вводить "
+"вручную"
+
+msgid "Provider"
+msgstr "Поставщик"
+
+msgid "Provider catalog loaded"
+msgstr "Каталог поставщика загружен"
+
+msgid "Provider changed. Load markets for the selected provider."
+msgstr "Поставщик изменён. Загрузите рынки выбранного поставщика."
+
+msgid "Provider is no longer supported. Select another provider."
+msgstr "Поставщик больше не поддерживается. Выберите другого поставщика."
+
+msgid "Provider is temporarily disabled due to repeated failures."
+msgstr "Провайдер временно отключён из-за повторяющихся ошибок."
+
+msgid "Provider minimum"
+msgstr "Минимум провайдера:"
+
+msgid "Quote"
+msgstr "Валюта котировки"
+
+msgid "Quote currency code"
+msgstr "Код валюты котировки"
+
+msgid "Quote currency symbol"
+msgstr "Символ валюты котировки"
+
+msgid "Quote details"
+msgstr "Сведения о курсе"
+
+msgid "Rate"
+msgstr "Курс"
+
+msgid "Rate hints"
+msgstr "Подсказки курсов"
+
+msgid "Rate is current"
+msgstr "Курс актуален"
+
+msgid "Receipt time"
+msgstr "Время получения"
+
+msgid "Reference rate date"
+msgstr "Дата справочного курса"
+
+msgid "Refresh now"
+msgstr "Обновить сейчас"
+
+msgid "Refresh queued"
+msgstr "Обновление в очереди"
+
+msgid "Refreshing quote"
+msgstr "Обновление котировки"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Remove inactive entries"
+msgstr "Удалить неактивные записи"
+
+msgid "Requested"
+msgstr "Запрошено"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Reset invalid configuration"
+msgstr "Сбросить некорректную конфигурацию"
+
+msgid "Reset to provider default"
+msgstr "Сбросить к значению поставщика"
+
+msgid "Retired, not requestable"
+msgstr "Снят с поддержки, запросы невозможны"
+
+msgid "Row request after provider minimum"
+msgstr "Запрос строки после минимума провайдера"
+
+msgid "Saved data is preserved until you explicitly reset or remove it."
+msgstr ""
+"Сохранённые данные не изменяются, пока вы не сбросите или не удалите их."
+
+msgid "Saved, but the first-run setting could not be updated."
+msgstr "Сохранено, но не удалось обновить настройку первого запуска."
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Settings are not writable."
+msgstr "Настройки невозможно записать."
+
+msgid ""
+"Settings changed elsewhere. Reload saved values to see them; your pending "
+"edits were not saved."
+msgstr ""
+"Настройки изменены в другом месте. Перезагрузите сохранённые значения, чтобы "
+"увидеть их; несохранённые изменения не сохранены."
+
+msgid ""
+"Shared URLs use the fastest subscriber cadence and may be delayed by "
+"contention."
+msgstr ""
+"Для общих URL используется самый короткий интервал подписчика; задержки "
+"возможны из-за конкуренции за запросы."
+
+msgid "Show Change"
+msgstr "Показывать изменение курса"
+
+msgid "Show market suggestions"
+msgstr "Показать рыночные предложения"
+
+msgid ""
+"Showing stale base-conditioned rate suggestions; manual values remain "
+"supported"
+msgstr ""
+"Показаны устаревшие предложения курсов для базовой валюты; ручной ввод по-"
+"прежнему доступен"
+
+msgid "Showing stale cached suggestions; manual values remain supported"
+msgstr ""
+"Показаны устаревшие предложения из кэша; валюты по-прежнему можно вводить "
+"вручную"
+
+msgid ""
+"Showing stale exchange ticker target suggestions; manual values remain "
+"supported"
+msgstr ""
+"Показаны устаревшие предложения целевых валют биржевых котировок; ручной "
+"ввод по-прежнему доступен"
+
+msgid ""
+"Showing stale pair hints; current trading status is unverified. Manual "
+"values remain supported"
+msgstr ""
+"Показаны устаревшие подсказки пар; текущий статус торгов не проверен. Валюты "
+"по-прежнему можно вводить вручную"
+
+msgid "Suggested base"
+msgstr "Предлагаемая базовая валюта"
+
+msgid "Suggested quote"
+msgstr "Предлагаемая валюта котировки"
+
+msgid "Suggestions unavailable; enter a value manually."
+msgstr "Предложения недоступны; введите значение вручную."
+
+msgid "Symbols (JSON)"
+msgstr "Символы (JSON)"
+
+msgid ""
+"These raw entries are preserved. Remove them explicitly to repair the "
+"configuration limit."
+msgstr ""
+"Эти исходные записи сохранены. Удалите их явно, чтобы устранить превышение "
+"лимита конфигурации."
+
+msgid "Trading status unverified"
+msgstr "Статус торгов не проверен"
+
+msgid "Unable to connect to exchange. Check your internet connection."
+msgstr "Не удалось подключиться к бирже. Проверьте подключение к интернету."
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "Unknown error"
+msgstr "Неизвестная ошибка"
+
+msgid "Update interval"
+msgstr "Интервал обновления"
+
+msgid "Update interval amount"
+msgstr "Значение интервала обновления"
+
+msgid "Update interval unit"
+msgstr "Единица интервала обновления"
+
+#, javascript-format
+msgid "Updated %s ago"
+msgstr "Обновлено %s назад"
+
+#, javascript-format
+msgid "Updated %s ago · Next attempt ≥%s"
+msgstr "Обновлено %s назад · Следующая попытка ≥%s"
+
+msgid "Updates resume when connected"
+msgstr "Обновления возобновятся при подключении"
+
+msgid "Use documented placeholders and a format that produces visible output."
+msgstr ""
+"Используйте документированные подстановки и формат с видимым результатом."
+
+msgid ""
+"Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
+msgstr ""
+"Используйте буквы, цифры, точку, подчёркивание или дефис; не более 64 "
+"символов."
+
+msgid "Waiting for another quote request"
+msgstr "Ожидание другого запроса котировки"
+
+msgid "Waiting for first quote"
+msgstr "Ожидание первой котировки"
+
+msgid "Waiting for provider cooldown"
+msgstr "Ожидание паузы провайдера"
+
+msgid "d"
+msgstr "д"
+
+msgid "days"
+msgstr "дней"
+
+msgid "divided by 1,000, with 0 to 8 decimals, for example {mv3}"
+msgstr "делённое на 1 000, с 0–8 знаками после запятой, например {mv3}"
+
+msgid "formatted in moscow time"
+msgstr "значение в формате Moscow Time"
+
+msgid "formatted in moscow time as segment characters"
+msgstr "Moscow Time сегментными цифрами"
+
+msgid "formatted value with 0 to 8 decimals, for example {v3}"
+msgstr "значение с 0–8 знаками после запятой, например {v3}"
+
+msgid "formatted value with defaults"
+msgstr "значение с настройками по умолчанию"
+
+msgid "formatted value with defaults, divided by "
+msgstr "значение по умолчанию, делённое на "
+
+msgid "formatted value with defaults, multiplied by "
+msgstr "значение по умолчанию, умноженное на "
+
+msgid "h"
+msgstr "ч"
+
+msgid "hours"
+msgstr "часов"
+
+msgid "less than a minute"
+msgstr "меньше минуты"
+
+msgid "min"
+msgstr "мин"
+
+msgid "minutes"
+msgstr "минут"
+
+msgid "multiplied by 1,000, with 0 to 8 decimals, for example {kv3}"
+msgstr "умноженное на 1 000, с 0–8 знаками после запятой, например {kv3}"
+
+msgid "multiplied by 100,000,000, with 0 to 8 decimals, for example {satv3}"
+msgstr ""
+"умноженное на 100 000 000, с 0–8 знаками после запятой, например {satv3}"
+
+msgid "raw value without additional formatting"
+msgstr "исходное значение без форматирования"
+
+msgid "s"
+msgstr "с"
+
+msgid "seconds"
+msgstr "секунд"
+
+#, javascript-format
+#~ msgid "Estimated earliest next attempt: %s"
+#~ msgstr "Ориентировочно до следующей попытки: %s"
+
+#, javascript-format
+#~ msgid "Last successful update: %s ago"
+#~ msgstr "Последнее успешное обновление: %s назад"
+
+#~ msgid "Next update"
+#~ msgstr "Следующее обновление"
+
+#~ msgid "when connected"
+#~ msgstr "при подключении"
+
+#~ msgid "Last known rate · refreshing"
+#~ msgstr "Последний известный курс · обновляется"
+
+#~ msgid "Last successful update"
+#~ msgstr "Последнее успешное обновление"
+
+#~ msgid "ago"
+#~ msgstr "назад"
+
+#~ msgid "Estimated next update"
+#~ msgstr "Ожидаемое следующее обновление"
+
+#~ msgid "Last received quote"
+#~ msgstr "Последняя полученная котировка"
+
+#~ msgid "Quote is outdated"
+#~ msgstr "Котировка устарела"
+
+#~ msgid "Using the last known rate; quote is outdated"
+#~ msgstr "Используется последний известный курс; котировка устарела"
