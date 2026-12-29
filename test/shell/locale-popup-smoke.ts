@@ -19,6 +19,29 @@ Gettext.bindtextdomain(domain, localeDirectory);
 const translate = (text: string): string => Gettext.dgettext(domain, text);
 const settingsKey = "market-quotes-indicator-0";
 
+function localizedTemplate(source: string, requireTranslation = true): string {
+  const result = translate(source);
+  assert(
+    result.length > 0 && (!requireTranslation || result !== source),
+    `${activeLanguage}: missing translation for ${source}`,
+  );
+  return result;
+}
+
+function checkShortTiming(status: St.Label): void {
+  const shortAge = localizedTemplate("%d min", false).replace("%d", "20");
+  const shortWait = localizedTemplate("%d min", false).replace("%d", "40");
+  const expected = [
+    "Coinbase BTC/USD",
+    localizedTemplate("Updated %s ago").replace("%s", shortAge),
+    localizedTemplate("Next attempt ≈in %s").replace("%s", shortWait),
+  ].join("\n");
+  assert(
+    status.text === expected,
+    `${activeLanguage}: localized short age/next text mismatch: ${status.text}`,
+  );
+}
+
 function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
@@ -48,8 +71,10 @@ async function checkLongTiming(
   details: PopupMenu.PopupSubMenuMenuItem,
 ): Promise<{ height: number; lineCount: number }> {
   const localizedMinute = (value: number): string =>
-    translate("%d min").replace("%d", String(value));
-  const localizedHourMinute = translate("%d h %d min").replace("%d", "5").replace("%d", "41");
+    localizedTemplate("%d min", false).replace("%d", String(value));
+  const localizedHourMinute = localizedTemplate("%d h %d min", false)
+    .replace("%d", "5")
+    .replace("%d", "41");
   const longAge = localizedMinute(19);
   renderQuotePopup({
     detailsMenu: details,
@@ -75,7 +100,11 @@ async function checkLongTiming(
     stale: false,
   });
   await sleep(500);
-  const expected = `${translate("Updated %s ago").replace("%s", longAge)}\n${translate("Next attempt ≈in %s").replace("%s", localizedHourMinute)}`;
+  const expected = [
+    "Coinbase BTC/USD",
+    localizedTemplate("Updated %s ago").replace("%s", longAge),
+    localizedTemplate("Next attempt ≈in %s").replace("%s", localizedHourMinute),
+  ].join("\n");
   assert(
     status.text === expected,
     `${activeLanguage}: localized long age/next text mismatch: ${status.text}`,
@@ -154,6 +183,7 @@ async function inspectPopup(button: Clutter.Actor): Promise<void> {
     stale: false,
   });
   await sleep(500);
+  checkShortTiming(status);
   const { height, lineCount, popupHeight, popupWidth, width } = assertMappedBounds(
     menu.actor,
     status,
