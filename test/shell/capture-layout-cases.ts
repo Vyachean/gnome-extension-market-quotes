@@ -1,9 +1,9 @@
 import type Clutter from "gi://Clutter";
-import { formatQuotePopup } from "../../src/indicator-display.js";
-import { liveIndicator } from "./indicator-access.js";
+import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
+import { renderQuotePopup } from "../../src/market-indicator-popup.js";
 import { capturePopup } from "./capture-screenshots.js";
 import { assert } from "./assert.js";
-import type { CaptureMenu } from "./capture-boundary.js";
+import { isCaptureMenu, sleep, waitUntil } from "./capture-boundary.js";
 import St from "gi://St";
 
 function findLabel(
@@ -24,10 +24,17 @@ function findLabel(
   return undefined;
 }
 
-export async function checkScheduledLayout(menu: CaptureMenu): Promise<void> {
-  const statusLabel = findLabel(menu.actor, (label) => label.text.includes("Coinbase USD/GEL"));
+export async function checkScheduledLayout(button: Clutter.Actor): Promise<void> {
+  const candidate: unknown = Reflect.get(button, "menu");
+  assert(isCaptureMenu(candidate), "BTC/USD native quote menu unavailable");
+  const menu = candidate;
+  const statusLabel = findLabel(menu.actor, (label) => label.text.includes("Coinbase BTC/USD"));
   assert(statusLabel !== undefined, "Native quote status label unavailable for timing fixtures");
-  const { width } = menu.actor;
+  const details = menu.box
+    .get_children()
+    .find((child) => child instanceof PopupMenu.PopupSubMenuMenuItem);
+  assert(details instanceof PopupMenu.PopupSubMenuMenuItem, "Native details submenu unavailable");
+  let stableWidth: number | undefined;
   const cases = [
     {
       age: 20 * 60_000,
@@ -43,14 +50,21 @@ export async function checkScheduledLayout(menu: CaptureMenu): Promise<void> {
     },
   ];
   for (const item of cases) {
-    statusLabel.text = formatQuotePopup(
-      "Coinbase USD/GEL",
-      { hasError: false, hasRate: true, refresh: "idle", stale: false },
-      new Date(1_200_000 - item.age),
-      undefined,
-      undefined,
-      (text) => text,
-      {
+    menu.open();
+    // The second fixture starts after the first capture closes the menu.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await waitUntil(() => menu.isOpen && menu.actor.mapped, "BTC/USD timing popup mapping");
+    renderQuotePopup({
+      detailsMenu: details,
+      error: undefined,
+      gettext: (text) => text,
+      label: statusLabel,
+      observedAt: undefined,
+      provider: "Coinbase BTC/USD",
+      rate: 61_234.5,
+      receipt: new Date(Date.now() - item.age),
+      refresh: "idle",
+      schedule: {
         cadence: item.age + item.due,
         cooldownIn: 0,
         deadlineIn: 0,
@@ -61,21 +75,27 @@ export async function checkScheduledLayout(menu: CaptureMenu): Promise<void> {
         receiptAge: item.age,
         restored: false,
       },
-      1_200_000,
-    );
+      stale: false,
+    });
+    // Let the mapped St label and popup relayout settle before measuring.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await sleep(500);
     assert(
-      statusLabel.text.includes(item.expected),
+      statusLabel.visible && statusLabel.mapped && statusLabel.text.includes(item.expected),
       `${item.name}: exact native timing text missing`,
     );
+    const measuredWidth = menu.actor.width;
+    const lineCount = statusLabel.clutter_text.get_layout().get_line_count();
+    const { height } = statusLabel;
+    assert(lineCount <= 3, `${item.name}: status exceeds three lines`);
+    assert(height > 0 && height <= 72, `${item.name}: status has invalid compact height`);
+    assert(
+      stableWidth === undefined || measuredWidth === stableWidth,
+      `${item.name}: stable width changed`,
+    );
+    stableWidth = measuredWidth;
     // Each timing capture needs its own settled native layout.
     // oxlint-disable-next-line eslint/no-await-in-loop
     await capturePopup(menu, item.name);
-    assert(
-      statusLabel.clutter_text.get_layout().get_line_count() <= 3,
-      `${item.name}: status exceeds three lines`,
-    );
-    assert(statusLabel.height <= 72, `${item.name}: status exceeds compact height bound`);
-    assert(menu.actor.width === width, `${item.name}: ordinary timing update changed popup width`);
   }
-  liveIndicator(0).onScheduleChanged();
 }

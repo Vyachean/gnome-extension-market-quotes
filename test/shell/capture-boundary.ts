@@ -123,6 +123,22 @@ export function actorBounds(actor: Clutter.Actor): {
   return { height, width, x, y };
 }
 
+export function assertActorsWithinMonitor(actors: Clutter.Actor[], message: string): void {
+  const bounds = actors.map((actor) => actorBounds(actor));
+  assert(
+    Main.layoutManager.monitors.some((monitor) =>
+      bounds.every(
+        ({ x, y, width, height }) =>
+          x >= monitor.x &&
+          y >= monitor.y &&
+          x + width <= monitor.x + monitor.width &&
+          y + height <= monitor.y + monitor.height,
+      ),
+    ),
+    message,
+  );
+}
+
 export function containsLabel(actor: Clutter.Actor, text: string): boolean {
   if (actor instanceof St.Label && actor.text.includes(text)) {
     return true;

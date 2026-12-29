@@ -2,7 +2,6 @@ import type Clutter from "gi://Clutter";
 import type Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import St from "gi://St";
-import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
@@ -13,6 +12,7 @@ import { xdotool } from "./xdotool.js";
 import {
   closePopup,
   containsLabel,
+  assertActorsWithinMonitor,
   sleep,
   waitUntil,
   type CaptureMenu,
@@ -71,6 +71,10 @@ function findLabel(
   return undefined;
 }
 
+function containsActor(root: Clutter.Actor, target: Clutter.Actor): boolean {
+  return root === target || root.get_children().some((child) => containsActor(child, target));
+}
+
 function assertHealthyCompactLayout(menu: CaptureMenu): number {
   const { width } = menu.actor;
   const statusLabel = findLabel(menu.actor, (label) => label.text.includes("Coinbase USD/GEL"));
@@ -88,6 +92,11 @@ function entryText(entry: St.Entry): string {
   return entry.text;
 }
 
+function assertVisibleLabel(actor: Clutter.Actor, expected: string, message: string): void {
+  const label = findLabel(actor, (candidate) => candidate.text.includes(expected));
+  assert(label !== undefined && label.visible && label.mapped, message);
+}
+
 async function activateDetails(
   menu: CaptureMenu,
   expected: string,
@@ -96,8 +105,14 @@ async function activateDetails(
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "native details popup");
   const disclosure = findLabel(menu.actor, (label) => label.text === "Quote details");
   assert(disclosure !== undefined, "Native details disclosure unavailable");
-  const actor = disclosure.get_parent()?.get_parent();
-  assert(actor instanceof St.Widget, "Native disclosure actor unavailable");
+  const details = menu.box
+    .get_children()
+    .find(
+      (child): child is PopupMenu.PopupSubMenuMenuItem =>
+        child instanceof PopupMenu.PopupSubMenuMenuItem && containsActor(child.actor, disclosure),
+    );
+  assert(details !== undefined, "Native disclosure submenu unavailable");
+  const { actor } = details;
   actor.grab_key_focus();
   await waitUntil(
     () => Shell.Global.get().stage.get_key_focus() === actor,
@@ -105,19 +120,28 @@ async function activateDetails(
   );
   await xdotool("key", "Return");
   await waitUntil(() => containsLabel(menu.actor, expected), "native keyboard details activation");
-  const details = menu.box
-    .get_children()
-    .find(
-      (child): child is PopupMenu.PopupSubMenuMenuItem =>
-        child instanceof PopupMenu.PopupSubMenuMenuItem,
-    );
-  assert(details !== undefined && details.menu.isOpen, "Native details submenu did not open");
+  assert(details.menu.isOpen, "Native details submenu did not open");
   return details;
 }
 
-async function captureReferenceDate(menu: CaptureMenu): Promise<void> {
-  const details = await activateDetails(menu, "Reference rate date: 2026-12-18");
-  await capturePopup(menu, "popup-reference-date.png", false, [details.menu.actor]);
+async function checkAllDetailsDisappear(
+  indicator: ReturnType<typeof liveIndicator>,
+  details: PopupMenu.PopupSubMenuMenuItem,
+): Promise<void> {
+  const originalOptions = indicator.options;
+  indicator.setOptions({
+    api: originalOptions.api,
+    attribute: originalOptions.attribute,
+    base: originalOptions.base,
+    format: originalOptions.format,
+    quote: "EUR",
+    show_change: originalOptions.show_change,
+  });
+  await waitUntil(
+    () => !details.menu.isOpen && !details.actor.visible,
+    "all-detail disappearance closes disclosure",
+  );
+  indicator.setOptions(originalOptions);
 }
 
 async function checkExpandedDetails(
@@ -128,22 +152,14 @@ async function checkExpandedDetails(
 ): Promise<void> {
   indicator.onUpdateError(new Error(`fixture${"x".repeat(505)}`));
   const detailsMenu = await activateDetails(menu, "fixture");
-  const [popupX, popupY] = menu.actor.get_transformed_position();
-  const [popupWidth, popupHeight] = menu.actor.get_transformed_size();
-  const [detailsX, detailsY] = detailsMenu.menu.actor.get_transformed_position();
-  const [detailsWidth, detailsHeight] = detailsMenu.menu.actor.get_transformed_size();
+  await sleep(500);
+  const diagnostic = findLabel(detailsMenu.menu.actor, (label) => label.text.includes("fixture"));
   assert(
-    Main.layoutManager.monitors.some(
-      (monitor) =>
-        popupX >= monitor.x &&
-        popupY >= monitor.y &&
-        popupX + popupWidth <= monitor.x + monitor.width &&
-        popupY + popupHeight <= monitor.y + monitor.height &&
-        detailsX >= monitor.x &&
-        detailsY >= monitor.y &&
-        detailsX + detailsWidth <= monitor.x + monitor.width &&
-        detailsY + detailsHeight <= monitor.y + monitor.height,
-    ),
+    diagnostic !== undefined && diagnostic.visible && diagnostic.mapped,
+    "Expanded diagnostic content is not visibly mapped",
+  );
+  assertActorsWithinMonitor(
+    [menu.actor, detailsMenu.menu.actor],
     "Expanded 512-character diagnostic exceeds monitor bounds",
   );
   base.text = "3";
@@ -166,37 +182,42 @@ async function checkExpandedDetails(
     },
   ]);
   await waitUntil(
-    () => !expandedDetails.menu.isOpen && !expandedDetails.actor.visible,
-    "removed diagnostics close the expanded disclosure",
+    () =>
+      expandedDetails.menu.isOpen &&
+      expandedDetails.actor.visible &&
+      !containsLabel(expandedDetails.menu.actor, "fixture"),
+    "recovery clears diagnostic while retaining quote details",
   );
-  assert(
-    Shell.Global.get().stage.get_key_focus() === expandedDetails.actor.get_parent(),
-    "Removed details did not keep focus in the parent menu",
+  assertVisibleLabel(
+    expandedDetails.menu.actor,
+    "Received ",
+    "Recovery removed the visible retained receipt",
+  );
+  assertVisibleLabel(
+    expandedDetails.menu.actor,
+    "Reference rate date: 2026-12-18",
+    "Recovery removed the visible reference date",
   );
   assert(entryText(base) === "3", "Quote update changed the user's calculator input");
-  assert(!containsLabel(menu.actor, "fixture"), "Recovered details retained removed diagnostics");
-  await captureReferenceDate(menu);
+  assert(
+    Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "Recovery changed calculator focus",
+  );
+  await capturePopup(menu, "popup-reference-date.png", false, [expandedDetails.menu.actor]);
+  await activateDetails(menu, "Reference rate date: 2026-12-18");
+  await checkAllDetailsDisappear(indicator, expandedDetails);
 }
 
-export async function captureStateCases(
+async function checkQuoteTransitions(
   button: Clutter.Actor,
   crypto: Clutter.Actor,
   menu: CaptureMenu,
-  settings: Gio.Settings,
+  indicator: ReturnType<typeof liveIndicator>,
+  icon: St.Icon,
+  base: St.Entry,
+  quote: St.Entry,
+  healthyWidth: number,
 ): Promise<void> {
-  const demoRows = settings.get_strv("indicators");
-  const indicator = liveIndicator(0);
-  const icon = panelIcon(button);
-  const entries = menu.box
-    .get_children()
-    .flatMap((item) => (item instanceof St.Widget ? item.get_children() : []))
-    .filter((child) => child instanceof St.Entry);
-  const [base, quote] = entries;
-  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator fields unavailable");
-  menu.open();
-  await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
-  const healthyWidth = assertHealthyCompactLayout(menu);
-  await checkScheduledLayout(menu);
   base.text = "2";
   base.clutter_text.grab_key_focus();
   await waitUntil(
@@ -215,10 +236,11 @@ export async function captureStateCases(
   assertCalculatorUnchanged(before, calculatorState(base, quote, stage));
   await capturePanel("panel-stale.png", [button, crypto]);
   await closePopup(menu);
-  await capturePopup(menu, "popup-stale.png");
-  assert(containsLabel(menu.actor, "update delayed"), "Stale popup omits delayed status");
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "stale popup mapping");
+  assertVisibleLabel(menu.actor, "update delayed", "Stale popup omits visible delayed status");
   assert(!containsLabel(menu.actor, "⚠"), "Retained stale popup shows an error marker");
-  assert(containsLabel(menu.actor, "Updated "), "Stale popup omits receipt age");
+  assertVisibleLabel(menu.actor, "Updated ", "Stale popup omits visible receipt age");
   assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
   assert(
     containsLabel(menu.actor, "Next attempt ≈in ") ||
@@ -226,13 +248,19 @@ export async function captureStateCases(
       containsLabel(menu.actor, "Waiting for"),
     "Stale popup omits schedule state",
   );
+  assert(menu.actor.width === healthyWidth, "Stale timing update changed popup width");
+  await capturePopup(menu, "popup-stale.png");
   indicator.onUpdateError(new Error("fixture retry failure"));
-  assert(
-    containsLabel(menu.actor, "couldn't update; will retry automatically"),
-    "Retained error popup omits automatic retry state",
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "retained-error popup mapping");
+  assertVisibleLabel(
+    menu.actor,
+    "couldn't update; will retry automatically",
+    "Retained error popup omits visible automatic retry state",
   );
   assert(!containsLabel(menu.actor, "⚠"), "Retained error lost neutral icon state");
   assert(menu.actor.width === healthyWidth, "Retained timing update changed popup width");
+  await closePopup(menu);
   const amountBeforeRecovery = base.text;
   indicator.onUpdatePriceData([{ date: new Date("2026-12-18T12:20:00Z"), value: 2.72 }]);
   await sleep(100);
@@ -241,9 +269,32 @@ export async function captureStateCases(
     base.text === amountBeforeRecovery && quote.text.startsWith("5.44"),
     "Recovery lost amount or calculator conversion",
   );
-  assert(menu.actor.width === healthyWidth, "Recovered timing update changed popup width");
   await capturePanel("panel-recovered.png", [button, crypto]);
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "recovered popup mapping");
+  assert(menu.actor.width === healthyWidth, "Recovered timing update changed popup width");
   await capturePopup(menu, "popup-recovered.png");
+}
+export async function captureStateCases(
+  button: Clutter.Actor,
+  crypto: Clutter.Actor,
+  menu: CaptureMenu,
+  settings: Gio.Settings,
+): Promise<void> {
+  const demoRows = settings.get_strv("indicators");
+  const indicator = liveIndicator(0);
+  const icon = panelIcon(button);
+  const entries = menu.box
+    .get_children()
+    .flatMap((item) => (item instanceof St.Widget ? item.get_children() : []))
+    .filter((child) => child instanceof St.Entry);
+  const [base, quote] = entries;
+  assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator fields unavailable");
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
+  const healthyWidth = assertHealthyCompactLayout(menu);
+  await checkScheduledLayout(crypto);
+  await checkQuoteTransitions(button, crypto, menu, indicator, icon, base, quote, healthyWidth);
   await checkExpandedDetails(indicator, menu, base, quote);
   await checkNoValueError(settings, demoRows);
 }

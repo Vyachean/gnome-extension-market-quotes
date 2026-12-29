@@ -74,7 +74,9 @@ export function quoteStatus(state: QuotePresentation, gettext: (text: string) =>
     if (state.refresh === "waiting") {
       return gettext("Waiting for first quote");
     }
-    return gettext("No valid rate; conversion unavailable");
+    return state.hasError
+      ? gettext("No valid rate; conversion unavailable")
+      : gettext("Waiting for first quote");
   }
   if (state.refresh === "offline") {
     return gettext("Last known rate · updates resume when connected");

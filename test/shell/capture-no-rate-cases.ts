@@ -73,11 +73,7 @@ function nativeStates(): NoRateState[] {
   ];
 }
 
-function renderStates(
-  menu: CaptureMenu,
-  label: St.Label,
-  details: PopupMenu.PopupSubMenuMenuItem,
-): void {
+function renderStates(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem): void {
   for (const state of nativeStates()) {
     const { schedule } = state;
     renderQuotePopup({
@@ -106,7 +102,10 @@ function renderStates(
             },
       stale: false,
     });
-    assert(containsLabel(menu.actor, state.expected), `No-value ${state.refresh} action missing`);
+    assert(
+      label.visible && label.mapped && label.text.includes(state.expected),
+      `No-value ${state.refresh} action is not visible in the mapped popup`,
+    );
   }
 }
 
@@ -169,10 +168,14 @@ export async function checkNoValueError(settings: Gio.Settings, demoRows: string
         child instanceof PopupMenu.PopupSubMenuMenuItem,
     );
   assert(details !== undefined, "No-value native details submenu unavailable");
-  renderStates(menu, label, details);
-  renderOffline(menu, label, details);
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "no-value popup mapping");
+  renderStates(label, details);
+  renderOffline(menu, label, details);
+  assert(
+    label.visible && label.mapped && label.text.includes("Offline · resumes when connected"),
+    "Offline no-value status is not visibly mapped",
+  );
   assert(
     containsLabel(menu.actor, "No valid rate; conversion unavailable"),
     "Calculator unavailable hint missing",

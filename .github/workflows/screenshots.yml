@@ -10,6 +10,7 @@ on:
       - test/shell/capture-state-cases.ts
       - test/shell/capture-layout-cases.ts
       - test/shell/capture-no-rate-cases.ts
+      - test/shell/locale-popup-smoke.ts
       - test/shell/indicator-access.ts
       - test/shell/frankfurter-indicator-smoke.ts
       - test/shell/shell-smoke.ts
