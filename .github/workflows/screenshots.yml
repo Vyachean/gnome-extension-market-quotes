@@ -7,11 +7,16 @@ on:
       - .github/workflows/screenshots.yml
       - test/shell/Dockerfile
       - test/shell/capture-screenshots.ts
+      - test/shell/capture-state-cases.ts
+      - test/shell/capture-layout-cases.ts
+      - test/shell/capture-no-rate-cases.ts
+      - test/shell/indicator-access.ts
       - test/shell/frankfurter-indicator-smoke.ts
       - test/shell/shell-smoke.ts
       - test/shell/assert.ts
       - test/shell/capture-boundary.ts
       - src/market-indicator.ts
+      - src/market-indicator-popup.ts
       - src/indicator-display.ts
       - src/poll-loop.ts
       - src/api-service.ts
@@ -93,6 +98,11 @@ jobs:
               # of this vertical padding; its top edge is at the monitor edge.
               'panel.png': (128, 88),
               'popup.png': (40, 30),
+              'popup-20m-40m.png': (40, 30),
+              'popup-19m-5h41.png': (40, 30),
+              'popup-no-value-offline.png': (40, 30),
+              'popup-details-diagnostic.png': (40, 30),
+              'popup-reference-date.png': (40, 30),
               'panel-stale.png': (128, 88),
               'popup-stale.png': (40, 30),
               'panel-recovered.png': (128, 88),
@@ -135,7 +145,10 @@ jobs:
               return metadata
 
           for name in (
-              'panel.png', 'popup.png', 'panel-stale.png', 'popup-stale.png',
+              'panel.png', 'popup.png', 'popup-20m-40m.png', 'popup-19m-5h41.png',
+              'popup-no-value-offline.png', 'popup-details-diagnostic.png',
+              'popup-reference-date.png',
+              'panel-stale.png', 'popup-stale.png',
               'panel-recovered.png', 'popup-recovered.png', 'preferences.png',
           ):
               first_dir = Path('artifacts/screenshots/run-1')

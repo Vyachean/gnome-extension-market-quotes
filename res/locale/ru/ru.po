@@ -161,8 +161,8 @@ msgstr "Подробности"
 msgid "Discard and reload"
 msgstr "Отменить и перезагрузить"
 
-msgid "Earliest attempt ≈%s"
-msgstr "Раньше всего ≈%s"
+msgid "Next attempt ≈in %s"
+msgstr "След. попытка ≈через %s"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Введите целое число в выбранной единице измерения."
@@ -269,6 +269,21 @@ msgstr "Нет совпадений"
 
 msgid "No matching suggestions. Enter a value manually."
 msgstr "Подходящих подсказок нет. Введите значение вручную."
+
+msgid "Offline · resumes when connected"
+msgstr "Нет сети · продолжится при подключении"
+
+msgid "Refreshing first quote"
+msgstr "Получение первого курса"
+
+msgid "First quote queued"
+msgstr "Первый курс в очереди"
+
+msgid "Waiting for provider cooldown"
+msgstr "Ожидание паузы провайдера"
+
+msgid "Waiting for first quote"
+msgstr "Ожидание первого курса"
 
 msgid "No valid rate; conversion unavailable"
 msgstr "Нет действующего курса; пересчёт недоступен"
@@ -562,12 +577,6 @@ msgstr "секунд"
 
 #~ msgid "Waiting for another quote request"
 #~ msgstr "Ожидание другого запроса котировки"
-
-#~ msgid "Waiting for first quote"
-#~ msgstr "Ожидание первой котировки"
-
-#~ msgid "Waiting for provider cooldown"
-#~ msgstr "Ожидание паузы провайдера"
 
 #~ msgid "less than a minute"
 #~ msgstr "меньше минуты"

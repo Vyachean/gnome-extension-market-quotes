@@ -12,7 +12,9 @@ import {
   closePopup,
   containsLabel,
   assertPopupTiming,
+  actorBounds,
   isCaptureMenu,
+  unionBounds,
   type CaptureMenu,
   countEntries,
   sleep,
@@ -66,15 +68,24 @@ function dismissOverlays(): void {
   Main.overview.hide();
   clearNotifications();
 }
-export async function capturePopup(menu: CaptureMenu, name = "popup.png"): Promise<void> {
+export async function capturePopup(
+  menu: CaptureMenu,
+  name = "popup.png",
+  requireTiming = true,
+  additionalActors: Clutter.Actor[] = [],
+): Promise<void> {
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "quote popup mapping");
   await sleep(500);
-  assertPopupTiming(menu.actor);
+  if (requireTiming) {
+    assertPopupTiming(menu.actor);
+  }
   assert(countEntries(menu.actor) === 2, "Quote popup is missing its two calculator fields");
-  const [x, y] = menu.actor.get_transformed_position();
-  const [width, height] = menu.actor.get_transformed_size();
-  const bounds = { height, width, x, y };
+  const bounds = unionBounds([
+    actorBounds(menu.actor),
+    ...additionalActors.map((actor) => actorBounds(actor)),
+  ]);
+  const { height, width } = bounds;
   const { crop, visibleTarget } = contextualCrop(bounds, 80, 50);
   console.info(
     `popup settled geometry ${JSON.stringify({
@@ -90,6 +101,10 @@ export async function capturePopup(menu: CaptureMenu, name = "popup.png"): Promi
     "Quote popup is not visibly mapped",
   );
   assert(width > 0 && height > 0, "Quote popup has empty transformed bounds");
+  assert(
+    additionalActors.every((actor) => actor.visible && actor.mapped),
+    "An additional popup capture actor is not visible",
+  );
   capturePanelClock();
   await captureRegion(
     name,

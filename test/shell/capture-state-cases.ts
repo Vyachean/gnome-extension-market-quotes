@@ -3,9 +3,13 @@ import type Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
 import { capturePanel, capturePopup } from "./capture-screenshots.js";
+import { checkScheduledLayout } from "./capture-layout-cases.js";
+import { checkNoValueError } from "./capture-no-rate-cases.js";
+import { xdotool } from "./xdotool.js";
 import {
   closePopup,
   containsLabel,
@@ -49,28 +53,129 @@ function panelIcon(button: Clutter.Actor): St.Icon {
   return icon;
 }
 
-async function checkNoValueError(settings: Gio.Settings, demoRows: string[]): Promise<void> {
-  settings.set_strv("indicators", [
-    ...demoRows,
-    JSON.stringify({ api: "coinbase", base: "ETH", format: "{b}/{q} {v}", quote: "USD" }),
+function findLabel(
+  actor: Clutter.Actor,
+  predicate: (label: St.Label) => boolean,
+): St.Label | undefined {
+  if (actor instanceof St.Label && predicate(actor)) {
+    return actor;
+  }
+  for (const child of actor.get_children()) {
+    if (child instanceof St.Widget) {
+      const found = findLabel(child, predicate);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+  }
+  return undefined;
+}
+
+function assertHealthyCompactLayout(menu: CaptureMenu): number {
+  const { width } = menu.actor;
+  const statusLabel = findLabel(menu.actor, (label) => label.text.includes("Coinbase USD/GEL"));
+  assert(statusLabel !== undefined, "Healthy quote primary row is unavailable");
+  assert(
+    statusLabel.clutter_text.get_layout().get_line_count() <= 3,
+    "Healthy primary quote exceeds three lines",
+  );
+  assert(statusLabel.height <= 72, "Healthy primary quote exceeds compact height bound");
+  assert(containsLabel(menu.actor, "Quote details"), "Persistent quote details row is unavailable");
+  return width;
+}
+
+function entryText(entry: St.Entry): string {
+  return entry.text;
+}
+
+async function activateDetails(
+  menu: CaptureMenu,
+  expected: string,
+): Promise<PopupMenu.PopupSubMenuMenuItem> {
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "native details popup");
+  const disclosure = findLabel(menu.actor, (label) => label.text === "Quote details");
+  assert(disclosure !== undefined, "Native details disclosure unavailable");
+  const actor = disclosure.get_parent()?.get_parent();
+  assert(actor instanceof St.Widget, "Native disclosure actor unavailable");
+  actor.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === actor,
+    "native details keyboard focus",
+  );
+  await xdotool("key", "Return");
+  await waitUntil(() => containsLabel(menu.actor, expected), "native keyboard details activation");
+  const details = menu.box
+    .get_children()
+    .find(
+      (child): child is PopupMenu.PopupSubMenuMenuItem =>
+        child instanceof PopupMenu.PopupSubMenuMenuItem,
+    );
+  assert(details !== undefined && details.menu.isOpen, "Native details submenu did not open");
+  return details;
+}
+
+async function captureReferenceDate(menu: CaptureMenu): Promise<void> {
+  const details = await activateDetails(menu, "Reference rate date: 2026-12-18");
+  await capturePopup(menu, "popup-reference-date.png", false, [details.menu.actor]);
+}
+
+async function checkExpandedDetails(
+  indicator: ReturnType<typeof liveIndicator>,
+  menu: CaptureMenu,
+  base: St.Entry,
+  quote: St.Entry,
+): Promise<void> {
+  indicator.onUpdateError(new Error(`fixture${"x".repeat(505)}`));
+  const detailsMenu = await activateDetails(menu, "fixture");
+  const [popupX, popupY] = menu.actor.get_transformed_position();
+  const [popupWidth, popupHeight] = menu.actor.get_transformed_size();
+  const [detailsX, detailsY] = detailsMenu.menu.actor.get_transformed_position();
+  const [detailsWidth, detailsHeight] = detailsMenu.menu.actor.get_transformed_size();
+  assert(
+    Main.layoutManager.monitors.some(
+      (monitor) =>
+        popupX >= monitor.x &&
+        popupY >= monitor.y &&
+        popupX + popupWidth <= monitor.x + monitor.width &&
+        popupY + popupHeight <= monitor.y + monitor.height &&
+        detailsX >= monitor.x &&
+        detailsY >= monitor.y &&
+        detailsX + detailsWidth <= monitor.x + monitor.width &&
+        detailsY + detailsHeight <= monitor.y + monitor.height,
+    ),
+    "Expanded 512-character diagnostic exceeds monitor bounds",
+  );
+  base.text = "3";
+  base.clutter_text.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator focus after details activation",
+  );
+  assert(
+    base.text === "3" && quote.text.startsWith("8.16"),
+    "Details activation changed calculator input",
+  );
+  await capturePopup(menu, "popup-details-diagnostic.png", false, [detailsMenu.menu.actor]);
+  const expandedDetails = await activateDetails(menu, "fixture");
+  indicator.onUpdatePriceData([
+    {
+      date: new Date("2026-12-18T12:20:00Z"),
+      observedAt: new Date("2026-12-18T00:00:00Z"),
+      value: 2.72,
+    },
   ]);
   await waitUntil(
-    () => Main.panel.statusArea["market-quotes-indicator-2"] instanceof St.Widget,
-    "fresh no-value indicator",
+    () => !expandedDetails.menu.isOpen && !expandedDetails.actor.visible,
+    "removed diagnostics close the expanded disclosure",
   );
-  const empty = liveIndicator(2);
-  empty.onUpdateError(new Error("fixture failure"));
-  const emptyButton = Main.panel.statusArea["market-quotes-indicator-2"];
   assert(
-    emptyButton instanceof St.Widget && !panelIcon(emptyButton).visible,
-    "No-value error did not use warning state",
+    Shell.Global.get().stage.get_key_focus() === expandedDetails.actor.get_parent(),
+    "Removed details did not keep focus in the parent menu",
   );
-  assert(containsLabel(emptyButton, "⚠"), "No-value error is not distinct from retained quote");
-  settings.set_strv("indicators", demoRows);
-  await waitUntil(
-    () => Main.panel.statusArea["market-quotes-indicator-2"] === undefined,
-    "no-value fixture removal",
-  );
+  assert(entryText(base) === "3", "Quote update changed the user's calculator input");
+  assert(!containsLabel(menu.actor, "fixture"), "Recovered details retained removed diagnostics");
+  await captureReferenceDate(menu);
 }
 
 export async function captureStateCases(
@@ -90,6 +195,8 @@ export async function captureStateCases(
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator fields unavailable");
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
+  const healthyWidth = assertHealthyCompactLayout(menu);
+  await checkScheduledLayout(menu);
   base.text = "2";
   base.clutter_text.grab_key_focus();
   await waitUntil(
@@ -114,7 +221,7 @@ export async function captureStateCases(
   assert(containsLabel(menu.actor, "Updated "), "Stale popup omits receipt age");
   assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
   assert(
-    containsLabel(menu.actor, "Earliest attempt ≈") ||
+    containsLabel(menu.actor, "Next attempt ≈in ") ||
       containsLabel(menu.actor, "updates resume when connected") ||
       containsLabel(menu.actor, "Waiting for"),
     "Stale popup omits schedule state",
@@ -125,6 +232,7 @@ export async function captureStateCases(
     "Retained error popup omits automatic retry state",
   );
   assert(!containsLabel(menu.actor, "⚠"), "Retained error lost neutral icon state");
+  assert(menu.actor.width === healthyWidth, "Retained timing update changed popup width");
   const amountBeforeRecovery = base.text;
   indicator.onUpdatePriceData([{ date: new Date("2026-12-18T12:20:00Z"), value: 2.72 }]);
   await sleep(100);
@@ -133,7 +241,9 @@ export async function captureStateCases(
     base.text === amountBeforeRecovery && quote.text.startsWith("5.44"),
     "Recovery lost amount or calculator conversion",
   );
+  assert(menu.actor.width === healthyWidth, "Recovered timing update changed popup width");
   await capturePanel("panel-recovered.png", [button, crypto]);
   await capturePopup(menu, "popup-recovered.png");
+  await checkExpandedDetails(indicator, menu, base, quote);
   await checkNoValueError(settings, demoRows);
 }

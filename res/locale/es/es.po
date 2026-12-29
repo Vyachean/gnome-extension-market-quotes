@@ -162,8 +162,8 @@ msgstr "Detalles"
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
-msgid "Earliest attempt ≈%s"
-msgstr "Primer intento ≈%s"
+msgid "Next attempt ≈in %s"
+msgstr "Próximo intento ≈en %s"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Introduce un número entero en la unidad seleccionada."
@@ -275,6 +275,21 @@ msgstr "Sin coincidencias"
 
 msgid "No matching suggestions. Enter a value manually."
 msgstr "No hay sugerencias coincidentes. Introduce un valor manualmente."
+
+msgid "Offline · resumes when connected"
+msgstr "Sin conexión · se reanudará al conectar"
+
+msgid "Refreshing first quote"
+msgstr "Actualizando la primera cotización"
+
+msgid "First quote queued"
+msgstr "Primera cotización en cola"
+
+msgid "Waiting for provider cooldown"
+msgstr "Esperando la pausa del proveedor"
+
+msgid "Waiting for first quote"
+msgstr "Esperando la primera cotización"
 
 msgid "No valid rate; conversion unavailable"
 msgstr "No hay un tipo válido; conversión no disponible"
@@ -567,12 +582,6 @@ msgstr "segundos"
 
 #~ msgid "Waiting for another quote request"
 #~ msgstr "Esperando otra solicitud de cotización"
-
-#~ msgid "Waiting for first quote"
-#~ msgstr "Esperando el primer tipo"
-
-#~ msgid "Waiting for provider cooldown"
-#~ msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
 #~ msgid "less than a minute"
 #~ msgstr "menos de un minuto"

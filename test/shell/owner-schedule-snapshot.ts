@@ -53,7 +53,7 @@ export function assertTwentyMinuteSnapshots(
     20 * 60_000 + 1,
   );
   assert(
-    popup.includes("Updated 20 min ago\nEarliest attempt ≈40 min"),
+    popup.includes("Updated 20 min ago\nNext attempt ≈in 40 min"),
     "Popup did not render deterministic 40 minute schedule",
   );
   const gel = formatQuotePopup(
@@ -76,8 +76,5 @@ export function assertTwentyMinuteSnapshots(
     },
     20 * 60_000 + 1,
   );
-  assert(
-    gel.includes("Updated 19 min ago\nEarliest attempt ≈5 h 41 min"),
-    "USD/GEL timing changed",
-  );
+  assert(gel.includes("Updated 19 min ago\nNext attempt ≈in 5 h 41 min"), "USD/GEL timing changed");
 }

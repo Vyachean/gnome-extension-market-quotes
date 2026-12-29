@@ -153,7 +153,7 @@ msgid "Discard and reload"
 msgstr ""
 
 #, javascript-format
-msgid "Earliest attempt ≈%s"
+msgid "Next attempt ≈in %s"
 msgstr ""
 
 msgid "Enter a whole number in the selected unit."
@@ -256,6 +256,21 @@ msgid "No matches"
 msgstr ""
 
 msgid "No matching suggestions. Enter a value manually."
+msgstr ""
+
+msgid "Offline · resumes when connected"
+msgstr ""
+
+msgid "Refreshing first quote"
+msgstr ""
+
+msgid "First quote queued"
+msgstr ""
+
+msgid "Waiting for provider cooldown"
+msgstr ""
+
+msgid "Waiting for first quote"
 msgstr ""
 
 msgid "No valid rate; conversion unavailable"

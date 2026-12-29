@@ -89,5 +89,9 @@ export function renderQuotePopup(state: PopupQuoteState): void {
     row.label.accessible_name = detail;
     row.actor.visible = detail !== "";
   }
+  if (details.length === 0 && state.detailsMenu.menu.isOpen) {
+    state.detailsMenu.menu.close();
+    state.detailsMenu.actor.get_parent()?.grab_key_focus();
+  }
   state.detailsMenu.actor.visible = details.length > 0;
 }

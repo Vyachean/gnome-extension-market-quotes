@@ -162,8 +162,8 @@ msgstr "Details"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
-msgid "Earliest attempt ≈%s"
-msgstr "Frühester Versuch ≈%s"
+msgid "Next attempt ≈in %s"
+msgstr "Nächster Versuch ≈in %s"
 
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
@@ -274,6 +274,21 @@ msgstr "Keine Treffer"
 
 msgid "No matching suggestions. Enter a value manually."
 msgstr "Keine passenden Vorschläge. Geben Sie einen Wert manuell ein."
+
+msgid "Offline · resumes when connected"
+msgstr "Offline · wird bei Verbindung fortgesetzt"
+
+msgid "Refreshing first quote"
+msgstr "Ersten Kurs abrufen"
+
+msgid "First quote queued"
+msgstr "Erster Kurs vorgemerkt"
+
+msgid "Waiting for provider cooldown"
+msgstr "Warte auf Anbieterpause"
+
+msgid "Waiting for first quote"
+msgstr "Warte auf ersten Kurs"
 
 msgid "No valid rate; conversion unavailable"
 msgstr "Kein gültiger Kurs; Umrechnung nicht verfügbar"
@@ -574,12 +589,6 @@ msgstr "Sekunden"
 
 #~ msgid "Waiting for another quote request"
 #~ msgstr "Warten auf eine andere Kursabfrage"
-
-#~ msgid "Waiting for first quote"
-#~ msgstr "Warte auf den ersten Kurs"
-
-#~ msgid "Waiting for provider cooldown"
-#~ msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
 #~ msgid "less than a minute"
 #~ msgstr "weniger als eine Minute"

@@ -59,6 +59,21 @@ export interface SchedulePresentation {
 /** Derive the primary status from data and request state without treating age as failure. */
 export function quoteStatus(state: QuotePresentation, gettext: (text: string) => string): string {
   if (!state.hasRate) {
+    if (state.refresh === "offline") {
+      return gettext("Offline · resumes when connected");
+    }
+    if (state.refresh === "loading") {
+      return gettext("Refreshing first quote");
+    }
+    if (state.refresh === "queued") {
+      return gettext("First quote queued");
+    }
+    if (state.refresh === "cooldown") {
+      return gettext("Waiting for provider cooldown");
+    }
+    if (state.refresh === "waiting") {
+      return gettext("Waiting for first quote");
+    }
     return gettext("No valid rate; conversion unavailable");
   }
   if (state.refresh === "offline") {
@@ -158,7 +173,7 @@ function healthyTiming(
     return updated;
   }
   const next = duration(wait, gettext, true);
-  const earliest = gettext("Earliest attempt ≈%s").replace("%s", next);
+  const earliest = gettext("Next attempt ≈in %s").replace("%s", next);
   return age === undefined
     ? earliest
     : `${gettext("Updated %s ago").replace("%s", age)}\n${earliest}`;
@@ -173,7 +188,7 @@ function scheduleTiming(schedule: SchedulePresentation, gettext: (text: string) 
   }
   const wait = Math.max(schedule.dueIn, schedule.deadlineIn, schedule.cooldownIn);
   return wait > 0
-    ? gettext("Earliest attempt ≈%s").replace("%s", duration(wait, gettext, true))
+    ? gettext("Next attempt ≈in %s").replace("%s", duration(wait, gettext, true))
     : "";
 }
 

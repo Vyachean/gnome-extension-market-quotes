@@ -46,10 +46,10 @@ await it("distinguishes current, delayed, retrying, queued, offline and unavaila
   );
   assert.strictEqual(
     quoteStatus(
-      { hasError: true, hasRate: false, refresh: "idle", stale: false },
+      { hasError: true, hasRate: false, refresh: "offline", stale: false },
       (value) => value,
     ),
-    "No valid rate; conversion unavailable",
+    "Offline · resumes when connected",
   );
 });
 
@@ -77,7 +77,7 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
   );
   assert.match(text, /^Coinbase BTC\/USD\n/u);
   assert.equal(text.includes("BTC/USD · BTC/USD"), false);
-  assert.match(text, /Updated 10 min ago\nEarliest attempt ≈15 min/u);
+  assert.match(text, /Updated 10 min ago\nNext attempt ≈in 15 min/u);
   assert.doesNotMatch(text, /Rate is current|Receipt time|Last successful update/u);
   const details = formatQuotePopupDetails(
     receipt,
@@ -108,7 +108,7 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
     offlineSchedule,
     610_000,
   );
-  assert.match(offline, /No valid rate; conversion unavailable/u);
+  assert.match(offline, /Offline · resumes when connected/u);
   assert.doesNotMatch(offline, /Updated|attempt/u);
 });
 
@@ -204,7 +204,7 @@ await it("keeps cooldown visible and uses its earliest scheduler opportunity", (
     1,
   );
   assert.match(popup, /waiting for provider cooldown/u);
-  assert.match(popup, /Earliest attempt ≈5 min/u);
+  assert.match(popup, /Next attempt ≈in 5 min/u);
 });
 
 await it("uses translated duration templates and message order", () => {
@@ -212,7 +212,7 @@ await it("uses translated duration templates and message order", () => {
     "%d h": "h %d",
     "%d h %d min": "h %d y min %d",
     "%d min": "min %d",
-    "Earliest attempt ≈%s": "próximo intento ≈%s",
+    "Next attempt ≈in %s": "próximo intento ≈en %s",
     "Updated %s ago": "hace %s",
   };
   const translated = (value: string): string => translations[value] ?? value;
@@ -235,7 +235,7 @@ await it("uses translated duration templates and message order", () => {
     },
     610_000,
   );
-  assert.match(text, /hace min 10\npróximo intento ≈min 2/u);
+  assert.match(text, /hace min 10\npróximo intento ≈en min 2/u);
 });
 
 await it("floors elapsed age, rounds estimates up, and waits when no schedule is known", () => {
@@ -279,7 +279,7 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     schedule(1, 3_241_000),
     2,
   );
-  assert.match(estimate, /Earliest attempt ≈55 min/u);
+  assert.match(estimate, /Next attempt ≈in 55 min/u);
   const unknownSchedule = formatQuotePopup(
     "Provider",
     { hasError: false, hasRate: true, refresh: "idle", stale: false },
