@@ -1,9 +1,15 @@
 import type Clutter from "gi://Clutter";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-import { renderQuotePopup } from "../../src/market-indicator-popup.js";
+import type { PopupRenderSeam } from "./fixture-transport.js";
 import { capturePopup } from "./capture-screenshots.js";
 import { assert } from "./assert.js";
-import { isCaptureMenu, sleep, waitUntil } from "./capture-boundary.js";
+import {
+  assertActorsWithinMonitor,
+  isCaptureMenu,
+  sleep,
+  waitUntil,
+  type CaptureMenu,
+} from "./capture-boundary.js";
 import St from "gi://St";
 
 export function findLabel(
@@ -24,6 +30,88 @@ export function findLabel(
   return undefined;
 }
 
+export function matchingLabels(actor: Clutter.Actor, prefix: string): St.Label[] {
+  const found = actor instanceof St.Label && actor.text.startsWith(prefix) ? [actor] : [];
+  return [
+    ...found,
+    ...actor
+      .get_children()
+      .filter((child): child is St.Widget => child instanceof St.Widget)
+      .flatMap((child) => matchingLabels(child, prefix)),
+  ];
+}
+
+export function assertVisibleLabel(actor: Clutter.Actor, expected: string, message: string): void {
+  const label = findLabel(actor, (candidate) => candidate.text.includes(expected));
+  assert(label !== undefined && label.visible && label.mapped, message);
+}
+
+export function assertSingleDetail(
+  actor: Clutter.Actor,
+  prefix: string,
+  context: string,
+  expected?: string,
+): void {
+  const labels = matchingLabels(actor, prefix);
+  assert(labels.length === 1, `${context}: expected one ${prefix} actor, found ${labels.length}`);
+  assert(
+    labels[0] !== undefined &&
+      labels[0].visible &&
+      labels[0].mapped &&
+      (expected === undefined || labels[0].text === expected),
+    `${context}: ${prefix} is not the single current visible detail`,
+  );
+}
+
+export function assertExpandedError(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  menu: CaptureMenu,
+  receipt: Date,
+): void {
+  const diagnostic = findLabel(details.menu.actor, (label) => label.text.includes("fixture"));
+  assert(
+    diagnostic !== undefined && diagnostic.visible && diagnostic.mapped,
+    "Expanded diagnostic content is not visibly mapped",
+  );
+  assertSingleDetail(
+    details.menu.actor,
+    "Receipt time:",
+    "diagnostic state",
+    `Receipt time: ${receipt.toLocaleString()}`,
+  );
+  assertSingleDetail(
+    details.menu.actor,
+    "Reference rate date:",
+    "diagnostic state",
+    "Reference rate date: 2026-12-18",
+  );
+  assertSingleDetail(details.menu.actor, "fixture", "diagnostic state");
+  assertActorsWithinMonitor(
+    [menu.actor, details.menu.actor],
+    "Expanded 512-character diagnostic exceeds monitor bounds",
+  );
+}
+
+export function assertRecoveredDetails(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  receipt: Date,
+  base: St.Entry,
+): void {
+  const receiptText = `Receipt time: ${receipt.toLocaleString()}`;
+  assertSingleDetail(details.menu.actor, "Receipt time:", "recovered state", receiptText);
+  assertSingleDetail(
+    details.menu.actor,
+    "Reference rate date:",
+    "recovered state",
+    "Reference rate date: 2026-12-18",
+  );
+  assert(
+    matchingLabels(details.menu.actor, "fixture").length === 0,
+    "Recovery left a hidden diagnostic actor",
+  );
+  assert(base.text === "3", "Quote update changed the user's calculator input");
+}
+
 export function containsActor(root: Clutter.Actor, target: Clutter.Actor): boolean {
   return root === target || root.get_children().some((child) => containsActor(child, target));
 }
@@ -39,13 +127,15 @@ interface TimingCase {
 }
 
 function renderTimingState(
+  renderer: PopupRenderSeam,
   statusLabel: St.Label,
   details: PopupMenu.PopupSubMenuMenuItem,
   item: TimingCase,
   age: number,
   due: number,
-): void {
-  renderQuotePopup({
+): Date {
+  const receipt = new Date(Date.now() - age);
+  renderer.renderQuotePopup({
     detailsMenu: details,
     error: undefined,
     gettext: (text) => text,
@@ -53,7 +143,7 @@ function renderTimingState(
     observedAt: undefined,
     provider: item.provider,
     rate: 61_234.5,
-    receipt: new Date(Date.now() - age),
+    receipt,
     refresh: "idle",
     schedule: {
       cadence: age + due,
@@ -68,9 +158,48 @@ function renderTimingState(
     },
     stale: false,
   });
+  const detailRows = details.menu.box
+    .get_children()
+    .filter((child) => child instanceof PopupMenu.PopupMenuItem);
+  const receiptRows = detailRows.filter(
+    (child) =>
+      child instanceof PopupMenu.PopupMenuItem && child.label.text.startsWith("Receipt time:"),
+  );
+  assert(detailRows.length === 3, `${item.name}: duplicate or missing detail row actors`);
+  assert(receiptRows.length === 1, `${item.name}: receipt row count is not one`);
+  assert(
+    receiptRows[0] instanceof PopupMenu.PopupMenuItem &&
+      receiptRows[0].label.text === `Receipt time: ${receipt.toLocaleString()}` &&
+      receiptRows[0].actor.visible,
+    `${item.name}: visible receipt does not match current synthetic receipt`,
+  );
+  return receipt;
 }
 
-async function captureTimingCase(item: TimingCase): Promise<void> {
+async function assertMappedReceipt(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  receipt: Date,
+  name: string,
+): Promise<void> {
+  details.menu.open();
+  await waitUntil(
+    () => details.menu.isOpen && details.menu.actor.mapped,
+    `${name} details mapping`,
+  );
+  const rows = matchingLabels(details.menu.actor, "Receipt time:");
+  assert(rows.length === 1, `${name}: duplicate mapped receipt rows`);
+  assert(
+    rows[0] !== undefined &&
+      rows[0].visible &&
+      rows[0].mapped &&
+      rows[0].text === `Receipt time: ${receipt.toLocaleString()}`,
+    `${name}: mapped receipt does not match current synthetic receipt`,
+  );
+  details.menu.close();
+  await waitUntil(() => !details.menu.isOpen, `${name} details close`);
+}
+
+async function captureTimingCase(item: TimingCase, renderer: PopupRenderSeam): Promise<void> {
   const candidate: unknown = Reflect.get(item.button, "menu");
   assert(isCaptureMenu(candidate), `${item.provider} native quote menu unavailable`);
   const menu = candidate;
@@ -82,7 +211,8 @@ async function captureTimingCase(item: TimingCase): Promise<void> {
   assert(details instanceof PopupMenu.PopupSubMenuMenuItem, "Native details submenu unavailable");
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, `${item.provider} timing popup mapping`);
-  renderTimingState(statusLabel, details, item, item.age, item.due);
+  const receipt = renderTimingState(renderer, statusLabel, details, item, item.age, item.due);
+  await assertMappedReceipt(details, receipt, item.name);
   await sleep(500);
   assert(
     statusLabel.visible && statusLabel.mapped && statusLabel.text.includes(item.expected),
@@ -101,7 +231,15 @@ async function captureTimingCase(item: TimingCase): Promise<void> {
     () => menu.isOpen && menu.actor.mapped,
     `${item.provider} ordinary timing tick popup mapping`,
   );
-  renderTimingState(statusLabel, details, item, item.age + 60_000, item.due - 60_000);
+  const nextReceipt = renderTimingState(
+    renderer,
+    statusLabel,
+    details,
+    item,
+    item.age + 60_000,
+    item.due - 60_000,
+  );
+  await assertMappedReceipt(details, nextReceipt, `${item.name} tick`);
   await sleep(500);
   assert(
     statusLabel.text.includes(item.nextTickExpected),
@@ -117,6 +255,7 @@ async function captureTimingCase(item: TimingCase): Promise<void> {
 export async function checkScheduledLayout(
   cryptoButton: Clutter.Actor,
   usdGelButton: Clutter.Actor,
+  renderer: PopupRenderSeam,
 ): Promise<void> {
   const cases: TimingCase[] = [
     {
@@ -140,6 +279,6 @@ export async function checkScheduledLayout(
   ];
   for (const item of cases) {
     // oxlint-disable-next-line eslint/no-await-in-loop
-    await captureTimingCase(item);
+    await captureTimingCase(item, renderer);
   }
 }

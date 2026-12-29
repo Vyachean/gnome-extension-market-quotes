@@ -24,7 +24,11 @@ import { contextualCrop } from "./contextual-crop.js";
 import { installVirtualWallClock } from "./virtual-wall-clock.js";
 import { captureStateCases } from "./capture-state-cases.js";
 import { liveIndicator } from "./indicator-access.js";
-import { installFixtureTransport, loadInstalledHttpSeam } from "./fixture-transport.js";
+import {
+  installFixtureTransport,
+  loadInstalledHttpSeam,
+  loadInstalledPopupRenderer,
+} from "./fixture-transport.js";
 import { ensureOnline, installedExtensionPath } from "./installed-extension.js";
 const UUID = "market-quotes@vyachean.github.io";
 const DEMO_INDICATORS = [
@@ -268,6 +272,7 @@ export async function run(): Promise<void> {
       await loadInstalledHttpSeam(installedExtensionPath()),
     );
     try {
+      const renderer = await loadInstalledPopupRenderer(installedExtensionPath());
       ensureOnline();
       await waitUntil(() => transport.requests.length > 0, "online fixture quote request");
       await waitUntil(() => containsLabel(button, "USD/GEL 2.72"), "fixture quote history update");
@@ -276,6 +281,7 @@ export async function run(): Promise<void> {
         crypto,
         menuValue,
         new Gio.Settings({ schema_id: "org.gnome.shell.extensions.market-quotes" }),
+        renderer,
       );
     } finally {
       transport.uninstall();

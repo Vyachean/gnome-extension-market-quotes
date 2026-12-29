@@ -5,8 +5,9 @@ import Gettext from "gettext";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-import { renderQuotePopup } from "../../src/market-indicator-popup.js";
 import { assert } from "./assert.js";
+import { installedExtensionPath } from "./installed-extension.js";
+import { loadInstalledPopupRenderer, type PopupRenderSeam } from "./fixture-transport.js";
 
 const localeDirectory = GLib.getenv("MARKET_QUOTES_LOCALE_DIRECTORY");
 const language = GLib.getenv("MARKET_QUOTES_TEST_LANGUAGE");
@@ -66,17 +67,59 @@ function findLabel(actor: Clutter.Actor, text: string): St.Label | undefined {
   return undefined;
 }
 
+function labelsStartingWith(actor: Clutter.Actor, text: string): St.Label[] {
+  const matches = actor instanceof St.Label && actor.text.startsWith(text) ? [actor] : [];
+  return [
+    ...matches,
+    ...actor
+      .get_children()
+      .filter((child): child is St.Widget => child instanceof St.Widget)
+      .flatMap((child) => labelsStartingWith(child, text)),
+  ];
+}
+
+function assertOneMappedDetail(actor: Clutter.Actor, prefix: string, exact: string): void {
+  const matches = labelsStartingWith(actor, prefix);
+  assert(matches.length === 1, `${activeLanguage}: duplicate ${prefix} actors`);
+  assert(
+    matches[0]?.text === exact && matches[0].visible && matches[0].mapped,
+    `${activeLanguage}: ${prefix} does not match current mapped detail`,
+  );
+}
+
+function assertLocalizedReceipt(details: PopupMenu.PopupSubMenuMenuItem, receipt: Date): void {
+  const receiptLabel = translate("Receipt time");
+  assertOneMappedDetail(
+    details.menu.actor,
+    `${receiptLabel}:`,
+    `${receiptLabel}: ${receipt.toLocaleString()}`,
+  );
+}
+
+async function inspectMappedDetails(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  receipt: Date,
+): Promise<void> {
+  details.menu.open();
+  await sleep(250);
+  assertLocalizedReceipt(details, receipt);
+  const label = translate("Reference rate date");
+  assertOneMappedDetail(details.menu.actor, `${label}:`, `${label}: 2026-12-18`);
+}
+
 async function checkLongTiming(
+  renderer: PopupRenderSeam,
   status: St.Label,
   details: PopupMenu.PopupSubMenuMenuItem,
-): Promise<{ height: number; lineCount: number }> {
+): Promise<{ height: number; lineCount: number; receipt: Date }> {
   const localizedMinute = (value: number): string =>
     localizedTemplate("%d min", false).replace("%d", String(value));
   const localizedHourMinute = localizedTemplate("%d h %d min", false)
     .replace("%d", "5")
     .replace("%d", "41");
   const longAge = localizedMinute(19);
-  renderQuotePopup({
+  const receipt = new Date(Date.now() - 19 * 60_000);
+  renderer.renderQuotePopup({
     detailsMenu: details,
     error: undefined,
     gettext: translate,
@@ -84,7 +127,7 @@ async function checkLongTiming(
     observedAt: new Date("2026-12-18T00:00:00Z"),
     provider: "Coinbase BTC/USD",
     rate: 61_234.5,
-    receipt: new Date(Date.now() - 19 * 60_000),
+    receipt,
     refresh: "idle",
     schedule: {
       cadence: 6 * 60 * 60_000,
@@ -109,7 +152,11 @@ async function checkLongTiming(
     status.text === expected,
     `${activeLanguage}: localized long age/next text mismatch: ${status.text}`,
   );
-  return { height: status.height, lineCount: status.clutter_text.get_layout().get_line_count() };
+  return {
+    height: status.height,
+    lineCount: status.clutter_text.get_layout().get_line_count(),
+    receipt,
+  };
 }
 
 function assertMappedBounds(
@@ -140,7 +187,7 @@ function assertMappedBounds(
   return { height, lineCount, popupHeight, popupWidth, width };
 }
 
-async function inspectPopup(button: Clutter.Actor): Promise<void> {
+async function inspectPopup(button: Clutter.Actor, renderer: PopupRenderSeam): Promise<void> {
   const menu: unknown = Reflect.get(button, "menu");
   assert(menu instanceof PopupMenu.PopupMenu, `${activeLanguage}: native popup unavailable`);
   const status = findLabel(menu.actor, "Coinbase BTC/USD");
@@ -159,7 +206,7 @@ async function inspectPopup(button: Clutter.Actor): Promise<void> {
   }
   assert(menu.isOpen && menu.actor.mapped, `${activeLanguage}: popup did not map`);
   const receipt = new Date(Date.now() - 20 * 60_000);
-  renderQuotePopup({
+  renderer.renderQuotePopup({
     detailsMenu: details,
     error: undefined,
     gettext: translate,
@@ -184,17 +231,23 @@ async function inspectPopup(button: Clutter.Actor): Promise<void> {
   });
   await sleep(500);
   checkShortTiming(status);
+  await inspectMappedDetails(details, receipt);
   const { height, lineCount, popupHeight, popupWidth, width } = assertMappedBounds(
     menu.actor,
     status,
     activeLanguage,
   );
-  const { height: longHeight, lineCount: longLineCount } = await checkLongTiming(status, details);
+  const {
+    height: longHeight,
+    lineCount: longLineCount,
+    receipt: longReceipt,
+  } = await checkLongTiming(renderer, status, details);
   assert(
     longLineCount <= 3 && longHeight > 0 && longHeight <= 72,
     `${activeLanguage}: long timing allocation failed`,
   );
   const longBounds = assertMappedBounds(menu.actor, status, activeLanguage);
+  assertLocalizedReceipt(details, longReceipt);
   const detailsText = translate("Reference rate date");
   assert(detailsText !== "Reference rate date", `${activeLanguage}: popup catalog did not load`);
   console.info(
@@ -221,7 +274,7 @@ export async function run(): Promise<void> {
     }
     const button = Main.panel.statusArea[settingsKey];
     assert(button instanceof St.Widget, `${activeLanguage}: native indicator missing`);
-    await inspectPopup(button);
+    await inspectPopup(button, await loadInstalledPopupRenderer(installedExtensionPath()));
     settings.set_strv("indicators", original);
   } finally {
     settings.set_strv("indicators", original);

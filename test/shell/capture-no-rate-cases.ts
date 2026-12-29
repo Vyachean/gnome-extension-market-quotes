@@ -3,7 +3,7 @@ import type Clutter from "gi://Clutter";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-import { renderQuotePopup } from "../../src/market-indicator-popup.js";
+import type { PopupRenderSeam } from "./fixture-transport.js";
 import { assert } from "./assert.js";
 import { containsLabel, isCaptureMenu, waitUntil, type CaptureMenu } from "./capture-boundary.js";
 import { liveIndicator } from "./indicator-access.js";
@@ -84,8 +84,12 @@ function nativeStates(): NoRateState[] {
   ];
 }
 
-function renderActualError(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem): void {
-  renderQuotePopup({
+function renderActualError(
+  renderer: PopupRenderSeam,
+  label: St.Label,
+  details: PopupMenu.PopupSubMenuMenuItem,
+): void {
+  renderer.renderQuotePopup({
     detailsMenu: details,
     error: new Error("fixture failure"),
     gettext: (text) => text,
@@ -102,12 +106,27 @@ function renderActualError(label: St.Label, details: PopupMenu.PopupSubMenuMenuI
     label.text.includes("No valid rate; conversion unavailable"),
     "Actual no-rate error omitted the unavailable conversion state",
   );
+  const rows = details.menu.box
+    .get_children()
+    .filter((child) => child instanceof PopupMenu.PopupMenuItem);
+  assert(rows.length === 3, "Actual no-rate error created duplicate detail actors");
+  assert(
+    rows.filter(
+      (child) =>
+        child instanceof PopupMenu.PopupMenuItem && child.label.text.includes("fixture failure"),
+    ).length === 1,
+    "Actual no-rate error diagnostic row count is not one",
+  );
 }
 
-function renderStates(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem): void {
+function renderStates(
+  renderer: PopupRenderSeam,
+  label: St.Label,
+  details: PopupMenu.PopupSubMenuMenuItem,
+): void {
   for (const state of nativeStates()) {
     const { schedule } = state;
-    renderQuotePopup({
+    renderer.renderQuotePopup({
       detailsMenu: details,
       error: undefined,
       gettext: (text) => text,
@@ -137,15 +156,20 @@ function renderStates(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem):
       label.visible && label.mapped && label.text.includes(state.expected),
       `No-value ${state.refresh} action is not visible in the mapped popup`,
     );
+    const rows = details.menu.box
+      .get_children()
+      .filter((child) => child instanceof PopupMenu.PopupMenuItem);
+    assert(rows.length === 3, `No-value ${state.refresh} created duplicate detail actors`);
   }
 }
 
 function renderOffline(
+  renderer: PopupRenderSeam,
   menu: CaptureMenu,
   label: St.Label,
   details: PopupMenu.PopupSubMenuMenuItem,
 ): void {
-  renderQuotePopup({
+  renderer.renderQuotePopup({
     detailsMenu: details,
     error: undefined,
     gettext: (text) => text,
@@ -173,7 +197,11 @@ function renderOffline(
   );
 }
 
-export async function checkNoValueError(settings: Gio.Settings, demoRows: string[]): Promise<void> {
+export async function checkNoValueError(
+  settings: Gio.Settings,
+  demoRows: string[],
+  renderer: PopupRenderSeam,
+): Promise<void> {
   settings.set_strv("indicators", [
     ...demoRows,
     JSON.stringify({ api: "coinbase", base: "ETH", format: "{b}/{q} {v}", quote: "USD" }),
@@ -201,13 +229,13 @@ export async function checkNoValueError(settings: Gio.Settings, demoRows: string
   assert(details !== undefined, "No-value native details submenu unavailable");
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "no-value popup mapping");
-  renderStates(label, details);
-  renderActualError(label, details);
+  renderStates(renderer, label, details);
+  renderActualError(renderer, label, details);
   assert(
     labelsWithText(menu.actor, "No valid rate; conversion unavailable").length >= 2,
     "Actual error does not expose both status and calculator unavailable hint",
   );
-  renderOffline(menu, label, details);
+  renderOffline(renderer, menu, label, details);
   assert(
     label.visible && label.mapped && label.text.includes("Offline · resumes when connected"),
     "Offline no-value status is not visibly mapped",
