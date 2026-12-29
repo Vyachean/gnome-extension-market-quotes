@@ -63,29 +63,51 @@ export function assertSingleDetail(
   );
 }
 
+function assertPersistentDetails(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  receipt: Date,
+  hasReferenceDate: boolean,
+  hasDiagnostic: boolean,
+  context: string,
+): void {
+  const rows = details.menu.box
+    .get_children()
+    .filter((child) => child instanceof PopupMenu.PopupMenuItem);
+  assert(rows.length === 3, `${context}: expected three persistent detail row actors`);
+  const [receiptRow, referenceRow, diagnosticRow] = rows;
+  assert(
+    receiptRow instanceof PopupMenu.PopupMenuItem &&
+      receiptRow.actor.visible &&
+      receiptRow.label.text === `Receipt time: ${receipt.toLocaleString()}`,
+    `${context}: receipt row visibility or value is incorrect`,
+  );
+  assert(
+    referenceRow instanceof PopupMenu.PopupMenuItem &&
+      referenceRow.actor.visible === hasReferenceDate &&
+      referenceRow.label.text === (hasReferenceDate ? "Reference rate date: 2026-12-18" : ""),
+    `${context}: reference date row visibility or value is incorrect`,
+  );
+  assert(
+    diagnosticRow instanceof PopupMenu.PopupMenuItem &&
+      diagnosticRow.actor.visible === hasDiagnostic &&
+      (hasDiagnostic
+        ? diagnosticRow.label.text.startsWith("fixture")
+        : diagnosticRow.label.text === ""),
+    `${context}: diagnostic row visibility or value is incorrect`,
+  );
+}
+
 export function assertExpandedError(
   details: PopupMenu.PopupSubMenuMenuItem,
   menu: CaptureMenu,
   receipt: Date,
 ): void {
-  const diagnostic = findLabel(details.menu.actor, (label) => label.text.includes("fixture"));
-  assert(
-    diagnostic !== undefined && diagnostic.visible && diagnostic.mapped,
+  assertPersistentDetails(details, receipt, false, true, "diagnostic state");
+  assertVisibleLabel(
+    details.menu.actor,
+    "fixture",
     "Expanded diagnostic content is not visibly mapped",
   );
-  assertSingleDetail(
-    details.menu.actor,
-    "Receipt time:",
-    "diagnostic state",
-    `Receipt time: ${receipt.toLocaleString()}`,
-  );
-  assertSingleDetail(
-    details.menu.actor,
-    "Reference rate date:",
-    "diagnostic state",
-    "Reference rate date: 2026-12-18",
-  );
-  assertSingleDetail(details.menu.actor, "fixture", "diagnostic state");
   assertActorsWithinMonitor(
     [menu.actor, details.menu.actor],
     "Expanded 512-character diagnostic exceeds monitor bounds",
@@ -97,18 +119,7 @@ export function assertRecoveredDetails(
   receipt: Date,
   base: St.Entry,
 ): void {
-  const receiptText = `Receipt time: ${receipt.toLocaleString()}`;
-  assertSingleDetail(details.menu.actor, "Receipt time:", "recovered state", receiptText);
-  assertSingleDetail(
-    details.menu.actor,
-    "Reference rate date:",
-    "recovered state",
-    "Reference rate date: 2026-12-18",
-  );
-  assert(
-    matchingLabels(details.menu.actor, "fixture").length === 0,
-    "Recovery left a hidden diagnostic actor",
-  );
+  assertPersistentDetails(details, receipt, true, false, "recovered state");
   assert(base.text === "3", "Quote update changed the user's calculator input");
 }
 
