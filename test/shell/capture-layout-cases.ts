@@ -74,26 +74,29 @@ function assertPersistentDetails(
     .get_children()
     .filter((child) => child instanceof PopupMenu.PopupMenuItem);
   assert(rows.length === 3, `${context}: expected three persistent detail row actors`);
-  const [receiptRow, referenceRow, diagnosticRow] = rows;
+  const expectedDetails = [
+    `Receipt time: ${receipt.toLocaleString()}`,
+    ...(hasReferenceDate ? ["Reference rate date: 2026-12-18"] : []),
+    ...(hasDiagnostic ? ["fixture"] : []),
+  ];
+  const actualRows = rows.map((row) => ({ text: row.label.text, visible: row.actor.visible }));
+  for (const [index, row] of actualRows.entries()) {
+    const expectedText = expectedDetails[index] ?? "";
+    assert(
+      row.visible === (expectedText !== "") &&
+        (expectedText === "fixture"
+          ? row.text.startsWith(expectedText)
+          : row.text === expectedText),
+      `${context}: compact detail row ${index + 1} visibility or value is incorrect`,
+    );
+  }
   assert(
-    receiptRow instanceof PopupMenu.PopupMenuItem &&
-      receiptRow.actor.visible &&
-      receiptRow.label.text === `Receipt time: ${receipt.toLocaleString()}`,
-    `${context}: receipt row visibility or value is incorrect`,
-  );
-  assert(
-    referenceRow instanceof PopupMenu.PopupMenuItem &&
-      referenceRow.actor.visible === hasReferenceDate &&
-      referenceRow.label.text === (hasReferenceDate ? "Reference rate date: 2026-12-18" : ""),
-    `${context}: reference date row visibility or value is incorrect`,
-  );
-  assert(
-    diagnosticRow instanceof PopupMenu.PopupMenuItem &&
-      diagnosticRow.actor.visible === hasDiagnostic &&
-      (hasDiagnostic
-        ? diagnosticRow.label.text.startsWith("fixture")
-        : diagnosticRow.label.text === ""),
-    `${context}: diagnostic row visibility or value is incorrect`,
+    actualRows.filter((row) => row.text.startsWith("Receipt time:")).length === 1 &&
+      actualRows.filter((row) => row.text.startsWith("Reference rate date:")).length ===
+        Number(hasReferenceDate) &&
+      actualRows.filter((row) => row.text.startsWith("fixture")).length === Number(hasDiagnostic) &&
+      actualRows.filter((row) => row.text === "").length === 3 - expectedDetails.length,
+    `${context}: persistent detail content cardinality is incorrect`,
   );
 }
 
