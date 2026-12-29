@@ -77,7 +77,7 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
   );
   assert.match(text, /^Coinbase BTC\/USD\n/u);
   assert.equal(text.includes("BTC/USD · BTC/USD"), false);
-  assert.match(text, /Updated 10 minutes ago · Next attempt ≥15 minutes/u);
+  assert.match(text, /Updated 10 min ago\nEarliest attempt ≈15 min/u);
   assert.doesNotMatch(text, /Rate is current|Receipt time|Last successful update/u);
   const details = formatQuotePopupDetails(
     receipt,
@@ -108,8 +108,8 @@ await it("formats one provider pair with elapsed receipt age and an estimated sc
     offlineSchedule,
     610_000,
   );
-  assert.match(offline, /Offline; updates resume when connected/u);
-  assert.match(offline, /updates resume when connected/u);
+  assert.match(offline, /No valid rate; conversion unavailable/u);
+  assert.doesNotMatch(offline, /Updated|attempt/u);
 });
 
 await it("does not invent an ETA for an active request or queued work", () => {
@@ -134,7 +134,8 @@ await it("does not invent an ETA for an active request or queued work", () => {
     1,
   );
   assert.match(active, /updating now/u);
-  assert.doesNotMatch(active, /Estimated earliest/u);
+  assert.match(active, /Last known rate · updating now\nUpdated <1 min ago/u);
+  assert.doesNotMatch(active, /Earliest attempt/u);
   const queued = formatQuotePopup(
     "Coinbase USD/GEL",
     { hasError: false, hasRate: true, refresh: "queued", stale: false },
@@ -155,7 +156,8 @@ await it("does not invent an ETA for an active request or queued work", () => {
     1,
   );
   assert.match(queued, /refresh queued/u);
-  assert.doesNotMatch(queued, /Estimated earliest/u);
+  assert.match(queued, /Last known rate · refresh queued\nUpdated <1 min ago/u);
+  assert.doesNotMatch(queued, /Earliest attempt/u);
   const waiting = formatQuotePopup(
     "Coinbase USD/GEL",
     { hasError: false, hasRate: true, refresh: "waiting", stale: false },
@@ -177,7 +179,8 @@ await it("does not invent an ETA for an active request or queued work", () => {
     1,
   );
   assert.match(waiting, /Last known rate · waiting for update/u);
-  assert.doesNotMatch(waiting, /Estimated earliest/u);
+  assert.match(waiting, /Last known rate · waiting for update\nUpdated <1 min ago/u);
+  assert.doesNotMatch(waiting, /Earliest attempt/u);
 });
 
 await it("keeps cooldown visible and uses its earliest scheduler opportunity", () => {
@@ -201,15 +204,16 @@ await it("keeps cooldown visible and uses its earliest scheduler opportunity", (
     1,
   );
   assert.match(popup, /waiting for provider cooldown/u);
-  assert.match(popup, /Next attempt ≥5 minutes/u);
+  assert.match(popup, /Earliest attempt ≈5 min/u);
 });
 
 await it("uses translated duration templates and message order", () => {
   const translations: Readonly<Record<string, string>> = {
-    "%d hours": "horas %d",
-    "%d hours and %d minutes": "horas %d y minutos %d",
-    "%d minutes": "minutos %d",
-    "Updated %s ago · Next attempt ≥%s": "hace %s desde el éxito · próximo intento ≥%s",
+    "%d h": "h %d",
+    "%d h %d min": "h %d y min %d",
+    "%d min": "min %d",
+    "Earliest attempt ≈%s": "próximo intento ≈%s",
+    "Updated %s ago": "hace %s",
   };
   const translated = (value: string): string => translations[value] ?? value;
   const text = formatQuotePopup(
@@ -231,7 +235,7 @@ await it("uses translated duration templates and message order", () => {
     },
     610_000,
   );
-  assert.match(text, /hace minutos 10 desde el éxito · próximo intento ≥minutos 2/u);
+  assert.match(text, /hace min 10\npróximo intento ≈min 2/u);
 });
 
 await it("floors elapsed age, rounds estimates up, and waits when no schedule is known", () => {
@@ -264,7 +268,7 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     schedule(60_000),
     2,
   );
-  assert.match(age, /Updated less than a minute ago/u);
+  assert.match(age, /Updated <1 min ago/u);
   const estimate = formatQuotePopup(
     "Provider",
     { hasError: false, hasRate: true, refresh: "idle", stale: false },
@@ -272,10 +276,10 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
     undefined,
     undefined,
     (value) => value,
-    schedule(1, 1),
+    schedule(1, 3_241_000),
     2,
   );
-  assert.match(estimate, /Next attempt ≥1 minute/u);
+  assert.match(estimate, /Earliest attempt ≈55 min/u);
   const unknownSchedule = formatQuotePopup(
     "Provider",
     { hasError: false, hasRate: true, refresh: "idle", stale: false },
@@ -288,13 +292,4 @@ await it("floors elapsed age, rounds estimates up, and waits when no schedule is
   );
   assert.match(unknownSchedule, /Last known rate · waiting for update/u);
   assert.doesNotMatch(unknownSchedule, /0 minutes|Rate is current/u);
-});
-
-await it("keeps the Russian no-value cooldown message distinct from a retained quote", () => {
-  const translated = quoteStatus(
-    { hasError: false, hasRate: false, refresh: "cooldown", stale: false },
-    (text) => (text === "Waiting for provider cooldown" ? "Ожидание паузы провайдера" : text),
-  );
-  assert.equal(translated, "Ожидание паузы провайдера");
-  assert.doesNotMatch(translated, /Последний известный курс/u);
 });

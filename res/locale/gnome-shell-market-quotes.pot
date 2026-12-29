@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 06:41+0000\n"
+"POT-Creation-Date: 2026-12-29 06:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,19 +18,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #, javascript-format
-msgid "%d hours"
+msgid "%d h"
 msgstr ""
 
 #, javascript-format
-msgid "%d hours and %d minutes"
+msgid "%d h %d min"
 msgstr ""
 
 #, javascript-format
-msgid "%d minute"
+msgid "%d min"
 msgstr ""
 
-#, javascript-format
-msgid "%d minutes"
+msgid "<1 min"
 msgstr ""
 
 msgid "API Docs"
@@ -153,6 +152,10 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
+#, javascript-format
+msgid "Earliest attempt ≈%s"
+msgstr ""
+
 msgid "Enter a whole number in the selected unit."
 msgstr ""
 
@@ -249,10 +252,6 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
-#, javascript-format
-msgid "Next attempt ≥%s"
-msgstr ""
-
 msgid "No matches"
 msgstr ""
 
@@ -264,9 +263,6 @@ msgstr ""
 
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
-msgstr ""
-
-msgid "Offline; updates resume when connected"
 msgstr ""
 
 msgid ""
@@ -333,12 +329,6 @@ msgid "Reference rate date"
 msgstr ""
 
 msgid "Refresh now"
-msgstr ""
-
-msgid "Refresh queued"
-msgstr ""
-
-msgid "Refreshing quote"
 msgstr ""
 
 msgid "Remove"
@@ -453,24 +443,11 @@ msgstr ""
 msgid "Updated %s ago"
 msgstr ""
 
-#, javascript-format
-msgid "Updated %s ago · Next attempt ≥%s"
-msgstr ""
-
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 
 msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
-msgstr ""
-
-msgid "Waiting for another quote request"
-msgstr ""
-
-msgid "Waiting for first quote"
-msgstr ""
-
-msgid "Waiting for provider cooldown"
 msgstr ""
 
 msgid "d"
@@ -504,9 +481,6 @@ msgid "h"
 msgstr ""
 
 msgid "hours"
-msgstr ""
-
-msgid "less than a minute"
 msgstr ""
 
 msgid "min"

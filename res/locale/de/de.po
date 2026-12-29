@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 06:41+0000\n"
+"POT-Creation-Date: 2026-12-29 06:45+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: German\n"
@@ -15,21 +15,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#, javascript-format
-msgid "%d hours"
-msgstr "%d Stunden"
+msgid "%d h"
+msgstr "%d Std"
 
-#, javascript-format
-msgid "%d hours and %d minutes"
-msgstr "%d Stunden und %d Minuten"
+msgid "%d h %d min"
+msgstr "%d Std %d Min"
 
-#, javascript-format
-msgid "%d minute"
-msgstr "%d Minute"
+msgid "%d min"
+msgstr "%d Min"
 
-#, javascript-format
-msgid "%d minutes"
-msgstr "%d Minuten"
+msgid "<1 min"
+msgstr "<1 Min"
 
 msgid "API Docs"
 msgstr "API-Dokumentation"
@@ -166,6 +162,9 @@ msgstr "Details"
 msgid "Discard and reload"
 msgstr "Verwerfen und neu laden"
 
+msgid "Earliest attempt ≈%s"
+msgstr "Frühester Versuch ≈%s"
+
 msgid "Enter a whole number in the selected unit."
 msgstr "Gib eine ganze Zahl in der ausgewählten Einheit ein."
 
@@ -270,10 +269,6 @@ msgstr "Nach unten"
 msgid "Move up"
 msgstr "Nach oben"
 
-#, javascript-format
-msgid "Next attempt ≥%s"
-msgstr "Nächster Versuch ≥%s"
-
 msgid "No matches"
 msgstr "Keine Treffer"
 
@@ -288,9 +283,6 @@ msgid ""
 msgstr ""
 "Nicht gespeichert: Markierte Werte korrigieren. Gespeicherte Daten bleiben "
 "bis dahin unverändert."
-
-msgid "Offline; updates resume when connected"
-msgstr "Offline; Aktualisierung bei bestehender Verbindung"
 
 msgid ""
 "Pair hints loaded; current trading status is unverified. Manual values "
@@ -364,12 +356,6 @@ msgstr "Datum des Referenzkurses"
 
 msgid "Refresh now"
 msgstr "Jetzt aktualisieren"
-
-msgid "Refresh queued"
-msgstr "Aktualisierung vorgemerkt"
-
-msgid "Refreshing quote"
-msgstr "Kurs wird aktualisiert"
 
 msgid "Remove"
 msgstr "Entfernen"
@@ -501,10 +487,6 @@ msgstr "Einheit des Aktualisierungsintervalls"
 msgid "Updated %s ago"
 msgstr "Vor %s aktualisiert"
 
-#, javascript-format
-msgid "Updated %s ago · Next attempt ≥%s"
-msgstr "Vor %s aktualisiert · Nächster Versuch ≥%s"
-
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 "Verwenden Sie dokumentierte Platzhalter und ein Format mit sichtbarer "
@@ -515,15 +497,6 @@ msgid ""
 msgstr ""
 "Verwenden Sie Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich; "
 "höchstens 64 Zeichen."
-
-msgid "Waiting for another quote request"
-msgstr "Warten auf eine andere Kursabfrage"
-
-msgid "Waiting for first quote"
-msgstr "Warte auf den ersten Kurs"
-
-msgid "Waiting for provider cooldown"
-msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
 
 msgid "d"
 msgstr "T"
@@ -558,9 +531,6 @@ msgstr "Std."
 msgid "hours"
 msgstr "Stunden"
 
-msgid "less than a minute"
-msgstr "weniger als eine Minute"
-
 msgid "min"
 msgstr "Min."
 
@@ -584,6 +554,35 @@ msgstr "Sek."
 
 msgid "seconds"
 msgstr "Sekunden"
+
+#, javascript-format
+#~ msgid "%d minutes"
+#~ msgstr "%d Minuten"
+
+#~ msgid "Offline; updates resume when connected"
+#~ msgstr "Offline; Aktualisierung bei bestehender Verbindung"
+
+#~ msgid "Refresh queued"
+#~ msgstr "Aktualisierung vorgemerkt"
+
+#~ msgid "Refreshing quote"
+#~ msgstr "Kurs wird aktualisiert"
+
+#, javascript-format
+#~ msgid "Updated %s ago · Next attempt ≥%s"
+#~ msgstr "Vor %s aktualisiert · Nächster Versuch ≥%s"
+
+#~ msgid "Waiting for another quote request"
+#~ msgstr "Warten auf eine andere Kursabfrage"
+
+#~ msgid "Waiting for first quote"
+#~ msgstr "Warte auf den ersten Kurs"
+
+#~ msgid "Waiting for provider cooldown"
+#~ msgstr "Letzter bekannter Kurs · wartet auf die Anfragepause"
+
+#~ msgid "less than a minute"
+#~ msgstr "weniger als eine Minute"
 
 #~ msgid "Updates resume when connected"
 #~ msgstr "Aktualisierungen bei Verbindung"

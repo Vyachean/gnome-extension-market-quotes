@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-shell-market-quotes\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 06:41+0000\n"
+"POT-Creation-Date: 2026-12-29 06:45+0000\n"
 "PO-Revision-Date: 2026-12-07 00:00+0000\n"
 "Last-Translator: Market Quotes contributors\n"
 "Language-Team: Spanish\n"
@@ -15,21 +15,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#, javascript-format
-msgid "%d hours"
-msgstr "%d horas"
+msgid "%d h"
+msgstr "%d h"
 
-#, javascript-format
-msgid "%d hours and %d minutes"
-msgstr "%d horas y %d minutos"
+msgid "%d h %d min"
+msgstr "%d h %d min"
 
-#, javascript-format
-msgid "%d minute"
-msgstr "%d minuto"
+msgid "%d min"
+msgstr "%d min"
 
-#, javascript-format
-msgid "%d minutes"
-msgstr "%d minutos"
+msgid "<1 min"
+msgstr "<1 min"
 
 msgid "API Docs"
 msgstr "Documentación de la API"
@@ -166,6 +162,9 @@ msgstr "Detalles"
 msgid "Discard and reload"
 msgstr "Descartar y recargar"
 
+msgid "Earliest attempt ≈%s"
+msgstr "Primer intento ≈%s"
+
 msgid "Enter a whole number in the selected unit."
 msgstr "Introduce un número entero en la unidad seleccionada."
 
@@ -271,10 +270,6 @@ msgstr "Mover hacia abajo"
 msgid "Move up"
 msgstr "Mover hacia arriba"
 
-#, javascript-format
-msgid "Next attempt ≥%s"
-msgstr "Próximo intento ≥%s"
-
 msgid "No matches"
 msgstr "Sin coincidencias"
 
@@ -289,9 +284,6 @@ msgid ""
 msgstr ""
 "No guardado: corrige los valores marcados. Los datos guardados no cambian "
 "hasta entonces."
-
-msgid "Offline; updates resume when connected"
-msgstr "Sin conexión; se actualizará al recuperar la conexión"
 
 msgid ""
 "Pair hints loaded; current trading status is unverified. Manual values "
@@ -364,12 +356,6 @@ msgstr "Fecha del tipo de referencia"
 
 msgid "Refresh now"
 msgstr "Actualizar ahora"
-
-msgid "Refresh queued"
-msgstr "Actualización en cola"
-
-msgid "Refreshing quote"
-msgstr "Actualizando cotización"
 
 msgid "Remove"
 msgstr "Eliminar"
@@ -500,10 +486,6 @@ msgstr "Unidad del intervalo de actualización"
 msgid "Updated %s ago"
 msgstr "Actualizado hace %s"
 
-#, javascript-format
-msgid "Updated %s ago · Next attempt ≥%s"
-msgstr "Actualizado hace %s · Próximo intento ≥%s"
-
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 "Usa marcadores documentados y un formato que produzca una salida visible."
@@ -511,15 +493,6 @@ msgstr ""
 msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
 msgstr "Usa letras, números, punto, guion bajo o guion; máximo 64 caracteres."
-
-msgid "Waiting for another quote request"
-msgstr "Esperando otra solicitud de cotización"
-
-msgid "Waiting for first quote"
-msgstr "Esperando el primer tipo"
-
-msgid "Waiting for provider cooldown"
-msgstr "Último tipo conocido · esperando la pausa del proveedor"
 
 msgid "d"
 msgstr "d"
@@ -554,9 +527,6 @@ msgstr "h"
 msgid "hours"
 msgstr "horas"
 
-msgid "less than a minute"
-msgstr "menos de un minuto"
-
 msgid "min"
 msgstr "min"
 
@@ -577,6 +547,35 @@ msgstr "s"
 
 msgid "seconds"
 msgstr "segundos"
+
+#, javascript-format
+#~ msgid "%d minutes"
+#~ msgstr "%d minutos"
+
+#~ msgid "Offline; updates resume when connected"
+#~ msgstr "Sin conexión; se actualizará al recuperar la conexión"
+
+#~ msgid "Refresh queued"
+#~ msgstr "Actualización en cola"
+
+#~ msgid "Refreshing quote"
+#~ msgstr "Actualizando cotización"
+
+#, javascript-format
+#~ msgid "Updated %s ago · Next attempt ≥%s"
+#~ msgstr "Actualizado hace %s · Próximo intento ≥%s"
+
+#~ msgid "Waiting for another quote request"
+#~ msgstr "Esperando otra solicitud de cotización"
+
+#~ msgid "Waiting for first quote"
+#~ msgstr "Esperando el primer tipo"
+
+#~ msgid "Waiting for provider cooldown"
+#~ msgstr "Último tipo conocido · esperando la pausa del proveedor"
+
+#~ msgid "less than a minute"
+#~ msgstr "menos de un minuto"
 
 #~ msgid "Updates resume when connected"
 #~ msgstr "Las actualizaciones se reanudan al conectar"

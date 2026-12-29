@@ -114,8 +114,8 @@ export async function captureStateCases(
   assert(containsLabel(menu.actor, "Updated "), "Stale popup omits receipt age");
   assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
   assert(
-    containsLabel(menu.actor, "Next attempt ≥") ||
-      containsLabel(menu.actor, "Updates resume when connected") ||
+    containsLabel(menu.actor, "Earliest attempt ≈") ||
+      containsLabel(menu.actor, "updates resume when connected") ||
       containsLabel(menu.actor, "Waiting for"),
     "Stale popup omits schedule state",
   );
