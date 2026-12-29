@@ -97,35 +97,49 @@ function assertFutureObservationRejected(
 
 function receiptAge(minutes: number, hours: number, remainder: number): string {
   if (minutes < 1) {
-    return "less than a minute";
+    return "<1 min";
   }
   if (minutes < 60) {
-    return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+    return `${minutes} min`;
   }
-  const hourText = `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const hourText = `${hours} h`;
   if (remainder === 0) {
     return hourText;
   }
-  const minuteText = `${remainder} ${remainder === 1 ? "minute" : "minutes"}`;
-  return `${hourText} and ${minuteText}`;
+  return `${hourText} ${remainder} min`;
 }
 
-function assertReceipt(text: string, receipt: Date): void {
+function assertReceipt(text: string, details: string, receipt: Date): void {
   const minutes = Math.floor((Date.now() - receipt.getTime()) / 60_000);
   const age = receiptAge(minutes, Math.floor(minutes / 60), minutes % 60);
+  assert(text.includes(`Updated ${age} ago`), `Elapsed receipt age was not shown: ${text}`);
   assert(
-    text.includes(`Last successful update: ${age} ago`),
-    `Elapsed receipt age was not shown: ${text}`,
-  );
-  assert(
-    text.includes(`Receipt time: ${receipt.toLocaleString()}`),
-    "Exact receipt time was not shown",
+    details.includes(`Receipt time: ${receipt.toLocaleString()}`),
+    "Exact receipt time was not shown in mapped details",
   );
 }
 
 function assertDirection(label: St.Label, marker: string, message: string): void {
   assert(label.visible, "Frankfurter panel direction status is hidden");
   assert(label.text.includes(marker), message);
+}
+
+function popupDetailsText(details: PopupMenu.PopupSubMenuMenuItem): string {
+  return details.menu.box
+    .get_children()
+    .filter((item): item is PopupMenu.PopupMenuItem => item instanceof PopupMenu.PopupMenuItem)
+    .map((item) => item.label.text)
+    .join("\n");
+}
+
+async function openPopupDetails(
+  details: PopupMenu.PopupSubMenuMenuItem,
+  wait: (milliseconds: number) => Promise<void>,
+): Promise<string> {
+  details.menu.open();
+  await wait(100);
+  assert(details.menu.isOpen && details.menu.actor.mapped, "Frankfurter details did not map");
+  return popupDetailsText(details);
 }
 
 function utcDay(offset: number, origin: Date): string {
@@ -136,9 +150,97 @@ function utcDay(offset: number, origin: Date): string {
     .slice(0, 10);
 }
 
+async function checkInitialFrankfurterQuote(
+  history: QuoteHistory,
+  target: Target,
+  sourceDate: string,
+  received: (offset: number) => Date,
+  findStatus: () => St.Label | undefined,
+  findDetails: () => PopupMenu.PopupSubMenuMenuItem | undefined,
+  widths: readonly number[],
+  getMenuWidth: () => number,
+  wait: (milliseconds: number) => Promise<void>,
+): Promise<{ details: PopupMenu.PopupSubMenuMenuItem; statusLabel: St.Label }> {
+  assert(
+    history.receive(provider, target, row(sourceDate, 2.5), received(-2)),
+    "Initial Frankfurter observation rejected",
+  );
+  await wait(100);
+  assertPopupWidth(widths, getMenuWidth());
+  const statusLabel = findStatus();
+  assert(statusLabel instanceof St.Label, "Frankfurter popup status unavailable");
+  const details = findDetails();
+  assert(
+    details instanceof PopupMenu.PopupSubMenuMenuItem,
+    "Frankfurter details disclosure unavailable",
+  );
+  assert(
+    statusLabel.text.includes("Updated "),
+    "Relative receipt age was not shown in primary status",
+  );
+  const rows = await openPopupDetails(details, wait);
+  assert(
+    rows.includes(`Reference rate date: ${sourceDate}`),
+    "Reference date was not shown as YYYY-MM-DD",
+  );
+  assert(
+    popupDetailsText(details).includes(`Receipt time: ${received(-2).toLocaleString()}`),
+    "Exact receipt time missing from mapped details",
+  );
+  details.menu.close();
+  return { details, statusLabel };
+}
+
+async function checkRevisionAndFailure(
+  history: QuoteHistory,
+  target: Target,
+  sourceDate: string,
+  futureDate: string,
+  received: (offset: number) => Date,
+  directionLabel: St.Label,
+  details: PopupMenu.PopupSubMenuMenuItem,
+  statusLabel: St.Label,
+  base: St.Entry,
+  quote: St.Entry,
+  wait: (milliseconds: number) => Promise<void>,
+): Promise<void> {
+  assert(
+    history.receive(provider, target, row(sourceDate, 2.6), received(0)),
+    "Same-day revised observation rejected",
+  );
+  await wait(100);
+  const revisionDetails = await openPopupDetails(details, wait);
+  assert(
+    revisionDetails.includes(`Reference rate date: ${sourceDate}`),
+    "Same-date revision changed source date",
+  );
+  assertDirection(directionLabel, "▲", "Revised quote did not compare against prior source day");
+  base.text = "2";
+  assert(quote.text.startsWith("5.2"), "Calculator did not use the revised reference rate");
+  assertReceipt(statusLabel.text, popupDetailsText(details), received(0));
+  details.menu.close();
+  const retainedRate = quote.text;
+  assertFutureObservationRejected(history, target, row(futureDate, 99), received(0));
+  await wait(100);
+  assert(quote.text === retainedRate, "Failure replaced calculator rate");
+  const failedDetails = await openPopupDetails(details, wait);
+  assert(
+    failedDetails.includes(`Reference rate date: ${sourceDate}`),
+    "Failure discarded last good source date",
+  );
+  const latestDetails = popupDetailsText(details);
+  assert(latestDetails.includes("future source date"), "Failure warning was not shown");
+  assert(
+    latestDetails.includes(`Receipt time: ${received(0).toLocaleString()}`),
+    "Failure discarded last successful receipt",
+  );
+  details.menu.close();
+}
+
 export async function checkFrankfurterIndicator(
   indicator: Pick<MarketIndicator, "onUpdatePriceData" | "onUpdateError" | "options">,
   findPopupStatusLabel: () => St.Label | undefined,
+  findPopupDetails: () => PopupMenu.PopupSubMenuMenuItem | undefined,
   findPanelStatusLabel: () => St.Label | undefined,
   base: St.Entry,
   quote: St.Entry,
@@ -156,20 +258,17 @@ export async function checkFrankfurterIndicator(
     const firstDay = utcDay(-3, utcToday);
     const secondDay = utcDay(-2, utcToday);
     const futureDay = utcDay(1, utcToday);
-    assert(
-      history.receive(provider, target, row(firstDay, 2.5), received(-2)),
-      "Initial Frankfurter observation rejected",
+    const { details, statusLabel } = await checkInitialFrankfurterQuote(
+      history,
+      target,
+      firstDay,
+      received,
+      findPopupStatusLabel,
+      findPopupDetails,
+      widths,
+      getMenuWidth,
+      wait,
     );
-    await wait(100);
-    assertPopupWidth(widths, getMenuWidth());
-    const statusLabel = findPopupStatusLabel();
-    assert(statusLabel instanceof St.Label, "Frankfurter popup status unavailable");
-    const popupText = (): string => statusLabel.text;
-    assert(
-      popupText().includes(`Reference rate date: ${firstDay}`),
-      "Reference date was not shown as YYYY-MM-DD",
-    );
-    assert(popupText().includes("Last successful update:"), "Elapsed receipt age was not shown");
     assert(
       history.receive(provider, target, row(secondDay, 2.4), received(-1)),
       "Second source day rejected",
@@ -178,28 +277,19 @@ export async function checkFrankfurterIndicator(
     const directionLabel = findPanelStatusLabel();
     assert(directionLabel instanceof St.Label, "Frankfurter panel direction status unavailable");
     assertDirection(directionLabel, "▼", "Direction did not compare distinct source dates");
-    assert(
-      history.receive(provider, target, row(secondDay, 2.6), received(0)),
-      "Same-day revised observation rejected",
+    await checkRevisionAndFailure(
+      history,
+      target,
+      secondDay,
+      futureDay,
+      received,
+      directionLabel,
+      details,
+      statusLabel,
+      base,
+      quote,
+      wait,
     );
-    await wait(100);
-    assert(
-      popupText().includes(`Reference rate date: ${secondDay}`),
-      "Same-date revision changed source date",
-    );
-    assertDirection(directionLabel, "▲", "Revised quote did not compare against prior source day");
-    base.text = "2";
-    assert(quote.text.startsWith("5.2"), "Calculator did not use the revised reference rate");
-    assertReceipt(popupText(), received(0));
-    const retainedRate = quote.text;
-    assertFutureObservationRejected(history, target, row(futureDay, 99), received(0));
-    await wait(100);
-    assert(quote.text === retainedRate, "Failure replaced calculator rate");
-    assert(
-      popupText().includes(`Reference rate date: ${secondDay}`),
-      "Failure discarded last good source date",
-    );
-    assert(popupText().includes("future source date"), "Failure warning was not shown");
   } finally {
     restoreClock();
   }

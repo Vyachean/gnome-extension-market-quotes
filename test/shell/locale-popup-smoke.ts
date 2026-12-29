@@ -8,8 +8,12 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { renderQuotePopup } from "../../src/market-indicator-popup.js";
 import { assert } from "./assert.js";
 
-const [localeDirectory, language] = ARGV;
-assert(localeDirectory !== undefined && language !== undefined, "Locale arguments unavailable");
+const localeDirectory = GLib.getenv("MARKET_QUOTES_LOCALE_DIRECTORY");
+const language = GLib.getenv("MARKET_QUOTES_TEST_LANGUAGE");
+if (localeDirectory === null || language === null) {
+  throw new Error("Locale environment unavailable");
+}
+const activeLanguage: string = language;
 const domain = "gnome-shell-market-quotes";
 Gettext.bindtextdomain(domain, localeDirectory);
 const translate = (text: string): string => Gettext.dgettext(domain, text);
@@ -39,24 +43,92 @@ function findLabel(actor: Clutter.Actor, text: string): St.Label | undefined {
   return undefined;
 }
 
+async function checkLongTiming(
+  status: St.Label,
+  details: PopupMenu.PopupSubMenuMenuItem,
+): Promise<{ height: number; lineCount: number }> {
+  const localizedMinute = (value: number): string =>
+    translate("%d min").replace("%d", String(value));
+  const localizedHourMinute = translate("%d h %d min").replace("%d", "5").replace("%d", "41");
+  const longAge = localizedMinute(19);
+  renderQuotePopup({
+    detailsMenu: details,
+    error: undefined,
+    gettext: translate,
+    label: status,
+    observedAt: new Date("2026-12-18T00:00:00Z"),
+    provider: "Coinbase BTC/USD",
+    rate: 61_234.5,
+    receipt: new Date(Date.now() - 19 * 60_000),
+    refresh: "idle",
+    schedule: {
+      cadence: 6 * 60 * 60_000,
+      cooldownIn: 0,
+      deadlineIn: 0,
+      dueIn: 5 * 60 * 60_000 + 41 * 60_000,
+      inFlight: false,
+      online: true,
+      queued: false,
+      receiptAge: 19 * 60_000,
+      restored: false,
+    },
+    stale: false,
+  });
+  await sleep(500);
+  const expected = `${translate("Updated %s ago").replace("%s", longAge)}\n${translate("Next attempt ≈in %s").replace("%s", localizedHourMinute)}`;
+  assert(
+    status.text === expected,
+    `${activeLanguage}: localized long age/next text mismatch: ${status.text}`,
+  );
+  return { height: status.height, lineCount: status.clutter_text.get_layout().get_line_count() };
+}
+
+function assertMappedBounds(
+  actor: Clutter.Actor,
+  status: St.Label,
+  languageCode: string,
+): { height: number; lineCount: number; popupHeight: number; popupWidth: number; width: number } {
+  const lineCount = status.clutter_text.get_layout().get_line_count();
+  const { height } = status;
+  const { width } = actor;
+  const [popupWidth, popupHeight] = actor.get_transformed_size();
+  const [x, y] = actor.get_transformed_position();
+  assert(status.visible && status.mapped, `${languageCode}: status row is not visible`);
+  assert(
+    lineCount <= 3 && height > 0 && height <= 72,
+    `${languageCode}: compact status allocation failed`,
+  );
+  assert(
+    Main.layoutManager.monitors.some(
+      (monitor) =>
+        x >= monitor.x &&
+        y >= monitor.y &&
+        x + popupWidth <= monitor.x + monitor.width &&
+        y + popupHeight <= monitor.y + monitor.height,
+    ),
+    `${languageCode}: popup exceeds constrained monitor`,
+  );
+  return { height, lineCount, popupHeight, popupWidth, width };
+}
+
 async function inspectPopup(button: Clutter.Actor): Promise<void> {
   const menu: unknown = Reflect.get(button, "menu");
-  assert(menu instanceof PopupMenu.PopupMenu, `${language}: native popup unavailable`);
+  assert(menu instanceof PopupMenu.PopupMenu, `${activeLanguage}: native popup unavailable`);
   const status = findLabel(menu.actor, "Coinbase BTC/USD");
-  assert(status !== undefined, `${language}: native status row unavailable`);
+  assert(status !== undefined, `${activeLanguage}: native status row unavailable`);
   const details = menu.box
     .get_children()
     .find(
       (child): child is PopupMenu.PopupSubMenuMenuItem =>
         child instanceof PopupMenu.PopupSubMenuMenuItem,
     );
-  assert(details !== undefined, `${language}: native details row unavailable`);
+  assert(details !== undefined, `${activeLanguage}: native details row unavailable`);
   menu.open();
   for (let attempt = 0; attempt < 100 && (!menu.isOpen || !menu.actor.mapped); attempt += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop
     await sleep(50);
   }
-  assert(menu.isOpen && menu.actor.mapped, `${language}: popup did not map`);
+  assert(menu.isOpen && menu.actor.mapped, `${activeLanguage}: popup did not map`);
   const receipt = new Date(Date.now() - 20 * 60_000);
   renderQuotePopup({
     detailsMenu: details,
@@ -82,30 +154,21 @@ async function inspectPopup(button: Clutter.Actor): Promise<void> {
     stale: false,
   });
   await sleep(500);
-  const lineCount = status.clutter_text.get_layout().get_line_count();
-  const { height } = status;
-  const { width } = menu.actor;
-  const [x, y] = menu.actor.get_transformed_position();
-  const [popupWidth, popupHeight] = menu.actor.get_transformed_size();
-  assert(status.visible && status.mapped, `${language}: status row is not visible`);
-  assert(
-    lineCount <= 3 && height > 0 && height <= 72,
-    `${language}: compact status allocation failed`,
+  const { height, lineCount, popupHeight, popupWidth, width } = assertMappedBounds(
+    menu.actor,
+    status,
+    activeLanguage,
   );
+  const { height: longHeight, lineCount: longLineCount } = await checkLongTiming(status, details);
   assert(
-    Main.layoutManager.monitors.some(
-      (monitor) =>
-        x >= monitor.x &&
-        y >= monitor.y &&
-        x + popupWidth <= monitor.x + monitor.width &&
-        y + popupHeight <= monitor.y + monitor.height,
-    ),
-    `${language}: popup exceeds constrained monitor`,
+    longLineCount <= 3 && longHeight > 0 && longHeight <= 72,
+    `${activeLanguage}: long timing allocation failed`,
   );
+  const longBounds = assertMappedBounds(menu.actor, status, activeLanguage);
   const detailsText = translate("Reference rate date");
-  assert(detailsText !== "Reference rate date", `${language}: popup catalog did not load`);
+  assert(detailsText !== "Reference rate date", `${activeLanguage}: popup catalog did not load`);
   console.info(
-    `MARKET_QUOTES_LOCALE_POPUP ${JSON.stringify({ height, language, lineCount, popupHeight, popupWidth, status: status.text, width })}`,
+    `MARKET_QUOTES_LOCALE_POPUP ${JSON.stringify({ height, language: activeLanguage, lineCount, longHeight, longLineCount, longPopupHeight: longBounds.popupHeight, longPopupWidth: longBounds.popupWidth, longStatus: status.text, longWidth: longBounds.width, popupHeight, popupWidth, width })}`,
   );
   menu.close();
 }
@@ -127,7 +190,7 @@ export async function run(): Promise<void> {
       await sleep(50);
     }
     const button = Main.panel.statusArea[settingsKey];
-    assert(button instanceof St.Widget, `${language}: native indicator missing`);
+    assert(button instanceof St.Widget, `${activeLanguage}: native indicator missing`);
     await inspectPopup(button);
     settings.set_strv("indicators", original);
   } finally {

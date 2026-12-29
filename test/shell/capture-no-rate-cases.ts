@@ -36,9 +36,20 @@ function findLabel(actor: Clutter.Actor, text: string): St.Label | undefined {
   return undefined;
 }
 
+function labelsWithText(actor: Clutter.Actor, text: string): St.Label[] {
+  const matches = actor instanceof St.Label && actor.text.includes(text) ? [actor] : [];
+  return [
+    ...matches,
+    ...actor
+      .get_children()
+      .filter((child): child is St.Widget => child instanceof St.Widget)
+      .flatMap((child) => labelsWithText(child, text)),
+  ];
+}
+
 function nativeStates(): NoRateState[] {
   return [
-    { expected: "No valid rate; conversion unavailable", refresh: "idle" },
+    { expected: "Waiting for first quote", refresh: "idle" },
     {
       expected: "Offline · resumes when connected",
       refresh: "offline",
@@ -71,6 +82,26 @@ function nativeStates(): NoRateState[] {
       schedule: { cooldownIn: 0, inFlight: false, online: true, queued: false, waiting: true },
     },
   ];
+}
+
+function renderActualError(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem): void {
+  renderQuotePopup({
+    detailsMenu: details,
+    error: new Error("fixture failure"),
+    gettext: (text) => text,
+    label,
+    observedAt: undefined,
+    provider: "Coinbase ETH/USD",
+    rate: undefined,
+    receipt: undefined,
+    refresh: "idle",
+    schedule: undefined,
+    stale: false,
+  });
+  assert(
+    label.text.includes("No valid rate; conversion unavailable"),
+    "Actual no-rate error omitted the unavailable conversion state",
+  );
 }
 
 function renderStates(label: St.Label, details: PopupMenu.PopupSubMenuMenuItem): void {
@@ -171,6 +202,11 @@ export async function checkNoValueError(settings: Gio.Settings, demoRows: string
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "no-value popup mapping");
   renderStates(label, details);
+  renderActualError(label, details);
+  assert(
+    labelsWithText(menu.actor, "No valid rate; conversion unavailable").length >= 2,
+    "Actual error does not expose both status and calculator unavailable hint",
+  );
   renderOffline(menu, label, details);
   assert(
     label.visible && label.mapped && label.text.includes("Offline · resumes when connected"),

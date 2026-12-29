@@ -6,7 +6,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
 import { capturePanel, capturePopup } from "./capture-screenshots.js";
-import { checkScheduledLayout } from "./capture-layout-cases.js";
+import { checkScheduledLayout, containsActor, findLabel } from "./capture-layout-cases.js";
 import { checkNoValueError } from "./capture-no-rate-cases.js";
 import { xdotool } from "./xdotool.js";
 import {
@@ -51,28 +51,6 @@ function panelIcon(button: Clutter.Actor): St.Icon {
   const icon = layout.get_children().find((child) => child instanceof St.Icon);
   assert(icon instanceof St.Icon, "Native stale icon unavailable");
   return icon;
-}
-
-function findLabel(
-  actor: Clutter.Actor,
-  predicate: (label: St.Label) => boolean,
-): St.Label | undefined {
-  if (actor instanceof St.Label && predicate(actor)) {
-    return actor;
-  }
-  for (const child of actor.get_children()) {
-    if (child instanceof St.Widget) {
-      const found = findLabel(child, predicate);
-      if (found !== undefined) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
-
-function containsActor(root: Clutter.Actor, target: Clutter.Actor): boolean {
-  return root === target || root.get_children().some((child) => containsActor(child, target));
 }
 
 function assertHealthyCompactLayout(menu: CaptureMenu): number {
@@ -174,9 +152,15 @@ async function checkExpandedDetails(
   );
   await capturePopup(menu, "popup-details-diagnostic.png", false, [detailsMenu.menu.actor]);
   const expandedDetails = await activateDetails(menu, "fixture");
+  base.clutter_text.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator focus before recovery callback",
+  );
+  const recoveredReceipt = new Date("2026-12-18T12:20:00Z");
   indicator.onUpdatePriceData([
     {
-      date: new Date("2026-12-18T12:20:00Z"),
+      date: recoveredReceipt,
       observedAt: new Date("2026-12-18T00:00:00Z"),
       value: 2.72,
     },
@@ -190,7 +174,7 @@ async function checkExpandedDetails(
   );
   assertVisibleLabel(
     expandedDetails.menu.actor,
-    "Received ",
+    `Receipt time: ${recoveredReceipt.toLocaleString()}`,
     "Recovery removed the visible retained receipt",
   );
   assertVisibleLabel(
@@ -227,7 +211,8 @@ async function checkQuoteTransitions(
   const { stage } = Shell.Global.get();
   const before = calculatorState(base, quote, stage);
   indicator.onUpdateStale();
-  await sleep(100);
+  await sleep(500);
+  await waitUntil(() => menu.actor.width === healthyWidth, "stale popup relayout");
   assert(
     icon.visible && icon.icon_name === "document-open-recent-symbolic",
     "Retained quote icon is not visible",
@@ -253,6 +238,7 @@ async function checkQuoteTransitions(
   indicator.onUpdateError(new Error("fixture retry failure"));
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "retained-error popup mapping");
+  await sleep(500);
   assertVisibleLabel(
     menu.actor,
     "couldn't update; will retry automatically",
@@ -272,6 +258,7 @@ async function checkQuoteTransitions(
   await capturePanel("panel-recovered.png", [button, crypto]);
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "recovered popup mapping");
+  await sleep(500);
   assert(menu.actor.width === healthyWidth, "Recovered timing update changed popup width");
   await capturePopup(menu, "popup-recovered.png");
 }
@@ -293,7 +280,14 @@ export async function captureStateCases(
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
   const healthyWidth = assertHealthyCompactLayout(menu);
-  await checkScheduledLayout(crypto);
+  await checkScheduledLayout(crypto, button);
+  await waitUntil(() => !menu.isOpen, "crypto timing popup closes before USD/GEL checks");
+  menu.open();
+  await waitUntil(
+    () => menu.isOpen && menu.actor.mapped,
+    "USD/GEL popup reopened after crypto timing capture",
+  );
+  await sleep(500);
   await checkQuoteTransitions(button, crypto, menu, indicator, icon, base, quote, healthyWidth);
   await checkExpandedDetails(indicator, menu, base, quote);
   await checkNoValueError(settings, demoRows);
