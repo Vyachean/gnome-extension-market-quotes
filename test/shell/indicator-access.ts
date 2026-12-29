@@ -6,7 +6,13 @@ const UUID = "market-quotes@vyachean.github.io";
 
 export type LiveIndicator = Pick<
   MarketIndicator,
-  "onUpdatePriceData" | "onUpdateError" | "onUpdateStale" | "options" | "setOptions"
+  | "onUpdatePriceData"
+  | "onUpdateError"
+  | "onUpdateStale"
+  | "onRefreshQueued"
+  | "onScheduleChanged"
+  | "options"
+  | "setOptions"
 >;
 
 export function hasPriceUpdate(value: unknown): value is LiveIndicator {
@@ -17,6 +23,8 @@ export function hasPriceUpdate(value: unknown): value is LiveIndicator {
     typeof value.onUpdatePriceData === "function" &&
     "onUpdateError" in value &&
     typeof value.onUpdateError === "function" &&
+    "onRefreshQueued" in value &&
+    typeof value.onRefreshQueued === "function" &&
     "onUpdateStale" in value &&
     typeof value.onUpdateStale === "function" &&
     "options" in value &&

@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import type Soup from "gi://Soup";
+import type { PopupQuoteState } from "../../src/market-indicator-popup.js";
 
 /*
  * Test-only deterministic HTTPS transport. It answers Coinbase exchange-rate URLs from a fixed
@@ -25,6 +26,19 @@ export interface HttpSeam {
   readonly setSessionFactoryForTests: (
     factory: ((userAgent: string) => Soup.Session) | null,
   ) => void;
+}
+
+export interface PopupRenderSeam {
+  readonly renderQuotePopup: (state: PopupQuoteState) => void;
+}
+
+function isPopupRenderSeam(value: unknown): value is PopupRenderSeam {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "renderQuotePopup" in value &&
+    typeof value.renderQuotePopup === "function"
+  );
 }
 
 const COINBASE_PREFIX = "https://api.coinbase.com/v2/exchange-rates?";
@@ -150,6 +164,15 @@ export async function loadInstalledHttpSeam(extensionPath: string): Promise<Http
   const namespace: unknown = await import(`file://${extensionPath}/http.js`);
   if (!isHttpSeam(namespace)) {
     throw new Error("Installed http.js does not expose the test session seam");
+  }
+  return namespace;
+}
+
+/** Loads the installed extension's renderer so native test updates share its row ownership. */
+export async function loadInstalledPopupRenderer(extensionPath: string): Promise<PopupRenderSeam> {
+  const namespace: unknown = await import(`file://${extensionPath}/market-indicator-popup.js`);
+  if (!isPopupRenderSeam(namespace)) {
+    throw new Error("Installed popup renderer is unavailable");
   }
   return namespace;
 }

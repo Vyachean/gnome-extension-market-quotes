@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:31+0000\n"
+"POT-Creation-Date: 2026-12-29 06:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,22 +18,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #, javascript-format
-msgid "%d hours"
+msgid "%d h"
 msgstr ""
 
 #, javascript-format
-msgid "%d hours and %d minutes"
+msgid "%d h %d min"
 msgstr ""
 
 #, javascript-format
-msgid "%d minutes"
+msgid "%d min"
 msgstr ""
 
-msgid "less than a minute"
-msgstr ""
-
-#, javascript-format
-msgid "%d minute"
+msgid "<1 min"
 msgstr ""
 
 msgid "API Docs"
@@ -156,11 +152,11 @@ msgstr ""
 msgid "Discard and reload"
 msgstr ""
 
-msgid "Enter a whole number in the selected unit."
+#, javascript-format
+msgid "Next attempt ≈in %s"
 msgstr ""
 
-#, javascript-format
-msgid "Estimated earliest next attempt: %s"
+msgid "Enter a whole number in the selected unit."
 msgstr ""
 
 msgid "Example"
@@ -217,14 +213,10 @@ msgstr ""
 msgid "Last known rate · updating now"
 msgstr ""
 
-msgid "Last known rate · waiting for update"
-msgstr ""
-
 msgid "Last known rate · waiting for provider cooldown"
 msgstr ""
 
-#, javascript-format
-msgid "Last successful update: %s ago"
+msgid "Last known rate · waiting for update"
 msgstr ""
 
 msgid "Load markets"
@@ -260,13 +252,25 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
-msgid "Next update"
-msgstr ""
-
 msgid "No matches"
 msgstr ""
 
 msgid "No matching suggestions. Enter a value manually."
+msgstr ""
+
+msgid "Offline · resumes when connected"
+msgstr ""
+
+msgid "Refreshing first quote"
+msgstr ""
+
+msgid "First quote queued"
+msgstr ""
+
+msgid "Waiting for provider cooldown"
+msgstr ""
+
+msgid "Waiting for first quote"
 msgstr ""
 
 msgid "No valid rate; conversion unavailable"
@@ -274,9 +278,6 @@ msgstr ""
 
 msgid ""
 "Not saved: fix the highlighted values. Saved data is unchanged until then."
-msgstr ""
-
-msgid "Offline; updates resume when connected"
 msgstr ""
 
 msgid ""
@@ -324,6 +325,9 @@ msgstr ""
 msgid "Quote currency symbol"
 msgstr ""
 
+msgid "Quote details"
+msgstr ""
+
 msgid "Rate"
 msgstr ""
 
@@ -340,12 +344,6 @@ msgid "Reference rate date"
 msgstr ""
 
 msgid "Refresh now"
-msgstr ""
-
-msgid "Refresh queued"
-msgstr ""
-
-msgid "Refreshing quote"
 msgstr ""
 
 msgid "Remove"
@@ -456,20 +454,15 @@ msgstr ""
 msgid "Update interval unit"
 msgstr ""
 
+#, javascript-format
+msgid "Updated %s ago"
+msgstr ""
+
 msgid "Use documented placeholders and a format that produces visible output."
 msgstr ""
 
 msgid ""
 "Use letters, numbers, period, underscore, or hyphen; maximum 64 characters."
-msgstr ""
-
-msgid "Waiting for another quote request"
-msgstr ""
-
-msgid "Waiting for first quote"
-msgstr ""
-
-msgid "Waiting for provider cooldown"
 msgstr ""
 
 msgid "d"
@@ -524,7 +517,4 @@ msgid "s"
 msgstr ""
 
 msgid "seconds"
-msgstr ""
-
-msgid "when connected"
 msgstr ""

@@ -6,6 +6,11 @@ import GLib from "gi://GLib";
 import Gettext from "gettext";
 import { PreferencesController } from "../../src/prefs/controller.js";
 import { format } from "../../src/format/format.js";
+import {
+  formatQuotePopup,
+  formatQuotePopupDetails,
+  quoteStatus,
+} from "../../src/indicator-display.js";
 import { parseIndicator } from "../../src/settings.js";
 import { assert } from "./assert.js";
 import { checkCadenceLocale, checkCadenceLocaleGeometry } from "./prefs-cadence-locale.js";
@@ -20,6 +25,54 @@ assert(
 Gettext.bindtextdomain(DOMAIN, directory);
 const translate = (message: string): string => Gettext.dgettext(DOMAIN, message);
 assert(translate("Indicators") === expected, "Catalog failed to load");
+const localizedPopup = formatQuotePopup(
+  "Coinbase BTC/USD",
+  { hasError: false, hasRate: true, refresh: "idle", stale: false },
+  new Date(10_000),
+  new Date("2026-12-18T00:00:00Z"),
+  undefined,
+  translate,
+  {
+    cadence: 3_600_000,
+    cooldownIn: 0,
+    deadlineIn: 0,
+    dueIn: 2 * 60_000,
+    inFlight: false,
+    online: true,
+    queued: false,
+    restored: false,
+  },
+  610_000,
+);
+const translatedDuration = translate("%d min").replace("%d", "2");
+const translatedNextAttempt = translate("Next attempt ≈in %s").replace("%s", translatedDuration);
+assert(
+  localizedPopup.includes(translatedNextAttempt),
+  `${language}: popup next-attempt text is not localized`,
+);
+const localizedNoRate = quoteStatus(
+  { hasError: false, hasRate: false, refresh: "cooldown", stale: false },
+  translate,
+);
+assert(
+  localizedNoRate === translate("Waiting for provider cooldown") &&
+    localizedNoRate !== "Waiting for provider cooldown",
+  `${language}: no-rate cooldown action is not localized`,
+);
+const localizedDetails = formatQuotePopupDetails(
+  new Date("2026-12-18T12:00:00Z"),
+  new Date("2026-12-18T00:00:00Z"),
+  new Error("locale diagnostic"),
+  translate,
+);
+assert(
+  localizedDetails.some((line) => line.startsWith(`${translate("Reference rate date")}:`)),
+  `${language}: reference date missing`,
+);
+assert(
+  localizedDetails.some((line) => line.includes("locale diagnostic")),
+  `${language}: diagnostics missing`,
+);
 assert(
   format(12.34, { base: "BTC", format: "{bs}/{qs} {v}", quote: "TRY" }) ===
     `₿/₺ ${(12.34).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`,

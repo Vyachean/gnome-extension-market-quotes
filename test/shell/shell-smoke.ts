@@ -134,6 +134,13 @@ async function checkRefreshMenu(): Promise<void> {
     await frankfurterSmoke.checkFrankfurterIndicator(
       indicator,
       () => frankfurterSmoke.frankfurterStatus(menu.box),
+      () =>
+        menu.box
+          .get_children()
+          .find(
+            (item): item is PopupMenu.PopupSubMenuMenuItem =>
+              item instanceof PopupMenu.PopupSubMenuMenuItem,
+          ),
       () => frankfurterSmoke.panelStatus(indicatorButton),
       base,
       quote,

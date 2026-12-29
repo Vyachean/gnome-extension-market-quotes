@@ -1,9 +1,9 @@
 import St from "gi://St";
 import Clutter from "gi://Clutter";
+import Pango from "gi://Pango";
 import type { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-
 import type { PriceData, Subscriber } from "./api-service.js";
 import * as ApiService from "./api-service.js";
 import { format } from "./format/format.js";
@@ -18,9 +18,12 @@ import {
   updateCalculatorFields,
   updateCalculatorHint,
 } from "./quick-calculator-view.js";
-
 const CENTER_ALIGNMENT = 0.5;
-
+function configureCompactLabel(label: St.Label): void {
+  label.set_style("max-width: 18em;");
+  label.clutter_text.set_line_wrap(true);
+  label.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR);
+}
 /** Owns one native panel button; no custom GObject subclass or registration. */
 export class MarketIndicator implements Subscriber {
   public readonly button: PanelMenu.Button;
@@ -30,6 +33,7 @@ export class MarketIndicator implements Subscriber {
   private readonly statusView: St.Label;
   private readonly staleIcon: St.Icon;
   private readonly popupStatus: PopupMenu.PopupMenuItem;
+  private readonly popupDetails: PopupMenu.PopupSubMenuMenuItem;
   private readonly baseEntry: St.Entry;
   private readonly quoteEntry: St.Entry;
   private readonly calculatorHint: PopupMenu.PopupMenuItem;
@@ -79,9 +83,10 @@ export class MarketIndicator implements Subscriber {
         can_focus: false,
         hover: false,
       });
-      this.popupStatus.label.set_style("max-width: 12em;");
-      this.popupStatus.label.clutter_text.set_line_wrap(true);
+      configureCompactLabel(this.popupStatus.label);
       menu.addMenuItem(this.popupStatus);
+      this.popupDetails = new PopupMenu.PopupSubMenuMenuItem(extension.gettext("Quote details"));
+      menu.addMenuItem(this.popupDetails);
       menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
       const calculator = createCalculatorMenuItems(menu, extension, options, (side) => {
         this.onCalculatorEdit(side);
@@ -98,7 +103,6 @@ export class MarketIndicator implements Subscriber {
         ApiService.requestRefresh(this);
       });
       menu.addMenuItem(refresh);
-
       const settings = new PopupMenu.PopupMenuItem(extension.gettext("Settings"));
       settings.connect("activate", () => {
         try {
@@ -152,7 +156,6 @@ export class MarketIndicator implements Subscriber {
     this.refreshState = state;
     this.updatePopup();
   }
-
   public onUpdateStale(): void {
     this.stale = true;
     showFailureStatus(
@@ -166,7 +169,6 @@ export class MarketIndicator implements Subscriber {
     this.updatePopup();
     this.updateCalculatorHint();
   }
-
   public onUpdateError(error: unknown): void {
     this.refreshState = "idle";
     this.lastError = error;
@@ -184,14 +186,12 @@ export class MarketIndicator implements Subscriber {
     this.updatePopup();
     this.updateCalculatorHint();
   }
-
   public onUpdatePriceData(priceData: PriceData[]): void {
     this.refreshState = "idle";
     const [current, previous] = priceData;
     if (current === undefined) {
       return;
     }
-
     if (!Number.isFinite(current.value) || current.value <= 0) {
       this.stale = true;
       this.lastError = new TypeError("Received an invalid quote rate");
@@ -215,7 +215,6 @@ export class MarketIndicator implements Subscriber {
       this.statusView.hide();
       this.staleIcon.hide();
     }
-
     this.indicatorView.text = format(current.value, this.options);
     this.calculatorRate = current.value;
     this.lastUpdate = current.date;
@@ -285,6 +284,7 @@ export class MarketIndicator implements Subscriber {
     const gettext = (value: string): string => this.extension.gettext(value);
     const schedule = ApiService.getScheduleSnapshot(this);
     renderQuotePopup({
+      detailsMenu: this.popupDetails,
       error: this.lastError,
       gettext,
       label: this.popupStatus.label,

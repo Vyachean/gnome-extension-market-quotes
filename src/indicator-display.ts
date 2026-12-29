@@ -11,24 +11,22 @@ function duration(
   estimate = false,
 ): string {
   if (!estimate && milliseconds < MINUTE_MS) {
-    return gettext("less than a minute");
+    return gettext("<1 min");
   }
   const minutes = estimate
     ? Math.max(1, Math.ceil(milliseconds / MINUTE_MS))
     : Math.floor(milliseconds / MINUTE_MS);
   if (minutes < MINUTES_PER_HOUR) {
     if (minutes === 1) {
-      return gettext("%d minute").replace("%d", "1");
+      return gettext("%d min").replace("%d", "1");
     }
-    return gettext("%d minutes").replace("%d", String(minutes));
+    return gettext("%d min").replace("%d", String(minutes));
   }
   const hours = Math.floor(minutes / MINUTES_PER_HOUR);
   const remaining = minutes % MINUTES_PER_HOUR;
   return remaining === 0
-    ? gettext("%d hours").replace("%d", String(hours))
-    : gettext("%d hours and %d minutes")
-        .replace("%d", String(hours))
-        .replace("%d", String(remaining));
+    ? gettext("%d h").replace("%d", String(hours))
+    : gettext("%d h %d min").replace("%d", String(hours)).replace("%d", String(remaining));
 }
 
 export const symbols = {
@@ -62,24 +60,23 @@ export interface SchedulePresentation {
 export function quoteStatus(state: QuotePresentation, gettext: (text: string) => string): string {
   if (!state.hasRate) {
     if (state.refresh === "offline") {
-      return gettext("Offline; updates resume when connected");
+      return gettext("Offline · resumes when connected");
     }
     if (state.refresh === "loading") {
-      return gettext("Refreshing quote");
+      return gettext("Refreshing first quote");
+    }
+    if (state.refresh === "queued") {
+      return gettext("First quote queued");
     }
     if (state.refresh === "cooldown") {
       return gettext("Waiting for provider cooldown");
     }
-    if (state.refresh === "queued") {
-      return gettext("Refresh queued");
-    }
     if (state.refresh === "waiting") {
-      return gettext("Waiting for another quote request");
+      return gettext("Waiting for first quote");
     }
-    if (state.hasError) {
-      return gettext("No valid rate; conversion unavailable");
-    }
-    return gettext("Waiting for first quote");
+    return state.hasError
+      ? gettext("No valid rate; conversion unavailable")
+      : gettext("Waiting for first quote");
   }
   if (state.refresh === "offline") {
     return gettext("Last known rate · updates resume when connected");
@@ -158,12 +155,51 @@ function hasUnknownDueSchedule(schedule: SchedulePresentation | undefined): bool
   );
 }
 
+function healthyTiming(
+  age: string | undefined,
+  schedule: SchedulePresentation | undefined,
+  gettext: (text: string) => string,
+): string {
+  const updated = age === undefined ? "" : gettext("Updated %s ago").replace("%s", age);
+  if (
+    schedule === undefined ||
+    !schedule.online ||
+    schedule.inFlight ||
+    schedule.queued ||
+    schedule.waiting === true
+  ) {
+    return updated;
+  }
+  const wait = Math.max(schedule.dueIn, schedule.deadlineIn, schedule.cooldownIn);
+  if (wait <= 0) {
+    return updated;
+  }
+  const next = duration(wait, gettext, true);
+  const earliest = gettext("Next attempt ≈in %s").replace("%s", next);
+  return age === undefined
+    ? earliest
+    : `${gettext("Updated %s ago").replace("%s", age)}\n${earliest}`;
+}
+
+function scheduleTiming(schedule: SchedulePresentation, gettext: (text: string) => string): string {
+  if (!schedule.online) {
+    return "";
+  }
+  if (schedule.inFlight || schedule.queued || schedule.waiting === true) {
+    return "";
+  }
+  const wait = Math.max(schedule.dueIn, schedule.deadlineIn, schedule.cooldownIn);
+  return wait > 0
+    ? gettext("Next attempt ≈in %s").replace("%s", duration(wait, gettext, true))
+    : "";
+}
+
 export function formatQuotePopup(
   provider: string,
   state: QuotePresentation,
   receipt: Date | undefined,
-  observedAt: Date | undefined,
-  error: unknown,
+  _observedAt: Date | undefined,
+  _error: unknown,
   gettext: (text: string) => string,
   schedule?: SchedulePresentation,
   now = Date.now(),
@@ -176,29 +212,47 @@ export function formatQuotePopup(
         stale: state.stale,
       }
     : state;
-  let text = `${provider}\n${quoteStatus(primaryState, gettext)}`;
-  if (receipt !== undefined) {
-    const elapsed = Math.max(0, schedule?.receiptAge ?? now - receipt.getTime());
-    text += `\n${gettext("Last successful update: %s ago").replace("%s", duration(elapsed, gettext))}`;
-    text += `\n${gettext("Receipt time")}: ${receipt.toLocaleString()}`;
-  }
-  if (schedule !== undefined) {
-    if (schedule.online) {
-      if (!schedule.inFlight && !schedule.queued && schedule.waiting !== true) {
-        const wait = Math.max(schedule.dueIn, schedule.deadlineIn);
-        if (wait > 0) {
-          text += `\n${gettext("Estimated earliest next attempt: %s").replace("%s", duration(wait, gettext, true))}`;
-        }
-      }
-    } else {
-      text += `\n${gettext("Next update")}: ${gettext("when connected")}`;
+  const status = quoteStatus(primaryState, gettext);
+  let text = provider;
+  const healthy =
+    state.hasRate &&
+    !state.stale &&
+    !state.hasError &&
+    state.refresh === "idle" &&
+    !hasUnknownDueSchedule(schedule);
+  const age =
+    receipt === undefined
+      ? undefined
+      : duration(Math.max(0, schedule?.receiptAge ?? now - receipt.getTime()), gettext);
+  text += healthy
+    ? `\n${healthyTiming(age, schedule, gettext)}`
+    : `\n${status}${age === undefined ? "" : `\n${gettext("Updated %s ago").replace("%s", age)}`}`;
+  if (!healthy && schedule !== undefined) {
+    const timing = scheduleTiming(schedule, gettext);
+    if (timing !== "") {
+      text += `\n${timing}`;
     }
   }
+  return text;
+}
+
+export function formatQuotePopupDetails(
+  receipt: Date | undefined,
+  observedAt: Date | undefined,
+  error: unknown,
+  gettext: (text: string) => string,
+): string[] {
+  const details: string[] = [];
+  if (receipt !== undefined) {
+    details.push(`${gettext("Receipt time")}: ${receipt.toLocaleString()}`);
+  }
   if (observedAt !== undefined) {
-    text += `\n${gettext("Reference rate date")}: ${observedAt.toISOString().slice(0, DATE_LENGTH)}`;
+    details.push(
+      `${gettext("Reference rate date")}: ${observedAt.toISOString().slice(0, DATE_LENGTH)}`,
+    );
   }
   if (error !== undefined) {
-    text += `\n${formatStatusError(error, gettext).slice(0, MAX_ERROR_LENGTH)}`;
+    details.push(formatStatusError(error, gettext).slice(0, MAX_ERROR_LENGTH));
   }
-  return text;
+  return details;
 }

@@ -53,7 +53,28 @@ export function assertTwentyMinuteSnapshots(
     20 * 60_000 + 1,
   );
   assert(
-    popup.includes("Estimated earliest next attempt: 40 minutes"),
+    popup.includes("Updated 20 min ago\nNext attempt ≈in 40 min"),
     "Popup did not render deterministic 40 minute schedule",
   );
+  const gel = formatQuotePopup(
+    "Coinbase USD/GEL",
+    { hasError: false, hasRate: true, refresh: "idle", stale: false },
+    new Date(1),
+    undefined,
+    undefined,
+    (text) => text,
+    {
+      cadence: usdSnapshot.cadence,
+      cooldownIn: usdSnapshot.cooldownIn,
+      deadlineIn: usdSnapshot.deadlineIn,
+      dueIn: usdSnapshot.dueIn,
+      inFlight: usdSnapshot.inFlight,
+      online: usdSnapshot.online,
+      queued: usdSnapshot.queued,
+      receiptAge: usdSnapshot.receiptAge,
+      restored: usdSnapshot.restored,
+    },
+    20 * 60_000 + 1,
+  );
+  assert(gel.includes("Updated 19 min ago\nNext attempt ≈in 5 h 41 min"), "USD/GEL timing changed");
 }

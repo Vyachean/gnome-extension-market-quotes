@@ -2,10 +2,21 @@ import type Clutter from "gi://Clutter";
 import type Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import St from "gi://St";
-import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { assert } from "./assert.js";
 import { liveIndicator } from "./indicator-access.js";
 import { capturePanel, capturePopup } from "./capture-screenshots.js";
+import {
+  assertExpandedError,
+  assertRecoveredDetails,
+  assertVisibleLabel,
+  checkScheduledLayout,
+  findLabel,
+  matchingLabels,
+} from "./capture-layout-cases.js";
+import { checkNoValueError } from "./capture-no-rate-cases.js";
+import type { PopupRenderSeam } from "./fixture-transport.js";
+import { activateDetails } from "./capture-menu-keyboard.js";
 import {
   closePopup,
   containsLabel,
@@ -49,35 +60,173 @@ function panelIcon(button: Clutter.Actor): St.Icon {
   return icon;
 }
 
-async function checkNoValueError(settings: Gio.Settings, demoRows: string[]): Promise<void> {
-  settings.set_strv("indicators", [
-    ...demoRows,
-    JSON.stringify({ api: "coinbase", base: "ETH", format: "{b}/{q} {v}", quote: "USD" }),
+function assertHealthyCompactLayout(menu: CaptureMenu): number {
+  const { width } = menu.actor;
+  const statusLabel = findLabel(menu.actor, (label) => label.text.includes("Coinbase USD/GEL"));
+  assert(statusLabel !== undefined, "Healthy quote primary row is unavailable");
+  assert(
+    statusLabel.clutter_text.get_layout().get_line_count() <= 3,
+    "Healthy primary quote exceeds three lines",
+  );
+  assert(statusLabel.height <= 72, "Healthy primary quote exceeds compact height bound");
+  assert(containsLabel(menu.actor, "Quote details"), "Persistent quote details row is unavailable");
+  return width;
+}
+
+async function checkAllDetailsDisappear(
+  indicator: ReturnType<typeof liveIndicator>,
+  details: PopupMenu.PopupSubMenuMenuItem,
+): Promise<void> {
+  const originalOptions = indicator.options;
+  indicator.setOptions({
+    api: originalOptions.api,
+    attribute: originalOptions.attribute,
+    base: originalOptions.base,
+    format: originalOptions.format,
+    quote: "EUR",
+    show_change: originalOptions.show_change,
+  });
+  await waitUntil(
+    () => !details.menu.isOpen && !details.actor.visible,
+    "all-detail disappearance closes disclosure",
+  );
+  indicator.setOptions(originalOptions);
+}
+
+async function checkExpandedDetails(
+  indicator: ReturnType<typeof liveIndicator>,
+  menu: CaptureMenu,
+  base: St.Entry,
+  quote: St.Entry,
+): Promise<void> {
+  indicator.onUpdateError(new Error(`fixture${"x".repeat(505)}`));
+  const detailsMenu = await activateDetails(menu, "fixture");
+  await sleep(500);
+  assertExpandedError(detailsMenu, menu, new Date("2026-12-18T12:20:00Z"));
+  base.text = "3";
+  base.clutter_text.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator focus after details activation",
+  );
+  assert(
+    base.text === "3" && quote.text.startsWith("8.16"),
+    "Details activation changed calculator input",
+  );
+  await capturePopup(menu, "popup-details-diagnostic.png", false, [detailsMenu.menu.actor]);
+  const expandedDetails = await activateDetails(menu, "fixture");
+  base.clutter_text.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator focus before recovery callback",
+  );
+  const recoveredReceipt = new Date("2026-12-18T12:20:00Z");
+  indicator.onUpdatePriceData([
+    {
+      date: recoveredReceipt,
+      observedAt: new Date("2026-12-18T00:00:00Z"),
+      value: 2.72,
+    },
   ]);
   await waitUntil(
-    () => Main.panel.statusArea["market-quotes-indicator-2"] instanceof St.Widget,
-    "fresh no-value indicator",
+    () =>
+      expandedDetails.menu.isOpen &&
+      expandedDetails.actor.visible &&
+      !containsLabel(expandedDetails.menu.actor, "fixture"),
+    "recovery clears diagnostic while retaining quote details",
   );
-  const empty = liveIndicator(2);
-  empty.onUpdateError(new Error("fixture failure"));
-  const emptyButton = Main.panel.statusArea["market-quotes-indicator-2"];
+  assertRecoveredDetails(expandedDetails, recoveredReceipt, base);
   assert(
-    emptyButton instanceof St.Widget && !panelIcon(emptyButton).visible,
-    "No-value error did not use warning state",
+    Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "Recovery changed calculator focus",
   );
-  assert(containsLabel(emptyButton, "⚠"), "No-value error is not distinct from retained quote");
-  settings.set_strv("indicators", demoRows);
-  await waitUntil(
-    () => Main.panel.statusArea["market-quotes-indicator-2"] === undefined,
-    "no-value fixture removal",
+  await capturePopup(menu, "popup-reference-date.png", false, [expandedDetails.menu.actor]);
+  await activateDetails(menu, "Reference rate date: 2026-12-18");
+  await checkAllDetailsDisappear(indicator, expandedDetails);
+  assert(
+    matchingLabels(expandedDetails.menu.actor, "Receipt time:").length === 0 &&
+      matchingLabels(expandedDetails.menu.actor, "Reference rate date:").length === 0 &&
+      matchingLabels(expandedDetails.menu.actor, "fixture").length === 0,
+    "Complete details disappearance left stale detail actors",
   );
 }
 
+async function checkQuoteTransitions(
+  button: Clutter.Actor,
+  crypto: Clutter.Actor,
+  menu: CaptureMenu,
+  indicator: ReturnType<typeof liveIndicator>,
+  icon: St.Icon,
+  base: St.Entry,
+  quote: St.Entry,
+  healthyWidth: number,
+): Promise<void> {
+  base.text = "2";
+  base.clutter_text.grab_key_focus();
+  await waitUntil(
+    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
+    "calculator text child focus before stale callback",
+  );
+  const { stage } = Shell.Global.get();
+  const before = calculatorState(base, quote, stage);
+  indicator.onUpdateStale();
+  await sleep(500);
+  await waitUntil(() => menu.actor.width === healthyWidth, "stale popup relayout");
+  assert(
+    icon.visible && icon.icon_name === "document-open-recent-symbolic",
+    "Retained quote icon is not visible",
+  );
+  assert(containsLabel(button, "USD/GEL 2.72"), "Stale callback removed panel quote");
+  assertCalculatorUnchanged(before, calculatorState(base, quote, stage));
+  await capturePanel("panel-stale.png", [button, crypto]);
+  await closePopup(menu);
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "stale popup mapping");
+  assertVisibleLabel(menu.actor, "update delayed", "Stale popup omits visible delayed status");
+  assert(!containsLabel(menu.actor, "⚠"), "Retained stale popup shows an error marker");
+  assertVisibleLabel(menu.actor, "Updated ", "Stale popup omits visible receipt age");
+  assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
+  assert(
+    containsLabel(menu.actor, "Next attempt ≈in ") ||
+      containsLabel(menu.actor, "updates resume when connected") ||
+      containsLabel(menu.actor, "Waiting for"),
+    "Stale popup omits schedule state",
+  );
+  assert(menu.actor.width === healthyWidth, "Stale timing update changed popup width");
+  await capturePopup(menu, "popup-stale.png");
+  indicator.onUpdateError(new Error("fixture retry failure"));
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "retained-error popup mapping");
+  await sleep(500);
+  assertVisibleLabel(
+    menu.actor,
+    "couldn't update; will retry automatically",
+    "Retained error popup omits visible automatic retry state",
+  );
+  assert(!containsLabel(menu.actor, "⚠"), "Retained error lost neutral icon state");
+  assert(menu.actor.width === healthyWidth, "Retained timing update changed popup width");
+  await closePopup(menu);
+  const amountBeforeRecovery = base.text;
+  indicator.onUpdatePriceData([{ date: new Date("2026-12-18T12:20:00Z"), value: 2.72 }]);
+  await sleep(100);
+  assert(!icon.visible, "Recovery did not clear neutral icon");
+  assert(
+    base.text === amountBeforeRecovery && quote.text.startsWith("5.44"),
+    "Recovery lost amount or calculator conversion",
+  );
+  await capturePanel("panel-recovered.png", [button, crypto]);
+  menu.open();
+  await waitUntil(() => menu.isOpen && menu.actor.mapped, "recovered popup mapping");
+  await sleep(500);
+  assert(menu.actor.width === healthyWidth, "Recovered timing update changed popup width");
+  await capturePopup(menu, "popup-recovered.png");
+}
 export async function captureStateCases(
   button: Clutter.Actor,
   crypto: Clutter.Actor,
   menu: CaptureMenu,
   settings: Gio.Settings,
+  renderer: PopupRenderSeam,
 ): Promise<void> {
   const demoRows = settings.get_strv("indicators");
   const indicator = liveIndicator(0);
@@ -90,50 +239,16 @@ export async function captureStateCases(
   assert(base instanceof St.Entry && quote instanceof St.Entry, "Calculator fields unavailable");
   menu.open();
   await waitUntil(() => menu.isOpen && menu.actor.mapped, "calculator popup before stale callback");
-  base.text = "2";
-  base.clutter_text.grab_key_focus();
+  const healthyWidth = assertHealthyCompactLayout(menu);
+  await checkScheduledLayout(crypto, button, renderer);
+  await waitUntil(() => !menu.isOpen, "crypto timing popup closes before USD/GEL checks");
+  menu.open();
   await waitUntil(
-    () => Shell.Global.get().stage.get_key_focus() === base.clutter_text,
-    "calculator text child focus before stale callback",
+    () => menu.isOpen && menu.actor.mapped,
+    "USD/GEL popup reopened after crypto timing capture",
   );
-  const { stage } = Shell.Global.get();
-  const before = calculatorState(base, quote, stage);
-  indicator.onUpdateStale();
-  await sleep(100);
-  assert(
-    icon.visible && icon.icon_name === "document-open-recent-symbolic",
-    "Retained quote icon is not visible",
-  );
-  assert(containsLabel(button, "USD/GEL 2.72"), "Stale callback removed panel quote");
-  assertCalculatorUnchanged(before, calculatorState(base, quote, stage));
-  await capturePanel("panel-stale.png", [button, crypto]);
-  await closePopup(menu);
-  await capturePopup(menu, "popup-stale.png");
-  assert(containsLabel(menu.actor, "update delayed"), "Stale popup omits delayed status");
-  assert(!containsLabel(menu.actor, "⚠"), "Retained stale popup shows an error marker");
-  assert(containsLabel(menu.actor, "Last successful update"), "Stale popup omits receipt age");
-  assert(containsLabel(menu.actor, "Refresh now"), "Stale popup omits recovery action");
-  assert(
-    containsLabel(menu.actor, "Estimated earliest next attempt") ||
-      containsLabel(menu.actor, "Next update") ||
-      containsLabel(menu.actor, "Waiting for"),
-    "Stale popup omits schedule state",
-  );
-  indicator.onUpdateError(new Error("fixture retry failure"));
-  assert(
-    containsLabel(menu.actor, "couldn't update; will retry automatically"),
-    "Retained error popup omits automatic retry state",
-  );
-  assert(!containsLabel(menu.actor, "⚠"), "Retained error lost neutral icon state");
-  const amountBeforeRecovery = base.text;
-  indicator.onUpdatePriceData([{ date: new Date("2026-12-18T12:20:00Z"), value: 2.72 }]);
-  await sleep(100);
-  assert(!icon.visible, "Recovery did not clear neutral icon");
-  assert(
-    base.text === amountBeforeRecovery && quote.text.startsWith("5.44"),
-    "Recovery lost amount or calculator conversion",
-  );
-  await capturePanel("panel-recovered.png", [button, crypto]);
-  await capturePopup(menu, "popup-recovered.png");
-  await checkNoValueError(settings, demoRows);
+  await sleep(500);
+  await checkQuoteTransitions(button, crypto, menu, indicator, icon, base, quote, healthyWidth);
+  await checkExpandedDetails(indicator, menu, base, quote);
+  await checkNoValueError(settings, demoRows, renderer);
 }
